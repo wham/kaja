@@ -167,3 +167,92 @@ product_plist() {
         -e "s|{{Copyright}}|$(product_info copyright)|g" \
         "$KAJA_ROOT/desktop/build/$1"
 }
+
+# The workspace scripts/demo and scripts/demo-ios photograph, written into a
+# folder: the public demo's apps less the exercise one, and its scripts. Every
+# GitHub call the scripts make is one GitHub answers without a token, so nothing
+# needs signing in to.
+#
+# Usage: demo_workspace <dir>
+demo_workspace() {
+    mkdir -p "$1"
+    cat > "$1/kaja.json" <<'WORKSPACE'
+{
+  "apps": [
+    {
+      "name": "github",
+      "openapi": {
+        "spec_url": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
+        "base_url": "${GITHUB_API}",
+        "security_scheme": "none"
+      }
+    },
+    {
+      "name": "grpcb.in",
+      "grpc": {
+        "url": "${GRPCBIN_HOST}",
+        "proto_dir": "grpcbin/proto",
+        "tls": "on"
+      }
+    }
+  ],
+  "variables": {
+    "GITHUB_API": "https://api.github.com",
+    "GRPCBIN_HOST": "dns:grpcb.in:443",
+    "GITHUB_TOKEN": "${secret}"
+  }
+}
+WORKSPACE
+    cp "$KAJA_ROOT"/workspace/*.ts "$1/"
+    cp -R "$KAJA_ROOT/workspace/grpcbin" "$1/"
+}
+
+# App Store Connect refuses a screenshot that carries an alpha channel, and both
+# screencapture and the simulator write one into every PNG they take, even of a
+# picture that is opaque throughout. Neither they nor sips have a flag to drop
+# one, and drawing the pixels into an opaque bitmap is the only way that keeps
+# them: the JPEG round trip that would also drop it does not. Builds the tool
+# that does that, once, and prints its path; it is run as `<path> <in> <out>`.
+#
+# Compiled rather than scripted because JXA's AppKit bridge ignores the
+# assignment to NSGraphicsContext.currentContext without saying so and hands back
+# a black image. -Onone because all the work is inside ImageIO, so it builds in
+# four seconds rather than thirty and runs the same.
+#
+# Usage: demo_flattener
+demo_flattener() {
+    local flatten="${TMPDIR:-/tmp}/kaja-demo-flatten" stamp
+    cat > "$flatten.swift" <<'FLATTEN_SWIFT'
+import AppKit
+import ImageIO
+import UniformTypeIdentifiers
+
+let args = CommandLine.arguments
+guard args.count == 3,
+      let source = NSImage(contentsOfFile: args[1]),
+      let image = source.cgImage(forProposedRect: nil, context: nil, hints: nil),
+      let context = CGContext(data: nil, width: image.width, height: image.height,
+                              bitsPerComponent: 8, bytesPerRow: 0,
+                              space: CGColorSpaceCreateDeviceRGB(),
+                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+else { exit(1) }
+context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+guard let opaque = context.makeImage(),
+      let destination = CGImageDestinationCreateWithURL(
+          URL(fileURLWithPath: args[2]) as CFURL, UTType.png.identifier as CFString, 1, nil)
+else { exit(1) }
+CGImageDestinationAddImage(destination, opaque, nil)
+guard CGImageDestinationFinalize(destination) else { exit(1) }
+FLATTEN_SWIFT
+    stamp="$(fingerprint "$flatten.swift")"
+    if [ ! -x "$flatten" ] || ! stamp_matches "$flatten.stamp" "$stamp"; then
+        command -v swiftc > /dev/null || {
+            echo "swiftc is missing; install the Xcode Command Line Tools with xcode-select --install." >&2
+            return 1
+        }
+        echo "Building the flattener" >&2
+        swiftc -Onone -o "$flatten" "$flatten.swift" >&2 || return 1
+        stamp_write "$flatten.stamp" "$stamp"
+    fi
+    echo "$flatten"
+}

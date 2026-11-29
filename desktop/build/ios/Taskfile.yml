@@ -214,7 +214,7 @@ tasks:
         xcrun actool --compile "$OUT" --app-icon AppIcon --platform {{.IOS_SDK}} \
           --minimum-deployment-target {{.MIN_IOS_VERSION}} \
           --product-type com.apple.product-type.application \
-          --target-device iphone --target-device ipad \
+          --target-device iphone \
           --output-partial-info-plist "{{.BUNDLE}}/assetcatalog.plist" "$CATALOG"
         # The loose PNGs too: CFBundleIconFiles names them, and App Store
         # Connect refuses a bundle whose plist names an icon it does not carry.

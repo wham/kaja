@@ -1,0 +1,432 @@
+#!/bin/bash
+# Walk Kaja through its paces on an iPhone simulator and photograph each screen,
+# at the size App Store Connect takes for the 6.9" iPhone.
+#
+#   scripts/demo-ios [--out DIR] [--app PATH] [--keep] [--slow N] [--light]
+#
+# It builds the simulator bundle from this checkout unless --app names one, and
+# runs it on a simulator of its own, created for the run and deleted after it, so
+# none of yours is touched and every run starts as a fresh install does.
+#
+# --- Why it is driven through Web Inspector ------------------------------------
+#
+# scripts/demo drives the Mac app with ⌘P, and a phone answers no shortcut;
+# simctl has no tap, and `simctl openurl` stops at an "Open in Kaja?" alert that
+# SpringBoard owns and nothing here can press. What the simulator does have is
+# the socket Safari's Web Inspector reaches its webviews through, and Kaja's is
+# inspectable. So a tap is a control found by what a person reads on it and
+# handed the events a finger would send, and a wait is a question asked of the
+# page rather than a guess made by the clock.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+# shellcheck source=scripts/common
+source "$SCRIPT_DIR/common"
+
+BUNDLE_ID="$(product_info productIdentifier)"
+PRODUCT_NAME="$(product_info productName)"
+
+APP_PATH=""
+OUT_DIR="$REPO_ROOT/desktop/build/screenshots/iphone"
+KEEP_DEVICE=false
+SLOW=1
+APPEARANCE=dark
+
+# The 6.9" display is the one size App Store Connect requires, and it scales the
+# shots down for every smaller iPhone. 1320×2868 is this device at 3x.
+DEVICE_TYPE="com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max"
+SHOT_SIZE="1320x2868"
+
+# The repository repo-pulse.ts is asked about: this one, which is public.
+PULSE_REPO="wham/kaja"
+
+WAIT_UI=0.8        # a drawer sliding, a level walked into, a view swapping
+WAIT_COMPILE=120   # GitHub's document read and compiled, on a cold start
+WAIT_RUN=60        # a script's calls, there and back
+WAIT_PERF=90       # kaja.perfTest's two hundred calls
+
+usage() {
+    cat >&2 <<USAGE
+usage: scripts/demo-ios [--out DIR] [--app PATH] [--keep] [--slow N] [--light]
+
+  --out DIR   where the screenshots land (default: desktop/build/screenshots/iphone)
+  --app PATH  a simulator build of Kaja.app to use instead of building one
+  --keep      leave the simulator booted afterwards instead of deleting it
+  --slow N    multiply every pause by N, for a slow machine
+  --light     photograph the light theme instead of the dark one
+USAGE
+    exit 1
+}
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --out) OUT_DIR="${2:-}"; shift 2 ;;
+        --app) APP_PATH="${2:-}"; shift 2 ;;
+        --keep) KEEP_DEVICE=true; shift ;;
+        --slow) SLOW="${2:-}"; shift 2 ;;
+        --light) APPEARANCE=light; shift ;;
+        -h|--help) usage ;;
+        *) echo "error: unknown argument '$1'" >&2; usage ;;
+    esac
+done
+
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+note() { printf '  %s\n' "$*"; }
+warn() { printf '  \033[33mwarning:\033[0m %s\n' "$*" >&2; }
+die() { printf '\033[31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+pause() { sleep "$(echo "$1 $SLOW" | awk '{ print $1 * $2 }')"; }
+
+# -- Preflight -----------------------------------------------------------------
+
+[ "$(uname -s)" = "Darwin" ] || die "scripts/demo-ios needs macOS with full Xcode; this is $(uname -s)."
+xcrun simctl help > /dev/null 2>&1 || die "simctl is missing. Install Xcode, not just the command line tools."
+xcrun simctl list devicetypes | grep -q "($DEVICE_TYPE)" ||
+    die "this Xcode has no iPhone 17 Pro Max simulator. Add one in Xcode → Settings → Components."
+
+# The newest iOS runtime that can run that device, which is what App Review
+# runs the app on.
+RUNTIME="$(xcrun simctl list runtimes -j | python3 -I -c '
+import json, sys
+device = sys.argv[1]
+runtimes = [r for r in json.load(sys.stdin)["runtimes"]
+            if r["platform"] == "iOS" and r["isAvailable"]
+            and any(d["identifier"] == device for d in r.get("supportedDeviceTypes", []))]
+print(runtimes[-1]["identifier"] if runtimes else "")' "$DEVICE_TYPE")"
+[ -n "$RUNTIME" ] || die "no installed iOS runtime runs an iPhone 17 Pro Max. Add one in Xcode → Settings → Components."
+
+FLATTEN="$(demo_flattener)" || die "could not build the flattener."
+
+PAGE="${TMPDIR:-/tmp}/kaja-demo-page.py"
+cat > "$PAGE" <<'PAGE_PY'
+"""The page of an app in the iOS Simulator, reached through Web Inspector.
+
+  SOCKET PID tap LABEL             tap the one control named LABEL
+  SOCKET PID type TEXT             type TEXT into the focused field and press return
+  SOCKET PID wait TEXT [SECONDS]   wait until TEXT is on screen
+  SOCKET PID until EXPR [SECONDS]  wait until the expression is true
+"""
+import json, plistlib, socket, struct, sys, time, uuid
+
+# A control is found by what a person reads on it, the way a person finds it: its
+# accessible name or its text, exactly, among what is on screen and not inert.
+HELPERS = r"""
+// Laid down before every call, since the page can reload between two.
+globalThis.__demo = (() => {
+  const shown = (el) => {
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return false;
+    if (el.closest("[inert], [hidden], [aria-hidden=true]")) return false;
+    for (let e = el; e; e = e.parentElement) {
+      const s = getComputedStyle(e);
+      if (s.visibility === "hidden" || s.display === "none" || s.pointerEvents === "none" && e === el) return false;
+    }
+    return true;
+  };
+  const name = (el) => (el.getAttribute("aria-label") || el.innerText || el.value || "").replace(/\s+/g, " ").trim();
+  const find = (label) => {
+    const all = [...document.querySelectorAll("button, a, input, textarea, [role], [tabindex], label, .cursor-pointer")].filter(shown);
+    // A row reads as its first line, the rest of it being what is said about it.
+    const firstLine = (el) => (el.innerText || "").trim().split("\n")[0].trim();
+    // A * stands for anything, for a name that carries what the control lists.
+    const pattern = new RegExp("^" + label.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*") + "$");
+    const hits = all.filter((el) => pattern.test(name(el)) || pattern.test(firstLine(el)));
+    return hits.filter((el) => !hits.some((o) => o !== el && el.contains(o)));
+  };
+  // A finger is down for a while before it lifts, and a handler that selects on
+  // the way down has rendered by the time one that opens reads the selection.
+  const tap = async (label) => {
+    const hits = find(label);
+    if (hits.length !== 1) return hits.length ? `"${label}" names ${hits.length} controls` : `nothing on screen is "${label}"`;
+    const el = hits[0];
+    el.scrollIntoView({ block: "nearest" });
+    const r = el.getBoundingClientRect();
+    const at = { bubbles: true, cancelable: true, composed: true, view: window, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0 };
+    const touch = { ...at, pointerId: 1, pointerType: "touch", isPrimary: true };
+    el.dispatchEvent(new PointerEvent("pointerdown", touch));
+    el.dispatchEvent(new MouseEvent("mousedown", at));
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    el.dispatchEvent(new PointerEvent("pointerup", touch));
+    el.dispatchEvent(new MouseEvent("mouseup", at));
+    if (el.matches("input, textarea")) el.focus();
+    el.dispatchEvent(new MouseEvent("click", at));
+    return "";
+  };
+  const onScreen = (text) => document.body.innerText.includes(text);
+  // Typed the way React hears it: through the native setter, then an input event.
+  const type = (text) => {
+    const el = document.activeElement;
+    if (!el || !el.matches("input, textarea")) return "no field has the focus";
+    const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(el, text);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+    for (const kind of ["keydown", "keyup"]) {
+      el.dispatchEvent(new KeyboardEvent(kind, { key: "Enter", code: "Enter", keyCode: 13, bubbles: true, cancelable: true }));
+    }
+    return "";
+  };
+  return { tap, onScreen, find, type };
+})();
+"""
+
+class Page:
+    def __init__(self, path, pid):
+        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.s.connect(path)
+        self.buf, self.next_id = b"", 0
+        self.conn, self.sender = str(uuid.uuid4()).upper(), str(uuid.uuid4()).upper()
+        # The bundle is linked outside Xcode, so the inspector names it after its
+        # process rather than its bundle identifier, and the pid is what is certain.
+        self.app = "PID:%s" % pid
+        self.send("_rpc_reportIdentifier:", {})
+        self.send("_rpc_getConnectedApplications:", {})
+        # An app just launched registers with the inspector once its webview exists,
+        # and its page is listed once the page has loaded, so both are waited for.
+        self.wait(lambda m: m["__selector"] == "_rpc_reportConnectedApplicationList:"
+                  and self.app in m["__argument"]["WIRApplicationDictionaryKey"]
+                  or m["__selector"] == "_rpc_applicationConnected:"
+                  and m["__argument"]["WIRApplicationIdentifierKey"] == self.app, 60)
+        self.send("_rpc_forwardGetListing:", {"WIRApplicationIdentifierKey": self.app})
+        def listed(m):
+            if m["__selector"] != "_rpc_applicationSentListing:": return False
+            pages = [p for p in m["__argument"]["WIRListingKey"].values() if "Web" in p.get("WIRTypeKey", "")]
+            if pages: self.page = pages[0]["WIRPageIdentifierKey"]
+            return bool(pages)
+        self.wait(listed, 60)
+        self.send("_rpc_forwardSocketSetup:", {**self.route(), "WIRAutomaticallyPause": False})
+        created = self.wait(lambda m: (self.data(m) or {}).get("method") == "Target.targetCreated")
+        self.target = self.data(created)["params"]["targetInfo"]["targetId"]
+
+    def route(self):
+        return {"WIRApplicationIdentifierKey": self.app, "WIRPageIdentifierKey": self.page, "WIRSenderKey": self.sender}
+
+    def data(self, m):
+        if m["__selector"] != "_rpc_applicationSentData:": return None
+        return json.loads(m["__argument"]["WIRMessageDataKey"])
+
+    def send(self, selector, argument):
+        argument = {**argument, "WIRConnectionIdentifierKey": self.conn}
+        body = plistlib.dumps({"__selector": selector, "__argument": argument}, fmt=plistlib.FMT_BINARY)
+        self.s.sendall(struct.pack(">I", len(body)) + body)
+
+    def recv(self, deadline):
+        while True:
+            if len(self.buf) >= 4:
+                n = struct.unpack(">I", self.buf[:4])[0]
+                if len(self.buf) >= 4 + n:
+                    m, self.buf = plistlib.loads(self.buf[4:4 + n]), self.buf[4 + n:]
+                    return m
+            self.s.settimeout(max(0.05, deadline - time.time()))
+            chunk = self.s.recv(1 << 16)
+            if not chunk: raise EOFError("Web Inspector closed the connection")
+            self.buf += chunk
+
+    def wait(self, test, timeout=10):
+        deadline = time.time() + timeout
+        while True:
+            try: m = self.recv(deadline)
+            except socket.timeout: raise TimeoutError("Web Inspector did not answer")
+            if test(m): return m
+
+    def evaluate(self, expression, timeout=30):
+        self.next_id += 1
+        inner = self.next_id
+        message = {"id": inner, "method": "Runtime.evaluate",
+                   "params": {"expression": expression, "returnByValue": True, "awaitPromise": True}}
+        # The page is a target of the inspector's, and a message reaches it wrapped.
+        self.next_id += 1
+        outer = {"id": self.next_id, "method": "Target.sendMessageToTarget",
+                 "params": {"targetId": self.target, "message": json.dumps(message)}}
+        self.send("_rpc_forwardSocketData:", {**self.route(), "WIRSocketDataKey": json.dumps(outer).encode()})
+        def answered(m):
+            d = self.data(m)
+            return d and d.get("method") == "Target.dispatchMessageFromTarget" and json.loads(d["params"]["message"]).get("id") == inner
+        reply = json.loads(self.data(self.wait(answered, timeout))["params"]["message"])
+        if "error" in reply: raise RuntimeError(reply["error"].get("message"))
+        result = reply["result"]
+        if result.get("wasThrown"): raise RuntimeError(result["result"].get("description"))
+        return result["result"].get("value")
+
+def main(path, pid, verb, *rest):
+    page = Page(path, pid)
+    if verb == "tap":
+        problem = page.evaluate(HELPERS + "__demo.tap(%s)" % json.dumps(rest[0]))
+        if problem: sys.exit(problem)
+    elif verb == "type":
+        problem = page.evaluate(HELPERS + "__demo.type(%s)" % json.dumps(rest[0]))
+        if problem: sys.exit(problem)
+    elif verb == "until":
+        deadline = time.time() + float(rest[1] if len(rest) > 1 else 30)
+        while not page.evaluate(HELPERS + rest[0]):
+            if time.time() > deadline: sys.exit("still not true: %s" % rest[0])
+            time.sleep(0.3)
+    elif verb == "wait":
+        deadline = time.time() + float(rest[1] if len(rest) > 1 else 30)
+        while not page.evaluate(HELPERS + "__demo.onScreen(%s)" % json.dumps(rest[0])):
+            if time.time() > deadline: sys.exit('"%s" did not appear' % rest[0])
+            time.sleep(0.3)
+    else:
+        sys.exit(__doc__)
+
+if __name__ == "__main__":
+    if len(sys.argv) < 4: sys.exit(__doc__)
+    try:
+        main(*sys.argv[1:])
+    except (OSError, EOFError, RuntimeError) as error:
+        sys.exit(str(error))
+PAGE_PY
+
+if [ -z "$APP_PATH" ]; then
+    say "Building the simulator app"
+    "$SCRIPT_DIR/ios" package > /dev/null || die "the build failed; run scripts/ios package to see why."
+    APP_PATH="$REPO_ROOT/desktop/build/bin/ios/$PRODUCT_NAME.app"
+fi
+[ -d "$APP_PATH" ] || die "no app bundle at $APP_PATH."
+
+# -- A simulator of its own ----------------------------------------------------
+
+DEVICE=""
+cleanup() {
+    [ -n "$DEVICE" ] || return 0
+    if [ "$KEEP_DEVICE" = true ]; then
+        say "Left the simulator booted."
+        note "xcrun simctl delete $DEVICE    when you are done with it"
+        return
+    fi
+    xcrun simctl shutdown "$DEVICE" > /dev/null 2>&1 || true
+    xcrun simctl delete "$DEVICE" > /dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+say "Kaja iPhone demo"
+note "app      $APP_PATH"
+note "runtime  $RUNTIME"
+note "output   $OUT_DIR"
+
+DEVICE="$(xcrun simctl create "$PRODUCT_NAME demo" "$DEVICE_TYPE" "$RUNTIME")"
+xcrun simctl boot "$DEVICE"
+xcrun simctl bootstatus "$DEVICE" -b > /dev/null
+xcrun simctl ui "$DEVICE" appearance "$APPEARANCE"
+# Apple's own screenshots are at 9:41 with every bar full, and so are these.
+xcrun simctl status_bar "$DEVICE" override --time 9:41 \
+    --dataNetwork wifi --wifiMode active --wifiBars 3 \
+    --cellularMode active --cellularBars 4 \
+    --batteryState charged --batteryLevel 100
+
+xcrun simctl install "$DEVICE" "$APP_PATH"
+
+# The container exists once the app is installed, and the default workspace is
+# the `workspace` folder in Kaja's own, so it is staged before the first launch.
+DATA="$(xcrun simctl get_app_container "$DEVICE" "$BUNDLE_ID" data)"
+demo_workspace "$DATA/Library/Application Support/kaja/workspace"
+
+mkdir -p "$OUT_DIR"
+
+PID="$(xcrun simctl launch "$DEVICE" "$BUNDLE_ID" | awk '{ print $NF }')"
+SOCKET="$(xcrun simctl getenv "$DEVICE" RWI_LISTEN_SOCKET)"
+
+page() { python3 -I "$PAGE" "$SOCKET" "$PID" "$@"; }
+
+tap() { page tap "$1" || die "could not tap \"$1\"."; pause "$WAIT_UI"; }
+wait_for() { page wait "$1" "${2:-30}" || die "\"$1\" never appeared."; }
+until_true() { page until "$1" "${2:-30}" || die "gave up waiting: $1"; }
+
+sidebar() { tap "Show sidebar"; }
+
+# Run, then wait for the button to be Run again rather than Stop.
+run() {
+    tap "Run"
+    until_true '__demo.find("Stop").length === 0 && __demo.find("Run").length === 1' "${1:-$WAIT_RUN}"
+    pause 1
+}
+
+shot() {
+    local name="$1" file="$OUT_DIR/$1.png" size alpha
+    pause "$WAIT_UI"
+    xcrun simctl io "$DEVICE" screenshot --type=png "$file" > /dev/null 2>&1 || { warn "could not photograph $name"; return; }
+    if "$FLATTEN" "$file" "$file.opaque" && [ -s "$file.opaque" ]; then
+        mv "$file.opaque" "$file"
+    else
+        rm -f "$file.opaque"
+    fi
+    read -r size alpha <<< "$(sips -g pixelWidth -g pixelHeight -g hasAlpha "$file" |
+        awk '/pixelWidth/ { w = $2 } /pixelHeight/ { h = $2 } /hasAlpha/ { a = $2 } END { print w "x" h, a }')"
+    if [ "$size" = "$SHOT_SIZE" ] && [ "$alpha" = no ]; then
+        note "$name.png  ${size/x/×}"
+    else
+        warn "$name.png is ${size/x/×} with alpha ${alpha}, which App Store Connect will refuse"
+    fi
+}
+
+# The files are named in the order they are uploaded, which is not the order they
+# are taken in: the first three are what search results show.
+
+# -- Start, with the workspace's scripts ---------------------------------------
+
+say "07  Start"
+wait_for "trending.ts" 60
+shot 07-start
+
+# -- An API as levels to walk --------------------------------------------------
+
+say "03  The apps"
+sidebar
+tap "github"
+wait_for "Services" "$WAIT_COMPILE"
+shot 03-apps
+
+# -- What a script drew --------------------------------------------------------
+
+say "01  The canvas"
+tap "Scripts"
+tap "trending.ts"
+run
+wait_for "The most starred"
+shot 01-canvas
+
+# -- The script itself ---------------------------------------------------------
+
+say "04  The code"
+tap "Code"
+shot 04-code
+
+# -- One call, as it went over the wire ----------------------------------------
+
+say "02  A call's headers"
+sidebar
+tap "repo-pulse.ts"
+tap "Run"
+wait_for "Which repository"
+page type "$PULSE_REPO" || die "could not answer the script's question."
+until_true '__demo.find("Stop").length === 0 && __demo.find("Run").length === 1' "$WAIT_RUN"
+tap "Calls"
+tap "Repos.Get"
+tap "Headers"
+wait_for "Cache-Control"
+shot 02-headers
+
+# -- What the calls added up to ------------------------------------------------
+
+say "05  The load test"
+sidebar
+tap "how-fast.ts"
+run "$WAIT_PERF"
+tap "Stats"
+shot 05-stats
+
+# -- What can be connected -----------------------------------------------------
+
+say "06  New app"
+sidebar
+tap "Apps"
+tap "New app"
+tap "MCP"
+# The control is named after the servers it lists.
+tap "Show *GitHub*"
+shot 06-new-app
+
+say "Done"
+note "$(ls "$OUT_DIR"/*.png 2>/dev/null | wc -l | tr -d ' ') screenshots in $OUT_DIR"
+note "Look at them before you upload: the canvas and the headers are live GitHub data."

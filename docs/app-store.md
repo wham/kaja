@@ -1,15 +1,21 @@
-# Mac App Store listing
+# App Store listing
 
 What to put in each App Store Connect field, and which screenshots to upload.
 The wording follows the website's.
 
-## Name (30)
+Kaja is one app record with a macOS and an iOS version, since both builds carry
+the same bundle identifier. The name and subtitle are shared; the promotional
+text, keywords, description, what's new and screenshots are each version's own.
+The macOS fields come first, and [iPhone](#iphone) is what the iOS version
+differs in.
+
+## Name (30, shared)
 
 ```
 Kaja: gRPC, OpenAPI & MCP
 ```
 
-## Subtitle (30)
+## Subtitle (30, shared)
 
 ```
 API client for people & agents
@@ -101,3 +107,99 @@ caption is what the picture is for rather than something drawn into it.
 | `08-variables.png` | 7 | Secrets stay out of your files | The Variables table with a Keychain row beside plain values. |
 | `09-agent.png` | 8 | Works with the agent you already use | The MCP server page with the agents it can be added to. |
 | `01-start.png` | 9 | Start with an app or an agent | Start in an empty workspace: the map, and the two ways in. |
+
+## iPhone
+
+The iOS version is iPhone only for now, so App Store Connect asks for the 6.9"
+iPhone screenshots and nothing for the iPad. The name, subtitle, categories,
+price, URLs, privacy answers and copyright are the ones above.
+
+An agent cannot reach Kaja on a phone, so the copy leads with what a person does
+there, and Siri and Shortcuts take the place the agents have on the Mac.
+
+### Promotional text (170)
+
+```
+Call OpenAPI, MCP and gRPC APIs from your iPhone. Tap a method to get a typed script, run it, and read every request. Ask Siri to run the ones you use.
+```
+
+### Keywords (100)
+
+```
+rest,grpc,openapi,mcp,swagger,protobuf,http,json,typescript,script,siri,shortcuts,load test,oauth
+```
+
+### Description (4000)
+
+```
+Kaja is the API client for people and agents, now in your pocket.
+
+Connect OpenAPI, MCP, or gRPC. Tap a method, run the call, and see exactly what went over the wire.
+
+CONNECT YOUR API
+• OpenAPI from a URL or a file
+• MCP servers, whose tools become methods you can call
+• gRPC through server reflection or your .proto files, and Twirp
+• Sign in with your browser instead of pasting a token
+
+TAP, RUN, READ
+• Tap a method and Kaja drafts the call as a TypeScript script
+• Tap any value in the code to change it, with what earlier calls sent beside it
+• Chain calls, page through lists, and ask for input as the script runs
+• Show results as tables instead of raw JSON
+• Run a load test and read latency, throughput and errors
+
+SEE EXACTLY WHAT HAPPENED
+Every request, response, header, status and duration stays visible, field by field.
+
+SIRI AND SHORTCUTS
+Run any script by name with Siri, and get its result back as a card. Build Shortcuts that list your APIs, run a script, or add a new API.
+
+YOUR FILES, YOUR SECRETS
+A workspace is a folder: one kaja.json and your scripts. Keep it in iCloud Drive and the same workspace opens on your Mac, including scripts your agent wrote there. Tokens stay in the Keychain, never in the file. Kaja collects no data.
+
+Kaja is open source. Documentation and a live demo are at kaja.tools.
+```
+
+### What's New
+
+Not asked for on the first iOS version. From the next one, the release notes in
+the same shape as the Mac's.
+
+### App Review notes
+
+```
+Kaja is an API client. A fresh install opens on an empty workspace. To try it:
+1. Tap the sidebar button, then + beside Apps, and choose OpenAPI.
+2. Paste https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json and tap Add app.
+3. Open github, then Licenses, then GetAllCommonlyUsed. Kaja drafts the call as a script.
+4. Tap Run. The call needs no account, and Calls shows the request and the response.
+
+Scripts are TypeScript the person writes or edits in the app. They run in the
+system WebKit JavaScript engine, inside the app, and only call the APIs the
+person configured. No code is downloaded to change the app's features.
+
+Siri: "Run a script in Kaja".
+
+No account and no sign-in are needed. Kaja collects no data.
+```
+
+### Screenshots
+
+Up to ten, 1320×2868, portrait, no alpha channel. `scripts/demo-ios` takes them
+on an iPhone 17 Pro Max simulator into `desktop/build/screenshots/iphone`,
+named in upload order. The canvas and the headers are GitHub's live data, so
+look at them before uploading: trending repositories can be anything.
+
+| File | Caption | What's on screen |
+| --- | --- | --- |
+| `01-canvas.png` | Tables, not JSON | The canvas of `trending.ts`: this week's most-starred repositories as a list, each a link into `repo-pulse.ts`. |
+| `02-headers.png` | See exactly what happened | `repo-pulse.ts`'s `Repos.Get` call, on its Headers view: the request line, `200 OK` and the response headers. |
+| `03-apps.png` | Your APIs, a tap away | The sidebar walked into GitHub's services. |
+| `04-code.png` | Scripts you can read on a phone | `trending.ts`, with its values marked to tap and its verbs as chips. |
+| `05-stats.png` | Load test from your phone | Stats for `how-fast.ts` against grpcb.in. |
+| `06-new-app.png` | Connect OpenAPI, MCP or gRPC | The New app form on MCP, with the servers Kaja is set up for. |
+| `07-start.png` | Every script in your workspace | Start, listing the workspace's scripts with what each one calls. |
+
+`06-new-app.png` shows Atlassian's, GitHub's and Sentry's marks. If App Review
+objects to third-party marks, leave it out.

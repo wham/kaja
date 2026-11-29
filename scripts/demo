@@ -181,48 +181,7 @@ if ! screencapture -x -t png -R0,0,8,8 "$PROBE" > /dev/null 2>&1 || [ ! -s "$PRO
 fi
 rm -f "$PROBE"
 
-# App Store Connect refuses a screenshot that carries an alpha channel, and
-# screencapture writes one into every PNG it takes — even a region of the screen
-# that is opaque throughout. Neither it nor sips has a flag to drop one, and
-# drawing the pixels into an opaque bitmap is the only way that keeps them: the
-# JPEG round trip that would also drop it does not.
-#
-# Compiled rather than scripted because JXA's AppKit bridge ignores the
-# assignment to NSGraphicsContext.currentContext without saying so and hands back
-# a black image. -Onone because all the work is inside ImageIO, so it builds in
-# four seconds rather than thirty and runs the same.
-FLATTEN="${TMPDIR:-/tmp}/kaja-demo-flatten"
-cat > "$FLATTEN.swift" <<'FLATTEN_SWIFT'
-import AppKit
-import ImageIO
-import UniformTypeIdentifiers
-
-let args = CommandLine.arguments
-guard args.count == 3,
-      let source = NSImage(contentsOfFile: args[1]),
-      let image = source.cgImage(forProposedRect: nil, context: nil, hints: nil),
-      let context = CGContext(data: nil, width: image.width, height: image.height,
-                              bitsPerComponent: 8, bytesPerRow: 0,
-                              space: CGColorSpaceCreateDeviceRGB(),
-                              bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
-else { exit(1) }
-context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-guard let opaque = context.makeImage(),
-      let destination = CGImageDestinationCreateWithURL(
-          URL(fileURLWithPath: args[2]) as CFURL, UTType.png.identifier as CFString, 1, nil)
-else { exit(1) }
-CGImageDestinationAddImage(destination, opaque, nil)
-guard CGImageDestinationFinalize(destination) else { exit(1) }
-FLATTEN_SWIFT
-
-FLATTEN_STAMP="$(fingerprint "$FLATTEN.swift")"
-if [ ! -x "$FLATTEN" ] || ! stamp_matches "$FLATTEN.stamp" "$FLATTEN_STAMP"; then
-    command -v swiftc > /dev/null || die "swiftc is missing, so a screenshot cannot be made opaque.
-       Install the Xcode Command Line Tools with xcode-select --install."
-    say "Building the flattener"
-    swiftc -Onone -o "$FLATTEN" "$FLATTEN.swift" || die "could not build the flattener."
-    stamp_write "$FLATTEN.stamp" "$FLATTEN_STAMP"
-fi
+FLATTEN="$(demo_flattener)" || die "could not build the flattener."
 
 # The window has to fit under the menu bar whole, or the region photographed is
 # not the size App Store Connect takes. Both numbers are points, which is what
@@ -475,39 +434,8 @@ press 'key code 53'
 # -- The apps arrive -----------------------------------------------------------
 
 # Written under the running app rather than before it started, so the first shot
-# is of a workspace that genuinely had nothing in it. They are the public demo's
-# apps less the exercise one, and every GitHub call the scripts make is one GitHub
-# answers without a token, so nothing here needs signing in to.
-cat > "$KAJA_HOME/workspace/kaja.json" <<'WORKSPACE'
-{
-  "apps": [
-    {
-      "name": "github",
-      "openapi": {
-        "spec_url": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
-        "base_url": "${GITHUB_API}",
-        "security_scheme": "none"
-      }
-    },
-    {
-      "name": "grpcb.in",
-      "grpc": {
-        "url": "${GRPCBIN_HOST}",
-        "proto_dir": "grpcbin/proto",
-        "tls": "on"
-      }
-    }
-  ],
-  "variables": {
-    "GITHUB_API": "https://api.github.com",
-    "GRPCBIN_HOST": "dns:grpcb.in:443",
-    "GITHUB_TOKEN": "${secret}"
-  }
-}
-WORKSPACE
-
-cp "$REPO_ROOT"/workspace/*.ts "$KAJA_HOME/workspace/"
-cp -R "$REPO_ROOT/workspace/grpcbin" "$KAJA_HOME/workspace/"
+# is of a workspace that genuinely had nothing in it.
+demo_workspace "$KAJA_HOME/workspace"
 
 say "Reloading, and waiting for the apps to compile"
 # The configuration is watched, but the scripts are read once at load, so
