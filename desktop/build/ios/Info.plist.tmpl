@@ -43,6 +43,24 @@
              letterboxes the app rather than giving it the screen. -->
         <key>UILaunchScreen</key>
         <dict/>
+        <!-- One scene, delegated to scene_ios.m. -->
+        <key>UIApplicationSceneManifest</key>
+        <dict>
+            <key>UIApplicationSupportsMultipleScenes</key>
+            <false/>
+            <key>UISceneConfigurations</key>
+            <dict>
+                <key>UIWindowSceneSessionRoleApplication</key>
+                <array>
+                    <dict>
+                        <key>UISceneConfigurationName</key>
+                        <string>Default</string>
+                        <key>UISceneDelegateClassName</key>
+                        <string>KajaSceneDelegate</string>
+                    </dict>
+                </array>
+            </dict>
+        </dict>
         <key>UIDeviceFamily</key>
         <array>
             <integer>1</integer>
