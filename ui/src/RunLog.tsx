@@ -143,6 +143,9 @@ export const RunLog = memo(function RunLog({
     if (!element) return;
 
     const measure = () => {
+      // A phone hides the list while a call is open, and a list with no height reads
+      // as one scrolled to the bottom, which would follow the run to its newest call.
+      if (element.clientHeight === 0) return;
       setWindow({ top: element.scrollTop, height: element.clientHeight });
       const atBottom = element.scrollHeight - element.scrollTop - element.clientHeight <= TAIL_SLACK;
       // Written now, not on the render this schedules: the next row may land before that
