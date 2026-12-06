@@ -1,0 +1,468 @@
+import type { File, Node, ObjectExpression, Statement } from "@babel/types";
+import { runtimeNames } from "./scriptBindings";
+import { isCall, keyName, literalText, memberAccess, parseScript, walk } from "./scriptSyntax";
+
+/**
+ * A script read as the steps it takes: one for each call it makes and each thing it
+ * asks `kaja` for, in the order written, with everything between them wrapped as
+ * code. It is a reading of the file and never a second form of it, so a step keeps
+ * where it is written and nothing here can say something the source does not.
+ */
+
+export type StepKind = "call" | "fetch" | "input" | "ask" | "draw" | "approve" | "perfTest" | "pages" | "run" | "rateLimit" | "group" | "code";
+
+export interface StepPart {
+  // A label is a word of the step's own, a value is a literal the script wrote, and a
+  // name is whatever the script computes there.
+  role: "label" | "value" | "name";
+  text: string;
+  // Where a value is written.
+  start?: number;
+  end?: number;
+}
+
+export interface Step {
+  kind: StepKind;
+  title: string;
+  parts: StepPart[];
+  // What the statement binds its answer to.
+  result?: string;
+  children?: Step[];
+  from: number;
+  to: number;
+  // The receiver and method of a call, as written, and the module the receiver came from.
+  service?: string;
+  method?: string;
+  module?: string;
+  lines?: number;
+}
+
+interface Reading {
+  code: string;
+  runtime: Set<string>;
+  services: Map<string, string>;
+}
+
+const TEXT_LIMIT = 48;
+const CHOICE_LIMIT = 6;
+
+const ASKS = new Set(["askStr", "askInt", "askSelect", "askSelectMany"]);
+const AT_ONCE = new Set(["all", "allSettled", "race", "any"]);
+
+export function readSteps(code: string): Step[] | undefined {
+  const file = parseScript(code);
+  if (!file || ((file as { errors?: unknown[] }).errors?.length ?? 0) > 0) return undefined;
+  const runtime = runtimeNames(file);
+  const reading: Reading = { code, runtime: runtime.size > 0 ? runtime : new Set(["kaja"]), services: serviceNames(file) };
+  return statementSteps(
+    file.program.body.filter((statement) => statement.type !== "ImportDeclaration"),
+    reading,
+  );
+}
+
+/** Whether the reading says anything the code does not say at a glance. */
+export function hasSteps(steps: Step[] | undefined): boolean {
+  return steps !== undefined && steps.some((step) => step.kind !== "code");
+}
+
+function serviceNames(file: File): Map<string, string> {
+  const names = new Map<string, string>();
+  for (const statement of file.program.body) {
+    if (statement.type !== "ImportDeclaration" || statement.importKind === "type") continue;
+    if (statement.source.value === "kaja" || statement.source.value === "./kaja") continue;
+    for (const specifier of statement.specifiers) {
+      if (specifier.type === "ImportSpecifier" && specifier.importKind !== "type") names.set(specifier.local.name, statement.source.value);
+    }
+  }
+  return names;
+}
+
+function statementSteps(statements: Statement[], reading: Reading): Step[] {
+  const steps: Step[] = [];
+  let plain: Statement[] = [];
+  const flush = () => {
+    if (plain.length === 0) return;
+    steps.push(codeStep(plain, reading));
+    plain = [];
+  };
+  for (const statement of statements) {
+    const read = hasMark(statement, reading) ? stepsOf(statement, reading) : [];
+    if (read.length === 0) {
+      plain.push(statement);
+      continue;
+    }
+    flush();
+    steps.push(...read);
+  }
+  flush();
+  return steps;
+}
+
+function codeStep(statements: Statement[], reading: Reading): Step {
+  const from = statements[0].start!;
+  const to = statements[statements.length - 1].end!;
+  const declared: string[] = [];
+  const functions: string[] = [];
+  for (const statement of statements) {
+    if (statement.type === "FunctionDeclaration" && statement.id) functions.push(statement.id.name);
+    if (statement.type === "VariableDeclaration") for (const declarator of statement.declarations) declared.push(...boundNames(declarator.id));
+  }
+  const parts: StepPart[] = functions.length === statements.length ? [{ role: "label", text: `function ${functions.join(", ")}` }] : [];
+  return {
+    kind: "code",
+    title: "",
+    parts,
+    result: declared.length > 0 ? declared.join(", ") : undefined,
+    from,
+    to,
+    lines: reading.code.slice(from, to).split("\n").length,
+  };
+}
+
+function boundNames(pattern: Node): string[] {
+  const names: string[] = [];
+  walk(pattern, (node, parent) => {
+    if (node.type !== "Identifier") return;
+    // A key being renamed and a default's own expression bind nothing.
+    if (parent?.type === "ObjectProperty" && parent.key === node && parent.value !== node) return;
+    if (parent?.type === "AssignmentPattern" && parent.right === node) return;
+    names.push(node.name);
+  });
+  return names;
+}
+
+function stepsOf(statement: Statement, reading: Reading): Step[] {
+  const block = (node: Statement) => statementSteps(node.type === "BlockStatement" ? node.body : [node], reading);
+  const group = (title: string, header: string | undefined, node: Node, children: Step[]): Step => ({
+    kind: "group",
+    title,
+    parts: header ? [{ role: "name", text: short(header) }] : [],
+    children,
+    from: node.start!,
+    to: node.end!,
+  });
+
+  switch (statement.type) {
+    case "BlockStatement":
+      return statementSteps(statement.body, reading);
+    case "IfStatement": {
+      const steps = [...expressionSteps(statement.test, reading), group("If", text(statement.test, reading), statement, block(statement.consequent))];
+      if (statement.alternate) {
+        if (statement.alternate.type === "IfStatement") steps.push(...stepsOf(statement.alternate, reading));
+        else steps.push(group("Otherwise", undefined, statement.alternate, block(statement.alternate)));
+      }
+      return steps;
+    }
+    case "ForOfStatement":
+    case "ForInStatement": {
+      const item = statement.left.type === "VariableDeclaration" ? text(statement.left.declarations[0].id, reading) : text(statement.left, reading);
+      const source = expressionSteps(statement.right, reading);
+      if (source.length > 0) {
+        source[source.length - 1].result = item;
+        return [...source, group("Each", item, statement, block(statement.body))];
+      }
+      return [group("Each", `${item} of ${text(statement.right, reading)}`, statement, block(statement.body))];
+    }
+    case "ForStatement":
+    case "WhileStatement":
+    case "DoWhileStatement":
+      return [group("Repeat", statement.test ? text(statement.test, reading) : undefined, statement, block(statement.body))];
+    case "TryStatement": {
+      const steps = statementSteps(statement.block.body, reading);
+      if (statement.handler) steps.push(group("On error", undefined, statement.handler, statementSteps(statement.handler.body.body, reading)));
+      if (statement.finalizer) steps.push(group("Finally", undefined, statement.finalizer, statementSteps(statement.finalizer.body, reading)));
+      return steps;
+    }
+    case "FunctionDeclaration":
+      return [group("Function", statement.id?.name, statement, statementSteps(statement.body.body, reading))];
+    case "VariableDeclaration": {
+      const steps: Step[] = [];
+      for (const declarator of statement.declarations) {
+        const read = declarator.init ? expressionSteps(declarator.init, reading) : [];
+        if (read.length === 0) {
+          steps.push({
+            kind: "code",
+            title: "",
+            parts: [],
+            result: boundNames(declarator.id).join(", "),
+            from: declarator.start!,
+            to: declarator.end!,
+            lines: 1,
+          });
+          continue;
+        }
+        bind(read, declarator.id, reading);
+        steps.push(...read);
+      }
+      return steps;
+    }
+    case "ExpressionStatement": {
+      const steps = expressionSteps(statement.expression, reading);
+      if (statement.expression.type === "AssignmentExpression" && steps.length > 0) bind(steps, statement.expression.left, reading);
+      return steps;
+    }
+    default:
+      return expressionSteps(statement, reading);
+  }
+}
+
+// Calls made at once into an array pattern are named one by one; anything else names
+// the last step, which is the one whose answer the statement keeps.
+function bind(steps: Step[], target: Node, reading: Reading): void {
+  const last = steps[steps.length - 1];
+  if (target.type === "ArrayPattern" && last.kind === "group" && last.children && last.children.length === target.elements.length) {
+    target.elements.forEach((element, index) => {
+      if (element) last.children![index].result = short(text(element, reading));
+    });
+    return;
+  }
+  last.result = short(text(target, reading));
+}
+
+function hasMark(node: Node, reading: Reading): boolean {
+  let found = false;
+  walk(node, (inner) => {
+    if (found) return false;
+    if (markOf(inner, reading)) found = true;
+  });
+  return found;
+}
+
+function expressionSteps(node: Node, reading: Reading): Step[] {
+  const steps: Step[] = [];
+  walk(node, (inner) => {
+    if (inner.type === "LogicalExpression" && (inner.operator === "||" || inner.operator === "??")) {
+      const left = expressionSteps(inner.left, reading);
+      const right = expressionSteps(inner.right, reading);
+      if (left.length === 1 && left[0].kind === "input" && right.length === 1 && right[0].kind === "ask") {
+        steps.push({ ...left[0], parts: [...left[0].parts, { role: "label", text: "or ask" }, ...right[0].parts], to: inner.end! });
+        return false;
+      }
+    }
+    if (isCall(inner)) {
+      const callee = memberAccess(inner.callee);
+      const list = inner.arguments[0];
+      if (callee && callee.object.type === "Identifier" && callee.object.name === "Promise" && AT_ONCE.has(callee.name) && list?.type === "ArrayExpression") {
+        const children = list.elements.flatMap((element) => (element ? expressionSteps(element, reading) : []));
+        if (children.length > 1) {
+          steps.push({ kind: "group", title: "At once", parts: [], children, from: inner.start!, to: inner.end! });
+          return false;
+        }
+      }
+    }
+    const step = markOf(inner, reading);
+    if (!step) return;
+    steps.push(step);
+    return false;
+  });
+  return steps;
+}
+
+function markOf(node: Node, reading: Reading): Step | undefined {
+  const range = { from: node.start!, to: node.end! };
+  const access = memberAccess(node);
+  if (access) {
+    // `kaja.input.repo`: the key is what is worth a step, so it is read from the outside.
+    const inner = memberAccess(access.object);
+    if (inner && isRuntime(inner.object, reading) && inner.name === "input") {
+      return { kind: "input", title: "Input", parts: [{ role: "value", text: access.name }], ...range };
+    }
+    return undefined;
+  }
+  if (!isCall(node)) return undefined;
+  const args = node.arguments as Node[];
+  if (node.callee.type === "Identifier" && node.callee.name === "fetch") {
+    const options = args[1]?.type === "ObjectExpression" ? args[1] : undefined;
+    const method = options && literalText(property(options, "method"));
+    return { kind: "fetch", title: "fetch", method: (method ?? "GET").toUpperCase(), parts: args[0] ? [valuePart(args[0], reading)] : [], ...range };
+  }
+  const callee = memberAccess(node.callee);
+  if (!callee || callee.object.type !== "Identifier") return undefined;
+  if (reading.services.has(callee.object.name)) {
+    return {
+      kind: "call",
+      title: `${callee.object.name}.${callee.name}`,
+      service: callee.object.name,
+      method: callee.name,
+      module: reading.services.get(callee.object.name),
+      parts: args[0] ? requestParts(unwrap(args[0]), reading, "") : [],
+      ...range,
+    };
+  }
+  if (!isRuntime(callee.object, reading)) return undefined;
+  return verbStep(callee.name, args, reading, range);
+}
+
+function verbStep(verb: string, args: Node[], reading: Reading, range: { from: number; to: number }): Step | undefined {
+  if (verb === "text") return { kind: "draw", title: "Text", parts: args[0] ? templateParts(args[0], reading) : [], ...range };
+  if (verb === "code") return { kind: "draw", title: "Code", parts: args[0] ? [valuePart(args[0], reading)] : [], ...range };
+  if (verb === "table") return tableStep(args, reading, range);
+  if (ASKS.has(verb)) {
+    const parts: StepPart[] = args[0] ? [valuePart(args[0], reading)] : [];
+    const choices = args[1];
+    if (verb !== "askStr" && verb !== "askInt" && choices) {
+      parts.push({ role: "label", text: verb === "askSelectMany" ? "any of" : "from" });
+      if (choices.type === "ArrayExpression" && choices.elements.every((element) => element && isLiteral(element))) {
+        for (const element of choices.elements.slice(0, CHOICE_LIMIT)) parts.push(valuePart(element!, reading));
+        if (choices.elements.length > CHOICE_LIMIT) parts.push({ role: "label", text: `and ${choices.elements.length - CHOICE_LIMIT} more` });
+      } else {
+        parts.push({ role: "name", text: short(text(choices, reading)) });
+      }
+    }
+    return { kind: "ask", title: "Ask", parts, ...range };
+  }
+  if (verb === "approve") return { kind: "approve", title: "Approve", parts: [], children: args[0] ? expressionSteps(args[0], reading) : [], ...range };
+  if (verb === "pages") return { kind: "pages", title: "Pages", parts: [], children: args[0] ? expressionSteps(args[0], reading) : [], ...range };
+  if (verb === "perfTest") {
+    const body = args[0] && isFunction(args[0]) ? args[0].body : undefined;
+    const children = body ? (body.type === "BlockStatement" ? statementSteps(body.body, reading) : expressionSteps(body, reading)) : [];
+    const options = args[1] && unwrap(args[1]);
+    return { kind: "perfTest", title: "Load test", parts: options ? requestParts(options, reading, "") : [], children, ...range };
+  }
+  if (verb === "run") {
+    const parts: StepPart[] = args[0] ? [valuePart(args[0], reading)] : [];
+    if (args[1]?.type === "ObjectExpression") parts.push(...requestParts(args[1], reading, ""));
+    return { kind: "run", title: "Link", parts, ...range };
+  }
+  if (verb === "rateLimit") return { kind: "rateLimit", title: "Rate limit", parts: args.map((arg) => valuePart(arg, reading)), ...range };
+  return undefined;
+}
+
+function tableStep(args: Node[], reading: Reading, range: { from: number; to: number }): Step {
+  const [rows, second, third] = args;
+  const options = [third, second].find((arg) => arg?.type === "ObjectExpression") as ObjectExpression | undefined;
+  const parts: StepPart[] = [];
+  const title = options && property(options, "title");
+  if (title) parts.push(valuePart(title, reading));
+
+  const children = rows ? expressionSteps(rows, reading) : [];
+  if (rows && children.length === 0 && !(rows.type === "ArrayExpression" && rows.elements.length === 0)) {
+    parts.push({ role: "label", text: "of" }, { role: "name", text: short(text(rows, reading)) });
+  }
+
+  const columns: StepPart[] = [];
+  const shape = second && isFunction(second) ? returned(second.body) : second;
+  if (shape?.type === "ObjectExpression") {
+    for (const member of shape.properties) {
+      if (member.type !== "ObjectProperty" || member.computed) continue;
+      const key = keyName(member.key);
+      if (key === undefined) continue;
+      const linked = linkedScript(member.value, reading);
+      columns.push({ role: "value", text: linked ? `${key} ↗ ${linked}` : key });
+    }
+  } else if (shape?.type === "ArrayExpression") {
+    for (const element of shape.elements) {
+      const name = literalText(element);
+      if (name !== undefined) columns.push({ role: "value", text: name });
+    }
+  }
+  if (columns.length > 0) parts.push({ role: "label", text: "columns" }, ...columns);
+  return { kind: "draw", title: "Table", parts, children: children.length > 0 ? children : undefined, ...range };
+}
+
+// The script a cell links to, where the cell is a `kaja.run`.
+function linkedScript(node: Node, reading: Reading): string | undefined {
+  let script: string | undefined;
+  walk(node, (inner) => {
+    if (script !== undefined) return false;
+    if (!isCall(inner)) return;
+    const callee = memberAccess(inner.callee);
+    if (callee && isRuntime(callee.object, reading) && callee.name === "run") script = literalText(inner.arguments[0] as Node) ?? "script";
+  });
+  return script;
+}
+
+function returned(body: Node): Node | undefined {
+  if (body.type !== "BlockStatement") return unwrap(body);
+  const last = body.body.findLast((statement) => statement.type === "ReturnStatement");
+  return last?.type === "ReturnStatement" && last.argument ? unwrap(last.argument) : undefined;
+}
+
+// A request as the keys it sets: a literal is a value, a nested object its keys in
+// turn, and anything computed is named by how it is written.
+function requestParts(node: Node, reading: Reading, prefix: string): StepPart[] {
+  if (node.type !== "ObjectExpression") return [{ role: "name", text: short(text(node, reading)) }];
+  const parts: StepPart[] = [];
+  for (const member of node.properties) {
+    if (member.type !== "ObjectProperty" || member.computed) {
+      parts.push({ role: "name", text: short(text(member, reading)) });
+      continue;
+    }
+    const key = keyName(member.key);
+    if (key === undefined) continue;
+    const value = unwrap(member.value);
+    if (value.type === "Identifier" && value.name === key) {
+      parts.push({ role: "name", text: prefix + key });
+    } else if (value.type === "ObjectExpression") {
+      parts.push(...requestParts(value, reading, `${prefix}${key}.`));
+    } else {
+      parts.push({ role: "label", text: prefix + key }, valuePart(value, reading));
+    }
+  }
+  return parts;
+}
+
+function templateParts(node: Node, reading: Reading): StepPart[] {
+  if (node.type !== "TemplateLiteral") {
+    const literal = literalText(node);
+    return [literal !== undefined ? { role: "label", text: literal } : { role: "name", text: short(text(node, reading)) }];
+  }
+  const parts: StepPart[] = [];
+  node.quasis.forEach((quasi, index) => {
+    const written = (quasi.value.cooked ?? quasi.value.raw).trim();
+    if (written !== "") parts.push({ role: "label", text: written });
+    const expression = node.expressions[index];
+    if (expression) parts.push({ role: "name", text: short(text(expression, reading)) });
+  });
+  return parts;
+}
+
+function valuePart(node: Node, reading: Reading): StepPart {
+  const value = unwrap(node);
+  if (!isLiteral(value)) return { role: "name", text: short(text(value, reading)) };
+  return { role: "value", text: literalText(value) ?? text(value, reading), start: value.start!, end: value.end! };
+}
+
+function isLiteral(node: Node): boolean {
+  if (node.type === "StringLiteral" || node.type === "NumericLiteral" || node.type === "BooleanLiteral" || node.type === "NullLiteral") return true;
+  if (node.type === "TemplateLiteral") return node.expressions.length === 0;
+  return node.type === "UnaryExpression" && node.operator === "-" && node.argument.type === "NumericLiteral";
+}
+
+function isFunction(node: Node): node is Extract<Node, { type: "ArrowFunctionExpression" | "FunctionExpression" }> {
+  return node.type === "ArrowFunctionExpression" || node.type === "FunctionExpression";
+}
+
+function isRuntime(node: Node, reading: Reading): boolean {
+  return node.type === "Identifier" && reading.runtime.has(node.name);
+}
+
+function property(object: ObjectExpression, name: string): Node | undefined {
+  for (const member of object.properties) {
+    if (member.type === "ObjectProperty" && !member.computed && keyName(member.key) === name) return member.value;
+  }
+  return undefined;
+}
+
+function unwrap(node: Node): Node {
+  let current = node;
+  while (
+    current.type === "TSAsExpression" ||
+    current.type === "TSSatisfiesExpression" ||
+    current.type === "TSNonNullExpression" ||
+    current.type === "AwaitExpression" ||
+    current.type === "ParenthesizedExpression"
+  ) {
+    current = (current as { expression?: Node; argument?: Node }).expression ?? (current as { argument: Node }).argument;
+  }
+  return current;
+}
+
+function text(node: Node, reading: Reading): string {
+  return reading.code.slice(node.start!, node.end!);
+}
+
+function short(written: string): string {
+  const flat = written.replace(/\s+/g, " ").trim();
+  return flat.length > TEXT_LIMIT ? flat.slice(0, TEXT_LIMIT - 1) + "…" : flat;
+}

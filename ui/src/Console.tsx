@@ -480,7 +480,7 @@ interface ViewSelectProps {
   onChange: (view: ConsoleView) => void;
   // The phone, where the control is the whole of the chrome's first row.
   fullWidth?: boolean;
-  // The phone's code, a segment in front of the run's three; while it is selected
+  // The phone's script, a segment in front of the run's three; while it is selected
   // none of theirs is.
   code?: { selected: boolean; onSelect: () => void };
 }
@@ -497,7 +497,7 @@ Console.ViewSelect = function ({ activeView: runView, waiting, onChange, fullWid
     <SegmentedControl className={fullWidth ? "flex h-[32px] w-full p-[2px]" : "h-[26px] shrink-0 p-[2px]"} aria-label="Run view">
       {code && (
         <SegmentedControl.Button selected={code.selected} className={segment} onClick={code.onSelect} data-testid="console-view-code">
-          Code
+          Script
         </SegmentedControl.Button>
       )}
       {/* "Calls" rather than "Log": a row here is a call and only a call, and
