@@ -3,7 +3,7 @@ import { App } from "./apps";
 import { cn } from "./cn";
 import { SegmentedControl } from "./components/segmented-control";
 import { Editor, EditorHandle, EditorViewState, onGoToDefinition } from "./Editor";
-import { hasSteps, readSteps } from "./scriptSteps";
+import { opensOnSteps, readSteps } from "./scriptSteps";
 import { Steps } from "./Steps";
 import { TextBuffer } from "./textBuffer";
 
@@ -24,7 +24,7 @@ interface ScriptPaneProps {
 }
 
 function readMode(buffer: TextBuffer): Mode {
-  return hasSteps(readSteps(buffer.getValue())) ? "steps" : "code";
+  return opensOnSteps(readSteps(buffer.getValue())) ? "steps" : "code";
 }
 
 /**
@@ -34,8 +34,8 @@ function readMode(buffer: TextBuffer): Mode {
  */
 export function ScriptPane({ buffer, apps, readOnly, phone, viewState, onMount, onUserEdit, onContentHeight, onGoToDefinition }: ScriptPaneProps) {
   const [mode, setMode] = useState<Mode>(() => readMode(buffer));
-  // Until somebody picks, the pane follows the text: a blank script is code to type,
-  // and a call written into it from outside is steps to read.
+  // Until somebody picks, the pane follows the text: a blank script or a lone call is code,
+  // and a script written into it from outside is steps to read.
   const chosen = useRef(false);
   const stepsOrigin = useRef({});
   const editor = useRef<EditorHandle | undefined>(undefined);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { hasSteps, readSteps, Step } from "./scriptSteps";
+import { hasSteps, opensOnSteps, readSteps, Step } from "./scriptSteps";
 
 const HEAD = `import { kaja } from "kaja";\nimport { Things, Others } from "example";\n`;
 
@@ -98,5 +98,16 @@ describe("hasSteps", () => {
 
   it("is true once the script calls or draws", () => {
     expect(hasSteps(readSteps(`${HEAD}kaja.text("hi");\n`))).toBe(true);
+  });
+});
+
+describe("opensOnSteps", () => {
+  it("is false for a lone call, which is what clicking a method writes", () => {
+    expect(opensOnSteps(readSteps(`${HEAD}const response = await Things.Get({ id: "" });\n`))).toBe(false);
+  });
+
+  it("is true from the second step, wherever it is written", () => {
+    expect(opensOnSteps(readSteps(`${HEAD}const [a, b] = await Promise.all([Things.Get({}), Others.List({})]);\n`))).toBe(true);
+    expect(opensOnSteps(readSteps(`${HEAD}kaja.table(await Things.List({}), ["name"]);\n`))).toBe(true);
   });
 });

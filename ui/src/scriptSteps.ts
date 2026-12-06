@@ -62,7 +62,16 @@ export function readSteps(code: string): Step[] | undefined {
 
 /** Whether the reading says anything the code does not say at a glance. */
 export function hasSteps(steps: Step[] | undefined): boolean {
-  return steps !== undefined && steps.some((step) => step.kind !== "code");
+  return countSteps(steps ?? []) > 0;
+}
+
+/** A lone call is read faster as the code it is, so a pane opens on steps from the second. */
+export function opensOnSteps(steps: Step[] | undefined): boolean {
+  return countSteps(steps ?? []) > 1;
+}
+
+function countSteps(steps: Step[]): number {
+  return steps.reduce((count, step) => count + (step.kind === "code" || step.kind === "group" ? 0 : 1) + countSteps(step.children ?? []), 0);
 }
 
 function serviceNames(file: File): Map<string, string> {
