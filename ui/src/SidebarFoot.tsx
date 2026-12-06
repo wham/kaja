@@ -239,13 +239,13 @@ function PhoneSettings({
   onShowShortcuts,
 }: PhoneSettingsProps) {
   return (
-    // A row of its own on a phone, where the desktop floats it: a pill over a list a thumb
-    // is scrolling sits on whichever row is under it.
-    <div className="shrink-0 border-t border-border" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-      <div className="flex h-[52px] items-center gap-1.5 pr-4 pl-2">
+    // The desktop's pill, but standing in a band of its own under the list rather than
+    // floating over it: a pill over a list a thumb is scrolling sits on whichever row is under it.
+    <div className="shrink-0" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+      <div className="flex items-center gap-2 px-3 pt-2 pb-3">
         <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
-          <BaseDialog.Trigger className="flex h-11 items-center gap-3 rounded-xl px-3 text-[17px] text-foreground outline-none active:bg-accent/60">
-            <Settings size={20} className="shrink-0 text-muted-foreground" />
+          <BaseDialog.Trigger className="flex h-11 items-center gap-2 rounded-full border border-border bg-card pr-4 pl-3.5 text-[15px] text-muted-foreground shadow-md outline-none active:bg-accent">
+            <Settings size={18} className="shrink-0" />
             Settings
           </BaseDialog.Trigger>
           <BaseDialog.Portal>
@@ -329,7 +329,6 @@ function PhoneSettings({
             </BaseDialog.Popup>
           </BaseDialog.Portal>
         </BaseDialog.Root>
-        <span className="flex-1" />
         <ErrorStatus phone />
       </div>
     </div>
