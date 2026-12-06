@@ -2,6 +2,7 @@ import { useMediaQuery } from "./useMediaQuery";
 import { PHONE_QUERY, isIPhone, methodTag } from "./phone";
 import { PhoneFinder, PhoneLocation } from "./PhoneFinder";
 import { PhoneFrame } from "./PhoneFrame";
+import { ScriptPane } from "./ScriptPane";
 import { PhoneSidebar } from "./PhoneSidebar";
 import { Dialog } from "./components/dialog";
 import { Button } from "./components/button";
@@ -2830,8 +2831,9 @@ export function App() {
               run, not one you edit into a change nothing would
               keep. A draft beside it is unaffected: it lives in
               this browser, so it is as writable here as anywhere. */}
-          <Editor
+          <ScriptPane
             buffer={view.buffer}
+            apps={apps}
             onMount={(handle) => onEditorReady(view.id, handle)}
             onUserEdit={() => onEditorUserEdit(view.id)}
             onContentHeight={(height) => onEditorContentHeight(view.id, height)}
