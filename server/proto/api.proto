@@ -22,6 +22,11 @@ service Api {
   // knows the issuer. It streams for the reason AuthorizeMcp does.
   rpc AuthorizeOpenApi(AuthorizeOpenApiRequest) returns (stream AuthorizeOpenApiResponse);
   rpc ForgetOpenApiAuthorization(ForgetOpenApiAuthorizationRequest) returns (ForgetOpenApiAuthorizationResponse);
+  rpc InspectGraphql(InspectGraphqlRequest) returns (InspectGraphqlResponse);
+  // AuthorizeGraphql signs kaja in to a GraphQL server. It streams for the reason
+  // AuthorizeMcp does.
+  rpc AuthorizeGraphql(AuthorizeGraphqlRequest) returns (stream AuthorizeGraphqlResponse);
+  rpc ForgetGraphqlAuthorization(ForgetGraphqlAuthorizationRequest) returns (ForgetGraphqlAuthorizationResponse);
   rpc GetWorkspace(GetWorkspaceRequest) returns (GetWorkspaceResponse);
   // WatchWorkspace streams kaja.json as it is edited: one message carrying the
   // whole workspace each time the file changes. What changed is never asked for
@@ -386,6 +391,68 @@ message ForgetMcpAuthorizationRequest {
 }
 
 message ForgetMcpAuthorizationResponse {}
+
+// InspectGraphql reads a GraphQL server's schema without creating an app, so the
+// New app form can say what answered.
+message InspectGraphqlRequest {
+  GraphqlApp graphql = 1;
+}
+
+message InspectGraphqlResponse {
+  // Set when the schema was read.
+  GraphqlServer server = 1;
+  // Set when it wasn't.
+  GraphqlProblem problem = 2;
+}
+
+message GraphqlServer {
+  int32 query_count = 1;
+  int32 mutation_count = 2;
+  // Listed and never called: a GraphQL app carries no subscriptions.
+  int32 subscription_count = 3;
+}
+
+message GraphqlProblem {
+  GraphqlProblemKind kind = 1;
+  string message = 2;
+  string detail = 3;
+}
+
+enum GraphqlProblemKind {
+  GRAPHQL_PROBLEM_UNSPECIFIED = 0;
+  GRAPHQL_PROBLEM_TARGET = 1;
+  GRAPHQL_PROBLEM_UNREACHABLE = 2;
+  GRAPHQL_PROBLEM_TIMEOUT = 3;
+  GRAPHQL_PROBLEM_UNAUTHORIZED = 4;
+  // The app signs in and nobody has yet.
+  GRAPHQL_PROBLEM_SIGN_IN = 5;
+  GRAPHQL_PROBLEM_FORBIDDEN = 6;
+  GRAPHQL_PROBLEM_HTTP_ERROR = 7;
+  GRAPHQL_PROBLEM_NOT_GRAPHQL = 8;
+  // The server speaks GraphQL and would not describe its schema.
+  GRAPHQL_PROBLEM_INTROSPECTION = 9;
+  GRAPHQL_PROBLEM_UNRESOLVED = 10;
+  GRAPHQL_PROBLEM_AUTHORIZATION = 11;
+}
+
+// AuthorizeGraphql signs kaja in to the server the app names. The messages are
+// AuthorizeMcp's, the failure being a GraphQL one.
+message AuthorizeGraphqlRequest {
+  GraphqlApp graphql = 1;
+}
+
+message AuthorizeGraphqlResponse {
+  string authorization_url = 1;
+  string user_code = 2;
+  bool authorized = 3;
+  GraphqlProblem problem = 4;
+}
+
+message ForgetGraphqlAuthorizationRequest {
+  GraphqlApp graphql = 1;
+}
+
+message ForgetGraphqlAuthorizationResponse {}
 
 // AuthorizeOpenApi signs kaja in to the scheme the app's security_scheme names.
 // The messages are AuthorizeMcp's, the failure being an OpenAPI one.
@@ -784,6 +851,7 @@ message WorkspaceApp {
     OpenAiApp openai = 5;
     FolderApp folder = 7;
     McpApp mcp = 8;
+    GraphqlApp graphql = 9;
   }
 
   // Field 6 used to hold a "markdown" app: the same folder on disk, behind
@@ -955,6 +1023,27 @@ message McpApp {
   string client_id = 6;
   // The scopes to ask for, where the server names none itself. Space-separated,
   // the way OAuth writes a scope.
+  string scope = 7;
+}
+
+// GraphqlApp calls a GraphQL API from the schema its server describes by
+// introspection. Each field of the Query and Mutation types is a method.
+message GraphqlApp {
+  // The server's GraphQL endpoint, e.g. "https://example.com/graphql".
+  string url = 1;
+  map<string, string> headers = 2;
+  // The credential sent with every request: "bearer", "apikey", "oauth" or
+  // "none". Empty means bearer.
+  string auth = 3;
+  // The bearer token, or the key for the "apikey" credential. "oauth" takes none:
+  // the sign-in is kept for the server.
+  string token = 4;
+  // Header the "apikey" credential is sent under. Empty means "X-API-Key".
+  string api_key_name = 5;
+  // The OAuth client kaja is identified as, for the "oauth" credential. Empty
+  // uses the one kaja ships for the server, where it ships one. Never a secret.
+  string client_id = 6;
+  // The scopes to ask for, where kaja knows none for the server.
   string scope = 7;
 }
 

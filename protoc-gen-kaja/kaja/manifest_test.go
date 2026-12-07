@@ -29,6 +29,7 @@ extend google.protobuf.FieldOptions {
 
 extend google.protobuf.MethodOptions {
   string http_request = 79001;
+  string graphql_select = 79101;
 }
 
 // A thing for sale.
@@ -65,6 +66,23 @@ service Orders {
   }
 }
 `
+
+func TestAMethodMarkedWithASelectionTakesItSecond(t *testing.T) {
+	graph := strings.Replace(shop, "rpc Watch(Item) returns (stream Item);", `rpc Watch(Item) returns (stream Item);
+  rpc Find(Item) returns (Item) {
+    option (graphql_select) = "{\"id\":true}";
+  }`, 1)
+	module := readManifest(t, generate(t, "kaja_manifest", map[string]string{"shop.proto": graph}, "shop.proto"))["shop.ts"]
+	for _, want := range []string{
+		`import type { Call, CallOptions, Input, Selected, Selection } from "kaja";`,
+		"    Find<S extends Selection<Item>>(input: Input<Item>, select: S, options?: CallOptions): Call<Selected<Item, S>>;\n",
+		"    GetItem(input: Input<Item>, options?: CallOptions): Call<Item>;\n",
+	} {
+		if !strings.Contains(module.EditorText, want) {
+			t.Errorf("editor text is missing %q:\n%s", want, module.EditorText)
+		}
+	}
+}
 
 func generate(t *testing.T, parameter string, files map[string]string, compile ...string) map[string]string {
 	t.Helper()

@@ -14,6 +14,7 @@ import { FormHints, FormHintsContext, FormSection } from "./FormSection";
 import { AppNameField } from "./AppNameField";
 import { GrpcForm } from "./GrpcForm";
 import { McpForm } from "./McpForm";
+import { GraphqlForm } from "./GraphqlForm";
 import { OpenAiForm } from "./OpenAiForm";
 import { OpenApiForm } from "./OpenApiForm";
 import { ReadOnlyBanner } from "./ReadOnlyBanner";
@@ -25,7 +26,13 @@ import { desktop, isWailsEnvironment } from "./wails";
 import { PHONE_QUERY } from "./phone";
 import { useMediaQuery } from "./useMediaQuery";
 
-const CUSTOM_FORMS: Record<string, ComponentType<CustomFormProps>> = { grpc: GrpcForm, openai: OpenAiForm, mcp: McpForm, openapi: OpenApiForm };
+const CUSTOM_FORMS: Record<string, ComponentType<CustomFormProps>> = {
+  grpc: GrpcForm,
+  openai: OpenAiForm,
+  mcp: McpForm,
+  openapi: OpenApiForm,
+  graphql: GraphqlForm,
+};
 
 // Kept as a list rather than a map so a name stays where it is while it is typed.
 interface HeaderEntry {

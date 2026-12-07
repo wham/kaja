@@ -39,7 +39,8 @@ export function methodTag(method: Method): MethodTag | undefined {
   if (streamingKind(method) !== undefined) return "stream";
   const verb = method.http?.split(" ")[0]?.toUpperCase();
   if (!verb) return undefined;
-  return verb === "GET" || verb === "HEAD" || verb === "OPTIONS" || verb === "TRACE" ? undefined : "write";
+  // QUERY is a GraphQL query, which reads by definition.
+  return verb === "GET" || verb === "HEAD" || verb === "OPTIONS" || verb === "TRACE" || verb === "QUERY" ? undefined : "write";
 }
 
 export interface MatchPart {

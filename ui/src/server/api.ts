@@ -386,6 +386,61 @@ export interface ForgetMcpAuthorizationRequest {
 export interface ForgetMcpAuthorizationResponse {}
 
 /**
+ * InspectGraphql reads a GraphQL server's schema without creating an app, so the
+ * New app form can say what answered.
+ */
+export interface InspectGraphqlRequest {
+    graphql?: GraphqlApp;
+}
+
+export interface InspectGraphqlResponse {
+    /**
+     * Set when the schema was read.
+     */
+    server?: GraphqlServer;
+    /**
+     * Set when it wasn't.
+     */
+    problem?: GraphqlProblem;
+}
+
+export interface GraphqlServer {
+    queryCount: number;
+    mutationCount: number;
+    /**
+     * Listed and never called: a GraphQL app carries no subscriptions.
+     */
+    subscriptionCount: number;
+}
+
+export interface GraphqlProblem {
+    kind: GraphqlProblemKind;
+    message: string;
+    detail: string;
+}
+
+/**
+ * AuthorizeGraphql signs kaja in to the server the app names. The messages are
+ * AuthorizeMcp's, the failure being a GraphQL one.
+ */
+export interface AuthorizeGraphqlRequest {
+    graphql?: GraphqlApp;
+}
+
+export interface AuthorizeGraphqlResponse {
+    authorizationUrl: string;
+    userCode: string;
+    authorized: boolean;
+    problem?: GraphqlProblem;
+}
+
+export interface ForgetGraphqlAuthorizationRequest {
+    graphql?: GraphqlApp;
+}
+
+export interface ForgetGraphqlAuthorizationResponse {}
+
+/**
  * AuthorizeOpenApi signs kaja in to the scheme the app's security_scheme names.
  * The messages are AuthorizeMcp's, the failure being an OpenAPI one.
  */
@@ -837,6 +892,9 @@ export interface WorkspaceApp {
         oneofKind: "mcp";
         mcp: McpApp;
     } | {
+        oneofKind: "graphql";
+        graphql: GraphqlApp;
+    } | {
         oneofKind: undefined;
     };
 }
@@ -1060,6 +1118,41 @@ export interface McpApp {
     scope: string;
 }
 
+/**
+ * GraphqlApp calls a GraphQL API from the schema its server describes by
+ * introspection. Each field of the Query and Mutation types is a method.
+ */
+export interface GraphqlApp {
+    /**
+     * The server's GraphQL endpoint, e.g. "https://example.com/graphql".
+     */
+    url: string;
+    headers: { [key: string]: string };
+    /**
+     * The credential sent with every request: "bearer", "apikey", "oauth" or
+     * "none". Empty means bearer.
+     */
+    auth: string;
+    /**
+     * The bearer token, or the key for the "apikey" credential. "oauth" takes none:
+     * the sign-in is kept for the server.
+     */
+    token: string;
+    /**
+     * Header the "apikey" credential is sent under. Empty means "X-API-Key".
+     */
+    apiKeyName: string;
+    /**
+     * The OAuth client kaja is identified as, for the "oauth" credential. Empty
+     * uses the one kaja ships for the server, where it ships one. Never a secret.
+     */
+    clientId: string;
+    /**
+     * The scopes to ask for, where kaja knows none for the server.
+     */
+    scope: string;
+}
+
 export interface UpdateWorkspaceRequest {
     workspace?: Workspace;
 }
@@ -1200,6 +1293,27 @@ export enum McpProblemKind {
      * The endpoint speaks the older HTTP+SSE transport, which kaja doesn't.
      */
     MCP_PROBLEM_LEGACY_SSE = 12,
+}
+
+export enum GraphqlProblemKind {
+    GRAPHQL_PROBLEM_UNSPECIFIED = 0,
+    GRAPHQL_PROBLEM_TARGET = 1,
+    GRAPHQL_PROBLEM_UNREACHABLE = 2,
+    GRAPHQL_PROBLEM_TIMEOUT = 3,
+    GRAPHQL_PROBLEM_UNAUTHORIZED = 4,
+    /**
+     * The app signs in and nobody has yet.
+     */
+    GRAPHQL_PROBLEM_SIGN_IN = 5,
+    GRAPHQL_PROBLEM_FORBIDDEN = 6,
+    GRAPHQL_PROBLEM_HTTP_ERROR = 7,
+    GRAPHQL_PROBLEM_NOT_GRAPHQL = 8,
+    /**
+     * The server speaks GraphQL and would not describe its schema.
+     */
+    GRAPHQL_PROBLEM_INTROSPECTION = 9,
+    GRAPHQL_PROBLEM_UNRESOLVED = 10,
+    GRAPHQL_PROBLEM_AUTHORIZATION = 11,
 }
 
 export enum CompileStatus {
@@ -1393,6 +1507,44 @@ export const ForgetMcpAuthorizationRequest: MessageType<ForgetMcpAuthorizationRe
 ]);
 
 export const ForgetMcpAuthorizationResponse: MessageType<ForgetMcpAuthorizationResponse> = new MessageType<ForgetMcpAuthorizationResponse>("ForgetMcpAuthorizationResponse", []);
+
+export const InspectGraphqlRequest: MessageType<InspectGraphqlRequest> = new MessageType<InspectGraphqlRequest>("InspectGraphqlRequest", [
+    { no: 1, name: "graphql", kind: "message", T: () => GraphqlApp }
+]);
+
+export const InspectGraphqlResponse: MessageType<InspectGraphqlResponse> = new MessageType<InspectGraphqlResponse>("InspectGraphqlResponse", [
+    { no: 1, name: "server", kind: "message", T: () => GraphqlServer },
+    { no: 2, name: "problem", kind: "message", T: () => GraphqlProblem }
+]);
+
+export const GraphqlServer: MessageType<GraphqlServer> = new MessageType<GraphqlServer>("GraphqlServer", [
+    { no: 1, name: "query_count", kind: "scalar", T: 5 },
+    { no: 2, name: "mutation_count", kind: "scalar", T: 5 },
+    { no: 3, name: "subscription_count", kind: "scalar", T: 5 }
+]);
+
+export const GraphqlProblem: MessageType<GraphqlProblem> = new MessageType<GraphqlProblem>("GraphqlProblem", [
+    { no: 1, name: "kind", kind: "enum", T: () => ["GraphqlProblemKind", GraphqlProblemKind] },
+    { no: 2, name: "message", kind: "scalar", T: 9 },
+    { no: 3, name: "detail", kind: "scalar", T: 9 }
+]);
+
+export const AuthorizeGraphqlRequest: MessageType<AuthorizeGraphqlRequest> = new MessageType<AuthorizeGraphqlRequest>("AuthorizeGraphqlRequest", [
+    { no: 1, name: "graphql", kind: "message", T: () => GraphqlApp }
+]);
+
+export const AuthorizeGraphqlResponse: MessageType<AuthorizeGraphqlResponse> = new MessageType<AuthorizeGraphqlResponse>("AuthorizeGraphqlResponse", [
+    { no: 1, name: "authorization_url", kind: "scalar", T: 9 },
+    { no: 2, name: "user_code", kind: "scalar", T: 9 },
+    { no: 3, name: "authorized", kind: "scalar", T: 8 },
+    { no: 4, name: "problem", kind: "message", T: () => GraphqlProblem }
+]);
+
+export const ForgetGraphqlAuthorizationRequest: MessageType<ForgetGraphqlAuthorizationRequest> = new MessageType<ForgetGraphqlAuthorizationRequest>("ForgetGraphqlAuthorizationRequest", [
+    { no: 1, name: "graphql", kind: "message", T: () => GraphqlApp }
+]);
+
+export const ForgetGraphqlAuthorizationResponse: MessageType<ForgetGraphqlAuthorizationResponse> = new MessageType<ForgetGraphqlAuthorizationResponse>("ForgetGraphqlAuthorizationResponse", []);
 
 export const AuthorizeOpenApiRequest: MessageType<AuthorizeOpenApiRequest> = new MessageType<AuthorizeOpenApiRequest>("AuthorizeOpenApiRequest", [
     { no: 1, name: "openapi", kind: "message", T: () => OpenApiApp }
@@ -1613,7 +1765,8 @@ export const WorkspaceApp: MessageType<WorkspaceApp> = new MessageType<Workspace
     { no: 4, name: "openapi", kind: "message", oneof: "app", T: () => OpenApiApp },
     { no: 5, name: "openai", kind: "message", oneof: "app", T: () => OpenAiApp },
     { no: 7, name: "folder", kind: "message", oneof: "app", T: () => FolderApp },
-    { no: 8, name: "mcp", kind: "message", oneof: "app", T: () => McpApp }
+    { no: 8, name: "mcp", kind: "message", oneof: "app", T: () => McpApp },
+    { no: 9, name: "graphql", kind: "message", oneof: "app", T: () => GraphqlApp }
 ]);
 
 export const GrpcApp: MessageType<GrpcApp> = new MessageType<GrpcApp>("GrpcApp", [
@@ -1693,6 +1846,16 @@ export const McpApp: MessageType<McpApp> = new MessageType<McpApp>("McpApp", [
     { no: 7, name: "scope", kind: "scalar", T: 9 }
 ]);
 
+export const GraphqlApp: MessageType<GraphqlApp> = new MessageType<GraphqlApp>("GraphqlApp", [
+    { no: 1, name: "url", kind: "scalar", T: 9 },
+    { no: 2, name: "headers", kind: "map", K: 9, V: { kind: "scalar", T: 9 } },
+    { no: 3, name: "auth", kind: "scalar", T: 9 },
+    { no: 4, name: "token", kind: "scalar", T: 9 },
+    { no: 5, name: "api_key_name", kind: "scalar", T: 9 },
+    { no: 6, name: "client_id", kind: "scalar", T: 9 },
+    { no: 7, name: "scope", kind: "scalar", T: 9 }
+]);
+
 export const UpdateWorkspaceRequest: MessageType<UpdateWorkspaceRequest> = new MessageType<UpdateWorkspaceRequest>("UpdateWorkspaceRequest", [
     { no: 1, name: "workspace", kind: "message", T: () => Workspace }
 ]);
@@ -1713,6 +1876,9 @@ export const Api = new ServiceType("Api", [
     { name: "ForgetMcpAuthorization", options: {}, I: ForgetMcpAuthorizationRequest, O: ForgetMcpAuthorizationResponse },
     { name: "AuthorizeOpenApi", serverStreaming: true, options: {}, I: AuthorizeOpenApiRequest, O: AuthorizeOpenApiResponse },
     { name: "ForgetOpenApiAuthorization", options: {}, I: ForgetOpenApiAuthorizationRequest, O: ForgetOpenApiAuthorizationResponse },
+    { name: "InspectGraphql", options: {}, I: InspectGraphqlRequest, O: InspectGraphqlResponse },
+    { name: "AuthorizeGraphql", serverStreaming: true, options: {}, I: AuthorizeGraphqlRequest, O: AuthorizeGraphqlResponse },
+    { name: "ForgetGraphqlAuthorization", options: {}, I: ForgetGraphqlAuthorizationRequest, O: ForgetGraphqlAuthorizationResponse },
     { name: "GetWorkspace", options: {}, I: GetWorkspaceRequest, O: GetWorkspaceResponse },
     { name: "WatchWorkspace", serverStreaming: true, options: {}, I: WatchWorkspaceRequest, O: GetWorkspaceResponse },
     { name: "UpdateWorkspace", options: {}, I: UpdateWorkspaceRequest, O: UpdateWorkspaceResponse },
@@ -1796,8 +1962,24 @@ export class ApiClient {
         return stackIntercept<ForgetOpenApiAuthorizationRequest, ForgetOpenApiAuthorizationResponse>("unary", this.#transport, Api.methods[9], this.#transport.mergeOptions(options), input);
     }
 
+    inspectGraphql(input: InspectGraphqlRequest, options?: RpcOptions): UnaryCall<InspectGraphqlRequest, InspectGraphqlResponse> {
+        return stackIntercept<InspectGraphqlRequest, InspectGraphqlResponse>("unary", this.#transport, Api.methods[10], this.#transport.mergeOptions(options), input);
+    }
+
+    /**
+     * AuthorizeGraphql signs kaja in to a GraphQL server. It streams for the reason
+     * AuthorizeMcp does.
+     */
+    authorizeGraphql(input: AuthorizeGraphqlRequest, options?: RpcOptions): ServerStreamingCall<AuthorizeGraphqlRequest, AuthorizeGraphqlResponse> {
+        return stackIntercept<AuthorizeGraphqlRequest, AuthorizeGraphqlResponse>("serverStreaming", this.#transport, Api.methods[11], this.#transport.mergeOptions(options), input);
+    }
+
+    forgetGraphqlAuthorization(input: ForgetGraphqlAuthorizationRequest, options?: RpcOptions): UnaryCall<ForgetGraphqlAuthorizationRequest, ForgetGraphqlAuthorizationResponse> {
+        return stackIntercept<ForgetGraphqlAuthorizationRequest, ForgetGraphqlAuthorizationResponse>("unary", this.#transport, Api.methods[12], this.#transport.mergeOptions(options), input);
+    }
+
     getWorkspace(input: GetWorkspaceRequest, options?: RpcOptions): UnaryCall<GetWorkspaceRequest, GetWorkspaceResponse> {
-        return stackIntercept<GetWorkspaceRequest, GetWorkspaceResponse>("unary", this.#transport, Api.methods[10], this.#transport.mergeOptions(options), input);
+        return stackIntercept<GetWorkspaceRequest, GetWorkspaceResponse>("unary", this.#transport, Api.methods[13], this.#transport.mergeOptions(options), input);
     }
 
     /**
@@ -1806,74 +1988,74 @@ export class ApiClient {
      * afterwards, because the message is the new workspace.
      */
     watchWorkspace(input: WatchWorkspaceRequest, options?: RpcOptions): ServerStreamingCall<WatchWorkspaceRequest, GetWorkspaceResponse> {
-        return stackIntercept<WatchWorkspaceRequest, GetWorkspaceResponse>("serverStreaming", this.#transport, Api.methods[11], this.#transport.mergeOptions(options), input);
+        return stackIntercept<WatchWorkspaceRequest, GetWorkspaceResponse>("serverStreaming", this.#transport, Api.methods[14], this.#transport.mergeOptions(options), input);
     }
 
     updateWorkspace(input: UpdateWorkspaceRequest, options?: RpcOptions): UnaryCall<UpdateWorkspaceRequest, UpdateWorkspaceResponse> {
-        return stackIntercept<UpdateWorkspaceRequest, UpdateWorkspaceResponse>("unary", this.#transport, Api.methods[12], this.#transport.mergeOptions(options), input);
+        return stackIntercept<UpdateWorkspaceRequest, UpdateWorkspaceResponse>("unary", this.#transport, Api.methods[15], this.#transport.mergeOptions(options), input);
     }
 
     setStoredValue(input: SetStoredValueRequest, options?: RpcOptions): UnaryCall<SetStoredValueRequest, StoredValueResponse> {
-        return stackIntercept<SetStoredValueRequest, StoredValueResponse>("unary", this.#transport, Api.methods[13], this.#transport.mergeOptions(options), input);
+        return stackIntercept<SetStoredValueRequest, StoredValueResponse>("unary", this.#transport, Api.methods[16], this.#transport.mergeOptions(options), input);
     }
 
     clearStoredValue(input: ClearStoredValueRequest, options?: RpcOptions): UnaryCall<ClearStoredValueRequest, StoredValueResponse> {
-        return stackIntercept<ClearStoredValueRequest, StoredValueResponse>("unary", this.#transport, Api.methods[14], this.#transport.mergeOptions(options), input);
+        return stackIntercept<ClearStoredValueRequest, StoredValueResponse>("unary", this.#transport, Api.methods[17], this.#transport.mergeOptions(options), input);
     }
 
     renameStoredValue(input: RenameStoredValueRequest, options?: RpcOptions): UnaryCall<RenameStoredValueRequest, StoredValueResponse> {
-        return stackIntercept<RenameStoredValueRequest, StoredValueResponse>("unary", this.#transport, Api.methods[15], this.#transport.mergeOptions(options), input);
+        return stackIntercept<RenameStoredValueRequest, StoredValueResponse>("unary", this.#transport, Api.methods[18], this.#transport.mergeOptions(options), input);
     }
 
     listScripts(input: ListScriptsRequest, options?: RpcOptions): UnaryCall<ListScriptsRequest, ListScriptsResponse> {
-        return stackIntercept<ListScriptsRequest, ListScriptsResponse>("unary", this.#transport, Api.methods[16], this.#transport.mergeOptions(options), input);
+        return stackIntercept<ListScriptsRequest, ListScriptsResponse>("unary", this.#transport, Api.methods[19], this.#transport.mergeOptions(options), input);
     }
 
     readScript(input: ReadScriptRequest, options?: RpcOptions): UnaryCall<ReadScriptRequest, ReadScriptResponse> {
-        return stackIntercept<ReadScriptRequest, ReadScriptResponse>("unary", this.#transport, Api.methods[17], this.#transport.mergeOptions(options), input);
+        return stackIntercept<ReadScriptRequest, ReadScriptResponse>("unary", this.#transport, Api.methods[20], this.#transport.mergeOptions(options), input);
     }
 
     writeScript(input: WriteScriptRequest, options?: RpcOptions): UnaryCall<WriteScriptRequest, WriteScriptResponse> {
-        return stackIntercept<WriteScriptRequest, WriteScriptResponse>("unary", this.#transport, Api.methods[18], this.#transport.mergeOptions(options), input);
+        return stackIntercept<WriteScriptRequest, WriteScriptResponse>("unary", this.#transport, Api.methods[21], this.#transport.mergeOptions(options), input);
     }
 
     createScript(input: CreateScriptRequest, options?: RpcOptions): UnaryCall<CreateScriptRequest, CreateScriptResponse> {
-        return stackIntercept<CreateScriptRequest, CreateScriptResponse>("unary", this.#transport, Api.methods[19], this.#transport.mergeOptions(options), input);
+        return stackIntercept<CreateScriptRequest, CreateScriptResponse>("unary", this.#transport, Api.methods[22], this.#transport.mergeOptions(options), input);
     }
 
     renameScript(input: RenameScriptRequest, options?: RpcOptions): UnaryCall<RenameScriptRequest, RenameScriptResponse> {
-        return stackIntercept<RenameScriptRequest, RenameScriptResponse>("unary", this.#transport, Api.methods[20], this.#transport.mergeOptions(options), input);
+        return stackIntercept<RenameScriptRequest, RenameScriptResponse>("unary", this.#transport, Api.methods[23], this.#transport.mergeOptions(options), input);
     }
 
     deleteScript(input: DeleteScriptRequest, options?: RpcOptions): UnaryCall<DeleteScriptRequest, DeleteScriptResponse> {
-        return stackIntercept<DeleteScriptRequest, DeleteScriptResponse>("unary", this.#transport, Api.methods[21], this.#transport.mergeOptions(options), input);
+        return stackIntercept<DeleteScriptRequest, DeleteScriptResponse>("unary", this.#transport, Api.methods[24], this.#transport.mergeOptions(options), input);
     }
 
     copyScript(input: CopyScriptRequest, options?: RpcOptions): UnaryCall<CopyScriptRequest, CopyScriptResponse> {
-        return stackIntercept<CopyScriptRequest, CopyScriptResponse>("unary", this.#transport, Api.methods[22], this.#transport.mergeOptions(options), input);
+        return stackIntercept<CopyScriptRequest, CopyScriptResponse>("unary", this.#transport, Api.methods[25], this.#transport.mergeOptions(options), input);
     }
 
     listScriptFolders(input: ListScriptFoldersRequest, options?: RpcOptions): UnaryCall<ListScriptFoldersRequest, ListScriptFoldersResponse> {
-        return stackIntercept<ListScriptFoldersRequest, ListScriptFoldersResponse>("unary", this.#transport, Api.methods[23], this.#transport.mergeOptions(options), input);
+        return stackIntercept<ListScriptFoldersRequest, ListScriptFoldersResponse>("unary", this.#transport, Api.methods[26], this.#transport.mergeOptions(options), input);
     }
 
     createScriptFolder(input: CreateScriptFolderRequest, options?: RpcOptions): UnaryCall<CreateScriptFolderRequest, CreateScriptFolderResponse> {
-        return stackIntercept<CreateScriptFolderRequest, CreateScriptFolderResponse>("unary", this.#transport, Api.methods[24], this.#transport.mergeOptions(options), input);
+        return stackIntercept<CreateScriptFolderRequest, CreateScriptFolderResponse>("unary", this.#transport, Api.methods[27], this.#transport.mergeOptions(options), input);
     }
 
     renameScriptFolder(input: RenameScriptFolderRequest, options?: RpcOptions): UnaryCall<RenameScriptFolderRequest, RenameScriptFolderResponse> {
-        return stackIntercept<RenameScriptFolderRequest, RenameScriptFolderResponse>("unary", this.#transport, Api.methods[25], this.#transport.mergeOptions(options), input);
+        return stackIntercept<RenameScriptFolderRequest, RenameScriptFolderResponse>("unary", this.#transport, Api.methods[28], this.#transport.mergeOptions(options), input);
     }
 
     deleteScriptFolder(input: DeleteScriptFolderRequest, options?: RpcOptions): UnaryCall<DeleteScriptFolderRequest, DeleteScriptFolderResponse> {
-        return stackIntercept<DeleteScriptFolderRequest, DeleteScriptFolderResponse>("unary", this.#transport, Api.methods[26], this.#transport.mergeOptions(options), input);
+        return stackIntercept<DeleteScriptFolderRequest, DeleteScriptFolderResponse>("unary", this.#transport, Api.methods[29], this.#transport.mergeOptions(options), input);
     }
 
     copyScriptFolder(input: CopyScriptFolderRequest, options?: RpcOptions): UnaryCall<CopyScriptFolderRequest, CopyScriptFolderResponse> {
-        return stackIntercept<CopyScriptFolderRequest, CopyScriptFolderResponse>("unary", this.#transport, Api.methods[27], this.#transport.mergeOptions(options), input);
+        return stackIntercept<CopyScriptFolderRequest, CopyScriptFolderResponse>("unary", this.#transport, Api.methods[30], this.#transport.mergeOptions(options), input);
     }
 
     scanScriptVariables(input: ScanScriptVariablesRequest, options?: RpcOptions): UnaryCall<ScanScriptVariablesRequest, ScanScriptVariablesResponse> {
-        return stackIntercept<ScanScriptVariablesRequest, ScanScriptVariablesResponse>("unary", this.#transport, Api.methods[28], this.#transport.mergeOptions(options), input);
+        return stackIntercept<ScanScriptVariablesRequest, ScanScriptVariablesResponse>("unary", this.#transport, Api.methods[31], this.#transport.mergeOptions(options), input);
     }
 }

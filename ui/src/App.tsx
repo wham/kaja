@@ -2420,6 +2420,7 @@ export function App() {
     try {
       if (app?.oneofKind === "mcp") await getApiClient().forgetMcpAuthorization({ mcp: app.mcp });
       else if (app?.oneofKind === "openapi") await getApiClient().forgetOpenApiAuthorization({ openapi: app.openapi });
+      else if (app?.oneofKind === "graphql") await getApiClient().forgetGraphqlAuthorization({ graphql: app.graphql });
     } catch (error) {
       console.error(`Signing out of ${appName} failed: ${rpcErrorMessage(error)}`);
     }

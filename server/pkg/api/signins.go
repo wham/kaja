@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/wham/kaja/v2/pkg/apps/graphql"
 	"github.com/wham/kaja/v2/pkg/apps/mcp"
 	"github.com/wham/kaja/v2/pkg/apps/openapi"
 	"github.com/wham/kaja/v2/pkg/oauth"
@@ -139,6 +140,8 @@ func signInResource(appType string, parameters map[string]string) string {
 		if strings.TrimSpace(parameters["auth"]) == mcp.AuthOAuth {
 			return oauth.Resource(parameters["url"])
 		}
+	case "graphql":
+		return graphql.SignInResource(parameters)
 	case "openapi":
 		if resource, ok := openapi.SignInResource(parameters); ok {
 			return oauth.Resource(resource)

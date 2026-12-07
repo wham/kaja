@@ -16,6 +16,8 @@ const (
 	httpPayloadOption  = "kaja.http_payload"
 	httpRequestOption  = "kaja.http_request"
 	enumValuesOption   = "kaja.enum_values"
+	// Declared by server/pkg/apps/graphql.
+	graphqlSelectOption = "kaja.graphql_select"
 )
 
 // A declaration is written two ways. The full one is what the editor checks a script

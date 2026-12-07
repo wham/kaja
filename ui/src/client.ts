@@ -12,6 +12,7 @@ import { browserValuesInterceptor, VALUES_TRAILER } from "./browserValues";
 import { getBaseUrlForApp, GRPC_WEB_FORMAT } from "./server/connection";
 import { unsupportedReason, UNSUPPORTED_CODE } from "./streaming";
 import { uuidV4 } from "./uuid";
+import { defaultSelection, graphqlFailure, resultType, SELECT_HEADER, wireSelection } from "./graphqlSelect";
 
 // absorbReserved routes the one kaja-upstream trailer onto the call. It is Kaja's own
 // out-of-band channel — what Kaja measured or exchanged upstream, never a header the
@@ -94,14 +95,17 @@ export function createClient(
   };
 
   const mcp = appType(appRef.configuration) === "mcp";
+  const graphql = appType(appRef.configuration) === "graphql";
 
   // What a method needs that the run has no say in, resolved once rather than per run.
-  const prepared = service.methods.map((method) => ({
-    method,
-    unsupported: unsupportedReason(method, appType(appRef.configuration)),
-    isServerStreaming: method.serverStreaming && !method.clientStreaming,
-    info: serviceType?.methods.find((m) => m.name === method.name),
-  }));
+  const prepared = service.methods
+    .map((method) => ({
+      method,
+      unsupported: unsupportedReason(method, appType(appRef.configuration)),
+      isServerStreaming: method.serverStreaming && !method.clientStreaming,
+      info: serviceType?.methods.find((m) => m.name === method.name),
+    }))
+    .map((entry) => ({ ...entry, selects: defaultSelection(entry.info?.options) !== undefined }));
 
   // Bound methods are kept per run rather than rebuilt per import, and weakly, so a
   // run's bindings go when the run's Kaja does.
@@ -111,7 +115,7 @@ export function createClient(
     const methods: Methods = {};
     // Read rather than captured, so a renamed app still answers for its own budget.
     Object.defineProperty(methods, APP_OF, { get: () => appRef.configuration.name });
-    for (const { method, unsupported, isServerStreaming, info } of prepared) {
+    for (const { method, unsupported, isServerStreaming, info, selects } of prepared) {
       const newMethodCall = (input: any, requestHeaders: MethodCallHeaders, at: StepRef | undefined): MethodCall => ({
         id: uuidV4(),
         appName: appRef.configuration.name,
@@ -123,7 +127,13 @@ export function createClient(
         at,
       });
 
-      const send = async (input: any, callOptions: CallOptions | undefined, hold: (methodCall: MethodCall) => void, at: StepRef | undefined) => {
+      const send = async (
+        input: any,
+        selection: unknown,
+        callOptions: CallOptions | undefined,
+        hold: (methodCall: MethodCall) => void,
+        at: StepRef | undefined,
+      ) => {
         // The app's headers with the call's own laid over them, shown as written — with
         // their ${NAME} references intact, since the Headers view reads better that way and
         // the values behind them stay outside the browser.
@@ -163,7 +173,11 @@ export function createClient(
           // console and the value completions keep showing what was actually written.
           if (!info) throw new Error(`${service.name}.${method.name} is not on the app's ${service.typeName}`);
           const message = info.I.create(input);
-          const options = transport.mergeOptions({ meta: requestMeta(requestHeaders), ...(abort ? { abort } : {}) });
+          const meta = requestMeta(requestHeaders);
+          // Percent-encoded, since a header is not a place for whatever a string argument holds.
+          if (selection !== undefined)
+            meta[HEADER_META_PREFIX + SELECT_HEADER] = encodeURIComponent(JSON.stringify(wireSelection(resultType(info.O), selection)));
+          const options = transport.mergeOptions({ meta, ...(abort ? { abort } : {}) });
           methodCall.inputTypeName = info.I.typeName;
           methodCall.inputType = info.I;
           methodCall.outputTypeName = info.O.typeName;
@@ -191,7 +205,7 @@ export function createClient(
             const [response, headers, trailers] = await Promise.all([call.response, call.headers, call.trailers]);
             methodCall.durationMs = elapsed();
             methodCall.output = response;
-            methodCall.error = toolFailure(mcp, response);
+            methodCall.error = toolFailure(mcp, response) ?? (graphql ? graphqlFailure(response) : undefined);
 
             collectResponseHeaders(methodCall, headers, trailers);
           }
@@ -212,13 +226,16 @@ export function createClient(
       // call starts, its log row included, so a call that was never approved was never
       // anywhere. The method call is held as it is made, which is what lets the call hand
       // back the headers it was answered with.
-      methods[method.name] = (input: any, callOptions?: CallOptions) => {
+      // A method that takes a selection takes it second, ahead of the options.
+      methods[method.name] = (input: any, second?: unknown, third?: CallOptions) => {
+        const callOptions = selects ? third : (second as CallOptions | undefined);
+        const selection = selects ? second : undefined;
         refuseReservedHeaders(callOptions);
         let methodCall: MethodCall | undefined;
         return new Call(
           `${service.name}.${method.name}`,
           input,
-          (at) => send(input, callOptions, (made) => (methodCall = made), at),
+          (at) => send(input, selection, callOptions, (made) => (methodCall = made), at),
           () => callResponseHeaders(methodCall),
         );
       };

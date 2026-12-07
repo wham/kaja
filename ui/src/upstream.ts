@@ -67,7 +67,9 @@ export interface ToolFailure {
 function asToolFailure(error: unknown): ToolFailure | undefined {
   if (!error || typeof error !== "object") return undefined;
   const candidate = error as Partial<ToolFailure>;
-  if (candidate.code !== TOOL_ERROR_CODE || candidate.body === undefined) return undefined;
+  // A GraphQL response carrying errors beside its data is the same verdict.
+  const code: unknown = candidate.code;
+  if ((code !== TOOL_ERROR_CODE && code !== "GRAPHQL_ERROR") || candidate.body === undefined) return undefined;
   return candidate as ToolFailure;
 }
 

@@ -477,7 +477,7 @@ The one error surface in the chrome (`appErrors.ts`, `ErrorStatus.tsx`), floatin
 
 ## Apps
 
-**Everything is an app.** A gRPC or Twirp service is an app of type `"grpc"`/`"twirp"`; the built-in integrations `"openapi"`, `"openai"`, `"folder"`, `"mcp"` are apps too. There is a single `apps` list in `kaja.json`; a legacy top-level `projects` list is migrated on load.
+**Everything is an app.** A gRPC or Twirp service is an app of type `"grpc"`/`"twirp"`; the built-in integrations `"openapi"`, `"graphql"`, `"openai"`, `"folder"`, `"mcp"` are apps too. There is a single `apps` list in `kaja.json`; a legacy top-level `projects` list is migrated on load.
 
 `WorkspaceApp` is a `name` plus a typed `oneof app { … }`, so an app reads `{ "name": "…", "grpc": { … } }`. **The set field is the type**, two types can never be mixed (protojson rejects two oneof members), and each message declares exactly its own params. The server flattens the set variant's scalar fields to a `map[string]string` at the `OpenApp` boundary (`flattenApp` via protoreflect), excluding `headers`, which is forwarded per request rather than being a creation param. The experimental built-ins are offered on the New app form only under a feature preview. The type is fixed at creation.
 
@@ -582,6 +582,22 @@ Header parameters are ordinary request fields whose `json_name` is the header na
 **A scheme the document leaves out can be kaja's** (`known_apis.go`). GitHub's description declares no security at all, an upstream gap closed unfixed, so kaja supplies what the server takes rather than forking or patching a document that moves every week. An entry is keyed by the **server the document declares**, never by where the document was fetched from, and applies only to a document declaring no schemes, so a description that starts saying it outranks kaja. A supplied scheme is **never picked for an app that names none**, so an app saved before kaja knew goes on sending what it sent, and a typed token outranks a sign-in in the form's preselection for the same reason. A sign-in's token is sent only where the app's base URL is the server it was issued for.
 
 **In the form**, the server section adapts to `servers` — one is stated, several become a radio list, placeholders become selects or inputs — and the choice is written out as `base_url` and matched back when the app is edited. **A scheme row is labelled by where the credential goes, not by the type the document gives it**: an `apiKey` scheme is `Header X-API-KEY` or `Cookie __session`, never "API key" — that is also what an API calls the credential its dashboard hands you, so a row wearing it is read as the one that takes it, and a document declaring a session cookie beside a bearer token sent the key to the wrong place. The name is derived from the title by dropping the words that describe a document and joining the rest in PascalCase; a title that is nothing but those words keeps them.
+
+### GraphQL apps
+
+`server/pkg/apps/graphql` reads a server's schema by introspection and generates the proto surface: a `Query` and a `Mutation` service with a method per root field, whose request is the field's arguments. The messages are a package of their own for the reason OpenAPI's are: a schema hands its `Query` type back from a field, and proto keeps services and messages in one namespace.
+
+- **What is read off the result is a selection the call passes second**, `Query.Repository({ owner, name }, { name: true, issues: { $args: { first: 10 }, nodes: { title: true } } })`, with the options third. A typed object rather than GraphQL text because the compiler then checks and completes it, where text would need a checker of Kaja's own; named operations in `.graphql` files were the third option and were cut for showing an empty tree on a new API. `$args` cannot collide with a field, a GraphQL name holding no `$`. A document a script wants to write itself is a `fetch`.
+- **The selection is not in the request message.** It travels beside it in `X-Kaja-Select`, taken out by the app the way the door takes out `X-Kaja-App`, because a field for it would be a member of every `Input` a script completes against. The client rewrites its keys from local names to the schema's own (`graphqlSelect.ts`); Go validates it against the schema and writes the document.
+- **Every argument is a variable**, root and nested alike, so nothing a script wrote is printed into the document: there is no literal to quote and no enum to tell from a string.
+- **The method is marked with the selection its generated call starts from** (`kaja.graphql_select`), computed in Go where the schema is, and that mark is what tells the plugin and the client the method takes one. A root field returning a plain value has none and is called like any other method.
+- **Every scalar is `optional`**, for MCP's reason: a field nobody selected must not be drawn as its zero. Int and Float are both `double`, an enum is a string carrying its values, and a custom scalar is a string unless it is named for holding any JSON.
+- **An interface or a union is one message holding the fields of everything it may be**, and a field it has only through one of those is written inside a fragment per type that declares it, so a script selects it like any other. `typename` is `__typename`.
+- **Errors beside data fail the call and hand back the response**, on the rule a tool's `isError` is under; errors with no data are a refused call. The response is keyed by the field, as GraphQL's own `data` is, with `errors` beside it.
+- **`http_request` reads `query repository`**, and `QUERY` is a reading verb wherever the mark is read, which is the one app where read or write is declared rather than guessed.
+- **The document Kaja wrote rides back as a notice**, so the Headers view states it between the request and the response.
+- **A GraphQL endpoint publishes nothing to discover an authorization server from**, so signing in works where Kaja knows the issuer (`signIns`, mirrored by `knownGraphqlServers`). Linear registers no client on request, so until Kaja ships a client id for it the row asks for one.
+- Subscriptions are listed and refused as the app's own limit. Introspection is the only way a schema is read; a server that refuses it has no way in yet.
 
 ### Chat app
 
