@@ -5,6 +5,7 @@ import { appFor, resolve as resolveImport } from "./appImports";
 import { blank, Range, typeRanges } from "./eraseTypes";
 import { scriptConsole } from "./scriptConsole";
 import { scriptGlobals } from "./scriptGlobals";
+import { Mark, Marks, readMarks } from "./scriptSteps";
 import { parseScript } from "./scriptSyntax";
 import { deviceConsole } from "./uiLog";
 
@@ -23,7 +24,7 @@ function requireNamedImport(statement: ImportDeclaration, path: string, example:
 
 // prepareTask resolves a script's imports against the loaded apps and splits out the
 // runnable body, returning the args every binding maps to plus the code.
-function prepareTask(code: string, kaja: Kaja, apps: App[]): { args: { [key: string]: Client | Object }; runCode: string } {
+function prepareTask(code: string, kaja: Kaja, apps: App[]): { args: { [key: string]: Client | Object }; runCode: string; marks: Marks | undefined } {
   // What is wrong with a script that doesn't parse is the editor's to say, and an
   // agent's run carries the same diagnostics.
   const file = parseScript(code);
@@ -99,7 +100,70 @@ function prepareTask(code: string, kaja: Kaja, apps: App[]): { args: { [key: str
     }
   }
 
-  return { args, runCode: blank(code, erased) };
+  return { args, runCode: blank(code, erased), marks: readMarks(code, file) };
+}
+
+const TRACER = "__kajaStep";
+
+/**
+ * The script with its marks wrapped, so a run can say which step made each call and
+ * drew each block. Erasing kept every offset, so the marks read off the source still
+ * point at the same text.
+ */
+export function traced(code: string, marks: Mark[]): string {
+  const inserts = marks.flatMap((mark, index) =>
+    mark.kind === "loop"
+      ? [{ at: mark.wrap[0], order: 1, text: `${TRACER}(${index});` }]
+      : [
+          { at: mark.wrap[0], order: 2, text: `${TRACER}(${index},` },
+          { at: mark.wrap[1], order: 0, text: ")" },
+        ],
+  );
+  inserts.sort((a, b) => a.at - b.at || a.order - b.order);
+  let out = "";
+  let at = 0;
+  for (const insert of inserts) {
+    out += code.slice(at, insert.at) + insert.text;
+    at = insert.at;
+  }
+  return out + code.slice(at);
+}
+
+function compile(names: string[], runCode: string, marks: Marks | undefined): { run: Function; traced: boolean } {
+  // Wrapped in an async function so `await` can be used at the top level.
+  const body = (code: string) => `
+      return (async function() {
+        ${code}
+      })();
+    `;
+  if (marks !== undefined && marks.list.length > 0) {
+    try {
+      return { run: new Function(...names, TRACER, body(traced(runCode, marks.list))), traced: true };
+    } catch {
+      // A script the wrapping broke still runs, and says nothing about its steps.
+    }
+  }
+  return { run: new Function(...names, body(runCode)), traced: false };
+}
+
+function launch(
+  kaja: Kaja,
+  args: { [key: string]: Client | Object },
+  runtime: { names: string[]; values: unknown[] },
+  runCode: string,
+  marks: Marks | undefined,
+) {
+  const compiled = compile([...Object.keys(args), ...runtime.names], runCode, marks);
+  const values = [...Object.values(args), ...runtime.values];
+  if (compiled.traced) {
+    values.push(
+      kaja._tracer(
+        marks!.shape,
+        marks!.list.map((mark) => mark.loops),
+      ),
+    );
+  }
+  return compiled.run(...values);
 }
 
 // runScript resolves once the script settles, so the caller can show it as running.
@@ -112,21 +176,9 @@ export function runScript(code: string, kaja: Kaja, apps: App[], onError: (error
 
   let result: any;
   try {
-    const { args, runCode } = prepareTask(code, kaja, apps);
-
-    // Wrapped in an async function so `await` can be used at the top level.
+    const { args, runCode, marks } = prepareTask(code, kaja, apps);
     const runtime = scriptGlobals(kaja, scriptConsole(kaja._internal.onLog, deviceConsole), (name) => name in args);
-    const func = new Function(
-      ...Object.keys(args),
-      ...runtime.names,
-      `
-      return (async function() {
-        ${runCode}
-      })();
-    `,
-    );
-
-    result = func(...Object.values(args), ...runtime.values);
+    result = launch(kaja, args, runtime, runCode, marks);
   } catch (err) {
     onError(err);
     return Promise.resolve();
@@ -161,19 +213,9 @@ export async function runScriptCaptured(code: string, kaja: Kaja, apps: App[]): 
   }, deviceConsole);
 
   try {
-    const { args, runCode } = prepareTask(code, kaja, apps);
+    const { args, runCode, marks } = prepareTask(code, kaja, apps);
     const runtime = scriptGlobals(kaja, captureConsole, (name) => name in args);
-    const func = new Function(
-      ...Object.keys(args),
-      ...runtime.names,
-      `
-      return (async function() {
-        ${runCode}
-      })();
-    `,
-    );
-
-    const result = await func(...Object.values(args), ...runtime.values);
+    const result = await launch(kaja, args, runtime, runCode, marks);
     return { console: lines, result };
   } catch (err) {
     if (err instanceof AskCancelledError) {

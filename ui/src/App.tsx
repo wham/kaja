@@ -25,7 +25,7 @@ import { Splitter } from "./Splitter";
 import { answerPlaceholder, answerProblem, normalizeAnswer } from "./ask";
 import { ApproveBlock, ApproveGesture, AskBlock, Block, blockLabel, CellRun, CellStatus, TableBlock } from "./blocks";
 import { fetchRequestLine } from "./fetchCall";
-import { ApprovalRejectedError, ApproveDecision, AskCancelledError, callDurationMs, Kaja, KajaHost, MethodCall } from "./kaja";
+import { ApprovalRejectedError, ApproveDecision, AskCancelledError, callDurationMs, Kaja, KajaHost, MethodCall, StepRef } from "./kaja";
 import { CellRef, TableView } from "./tableView";
 import { appType, buildApp, getAppType, parameterKey } from "./appTypes";
 import { createPendingApp, Method, App as AppModel, Script, scriptName, Service, updateAppRef } from "./apps";
@@ -586,11 +586,12 @@ export function App() {
           consoles.recordPrinted(run.fileId, run.id, level, message, Date.now());
         },
         onPerfSchedule: (schedule) => consoles.recordPerfSchedule(run.fileId, run.id, schedule, Date.now()),
+        onSteps: (trace) => consoles.recordSteps(run.fileId, run.id, trace, Date.now()),
         // Blocks arrive more than once — a table paints row by row — so they are recorded
         // against their own id rather than appended.
-        onBlockUpdate: (blockId: string, block: Block) => {
+        onBlockUpdate: (blockId: string, block: Block, at?: StepRef) => {
           collect?.blocks.set(blockId, block);
-          consoles.recordBlock(run.fileId, run.id, blockId, block, Date.now());
+          consoles.recordBlock(run.fileId, run.id, blockId, block, Date.now(), at);
         },
         onAsk: (question: AskBlock, blockId: string) =>
           new Promise<string[]>((resolve, reject) => {
@@ -2833,6 +2834,7 @@ export function App() {
               this browser, so it is as writable here as anywhere. */}
           <ScriptPane
             buffer={view.buffer}
+            fileId={view.type === "script" ? view.script.path : view.draftId}
             apps={apps}
             onMount={(handle) => onEditorReady(view.id, handle)}
             onUserEdit={() => onEditorUserEdit(view.id)}

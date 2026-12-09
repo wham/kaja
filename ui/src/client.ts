@@ -2,7 +2,7 @@ import { GrpcWebFetchTransport } from "@protobuf-ts/grpcweb-transport";
 import { stackIntercept } from "@protobuf-ts/runtime-rpc";
 import type { RpcMetadata, RpcTransport } from "@protobuf-ts/runtime-rpc";
 import { APP_HEADER, appHeaders, appType, HEADER_META_PREFIX, isAppHeader, mergeHeaders, transportHeaders } from "./appTypes";
-import { Call, CallOptions, callResponseHeaders, Kaja, MethodCall, MethodCallHeaders } from "./kaja";
+import { Call, CallOptions, callResponseHeaders, Kaja, MethodCall, MethodCallHeaders, StepRef } from "./kaja";
 import { rpcErrorMessage } from "./rpcMessage";
 import { TOOL_ERROR_CODE, ToolFailure, UPSTREAM_TRAILER, decodeTrailerValue, parseUpstream } from "./upstream";
 import { Client, AppRef, Methods, Service } from "./apps";
@@ -112,7 +112,7 @@ export function createClient(
     // Read rather than captured, so a renamed app still answers for its own budget.
     Object.defineProperty(methods, APP_OF, { get: () => appRef.configuration.name });
     for (const { method, unsupported, isServerStreaming, info } of prepared) {
-      const newMethodCall = (input: any, requestHeaders: MethodCallHeaders): MethodCall => ({
+      const newMethodCall = (input: any, requestHeaders: MethodCallHeaders, at: StepRef | undefined): MethodCall => ({
         id: uuidV4(),
         appName: appRef.configuration.name,
         service,
@@ -120,9 +120,10 @@ export function createClient(
         input,
         requestHeaders,
         timestamp: Date.now(),
+        at,
       });
 
-      const send = async (input: any, callOptions: CallOptions | undefined, hold: (methodCall: MethodCall) => void) => {
+      const send = async (input: any, callOptions: CallOptions | undefined, hold: (methodCall: MethodCall) => void, at: StepRef | undefined) => {
         // The app's headers with the call's own laid over them, shown as written — with
         // their ${NAME} references intact, since the Headers view reads better that way and
         // the values behind them stay outside the browser.
@@ -131,7 +132,7 @@ export function createClient(
         // Refused here rather than by the transport, which would describe itself where
         // the limit is Kaja's. It is still a row, because the script did make the call.
         if (unsupported) {
-          const refused = newMethodCall(input, requestHeaders);
+          const refused = newMethodCall(input, requestHeaders, at);
           hold(refused);
           refused.error = { message: unsupported, code: UNSUPPORTED_CODE };
           kaja._internal.methodCallUpdate(refused);
@@ -144,7 +145,7 @@ export function createClient(
         // for a limiter on this app.
         await kaja._internal.acquireRateLimit(appRef.configuration.name);
 
-        const methodCall = newMethodCall(input, requestHeaders);
+        const methodCall = newMethodCall(input, requestHeaders, at);
         hold(methodCall);
         kaja._internal.methodCallUpdate(methodCall);
 
@@ -217,7 +218,7 @@ export function createClient(
         return new Call(
           `${service.name}.${method.name}`,
           input,
-          () => send(input, callOptions, (made) => (methodCall = made)),
+          (at) => send(input, callOptions, (made) => (methodCall = made), at),
           () => callResponseHeaders(methodCall),
         );
       };

@@ -9,7 +9,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { IconButton } from "./components/icon-button";
 import { SegmentedControl } from "./components/segmented-control";
 import { Spinner } from "./components/spinner";
-import { consoles } from "./consoles";
+import { consoles, freshReveal } from "./consoles";
 import { callLabel } from "./kaja";
 import { PhoneConsole } from "./PhoneFrame";
 import { RunLog } from "./RunLog";
@@ -163,6 +163,13 @@ export function Console({
     const interval = setInterval(() => setNow(Date.now()), 100);
     return () => clearInterval(interval);
   }, [ticking]);
+
+  // Something a step asked for is something being read, so the log stops following the run.
+  const revealed = file.revealed;
+  useEffect(() => {
+    if (freshReveal(revealed) !== undefined) setTailing(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealed?.seq, setTailing]);
 
   const onSelect = useCallback((next: RunSelection | null) => consoles.setSelection(fileId, next, Date.now()), [fileId]);
   const onTabChange = useCallback((tab: ConsoleTab) => consoles.setTab(fileId, tab, Date.now()), [fileId]);
@@ -364,6 +371,7 @@ export function Console({
       onShowLogs={onShowLogs}
       onGoToCanvas={onGoToCanvas}
       onRevealVariable={onRevealVariable}
+      revealed={revealed}
     />
   );
 
@@ -378,6 +386,7 @@ export function Console({
       onFullScreen={() => enterFullScreen("canvas")}
       onOpenStats={() => onViewChange("stats")}
       scrollRef={canvasScroll}
+      revealed={revealed}
       tableViews={tableViews}
       onTableView={onTableView}
       onRunScript={onRunScriptCell}

@@ -19,6 +19,8 @@ export interface StepPart {
   // Where a value is written.
   start?: number;
   end?: number;
+  // The request field a computed name is sent as, which is where a run says what it was.
+  key?: string;
 }
 
 export interface Step {
@@ -30,6 +32,8 @@ export interface Step {
   children?: Step[];
   from: number;
   to: number;
+  // Where the expression a run reports against starts, which is how a step finds its mark.
+  at?: number;
   // The receiver and method of a call, as written, and the module the receiver came from.
   service?: string;
   method?: string;
@@ -72,6 +76,71 @@ export function opensOnSteps(steps: Step[] | undefined): boolean {
 
 function countSteps(steps: Step[]): number {
   return steps.reduce((count, step) => count + (step.kind === "code" || step.kind === "group" ? 0 : 1) + countSteps(step.children ?? []), 0);
+}
+
+/**
+ * Where a run reports against the script: every call it makes, every verb that draws,
+ * and every loop, numbered in the order written. A mark is a position in that order
+ * rather than an offset, so a run still reads onto a script whose values were edited
+ * after it, and `shape` is what says the two are still the same script.
+ */
+export interface Mark {
+  kind: "call" | "verb" | "loop";
+  at: number;
+  // What the runner wraps: the call, the verb's receiver, or the start of a loop's body.
+  wrap: [from: number, to: number];
+  // The loops it is written inside, outermost first.
+  loops: number[];
+}
+
+export interface Marks {
+  list: Mark[];
+  byOffset: Map<number, number>;
+  shape: string;
+}
+
+const DRAWS = new Set(["text", "code", "table", "approve", "perfTest", "rateLimit", ...ASKS]);
+const LOOPS = new Set(["ForStatement", "ForOfStatement", "ForInStatement", "WhileStatement", "DoWhileStatement"]);
+
+export function readMarks(code: string, file: File | undefined = parseScript(code)): Marks | undefined {
+  if (!file) return undefined;
+  const runtime = runtimeNames(file);
+  const reading: Reading = { code, runtime: runtime.size > 0 ? runtime : new Set(["kaja"]), services: serviceNames(file) };
+  const list: Mark[] = [];
+  const labels: string[] = [];
+  const bodies: { mark: number; from: number; to: number }[] = [];
+  walk(file.program, (node) => {
+    if (LOOPS.has(node.type)) {
+      const body = (node as { body: Node }).body;
+      if (body.type !== "BlockStatement") return;
+      bodies.push({ mark: list.length, from: body.start!, to: body.end! });
+      list.push({ kind: "loop", at: node.start!, wrap: [body.start! + 1, body.start! + 1], loops: [] });
+      labels.push("loop");
+      return;
+    }
+    if (!isCall(node)) return;
+    const site = siteOf(node, reading);
+    if (!site) return;
+    const receiver = site.kind === "verb" ? memberAccess(node.callee)!.object : node;
+    list.push({ kind: site.kind, at: node.start!, wrap: [receiver.start!, receiver.end!], loops: [] });
+    labels.push(`${site.kind} ${site.name}`);
+  });
+  list.forEach((mark) => {
+    mark.loops = bodies.filter((body) => body.from <= mark.at && mark.at < body.to).map((body) => body.mark);
+  });
+  return { list, byOffset: new Map(list.map((mark, index) => [mark.at, index])), shape: labels.join("\n") };
+}
+
+// Whether a run has anything to say about this call, and under what name.
+function siteOf(node: Node, reading: Reading): { kind: "call" | "verb"; name: string } | undefined {
+  // An optional call is left alone: wrapping part of a chain changes where it short-circuits.
+  if (node.type !== "CallExpression") return undefined;
+  if (node.callee.type === "Identifier" && node.callee.name === "fetch") return { kind: "call", name: "fetch" };
+  const callee = node.callee.type === "MemberExpression" ? memberAccess(node.callee) : undefined;
+  if (!callee || callee.object.type !== "Identifier") return undefined;
+  if (reading.services.has(callee.object.name)) return { kind: "call", name: `${callee.object.name}.${callee.name}` };
+  if (isRuntime(callee.object, reading) && DRAWS.has(callee.name)) return { kind: "verb", name: callee.name };
+  return undefined;
 }
 
 function serviceNames(file: File): Map<string, string> {
@@ -151,6 +220,11 @@ function stepsOf(statement: Statement, reading: Reading): Step[] {
     to: node.end!,
   });
 
+  const loop = (title: string, header: string | undefined, node: Node, children: Step[]): Step => ({
+    ...group(title, header, node, children),
+    at: node.start!,
+  });
+
   switch (statement.type) {
     case "BlockStatement":
       return statementSteps(statement.body, reading);
@@ -168,14 +242,14 @@ function stepsOf(statement: Statement, reading: Reading): Step[] {
       const source = expressionSteps(statement.right, reading);
       if (source.length > 0) {
         source[source.length - 1].result = item;
-        return [...source, group("Each", item, statement, block(statement.body))];
+        return [...source, loop("Each", item, statement, block(statement.body))];
       }
-      return [group("Each", `${item} of ${text(statement.right, reading)}`, statement, block(statement.body))];
+      return [loop("Each", `${item} of ${text(statement.right, reading)}`, statement, block(statement.body))];
     }
     case "ForStatement":
     case "WhileStatement":
     case "DoWhileStatement":
-      return [group("Repeat", statement.test ? text(statement.test, reading) : undefined, statement, block(statement.body))];
+      return [loop("Repeat", statement.test ? text(statement.test, reading) : undefined, statement, block(statement.body))];
     case "TryStatement": {
       const steps = statementSteps(statement.block.body, reading);
       if (statement.handler) steps.push(group("On error", undefined, statement.handler, statementSteps(statement.handler.body.body, reading)));
@@ -244,7 +318,7 @@ function expressionSteps(node: Node, reading: Reading): Step[] {
       const left = expressionSteps(inner.left, reading);
       const right = expressionSteps(inner.right, reading);
       if (left.length === 1 && left[0].kind === "input" && right.length === 1 && right[0].kind === "ask") {
-        steps.push({ ...left[0], parts: [...left[0].parts, { role: "label", text: "or ask" }, ...right[0].parts], to: inner.end! });
+        steps.push({ ...left[0], parts: [...left[0].parts, { role: "label", text: "or ask" }, ...right[0].parts], to: inner.end!, at: right[0].at });
         return false;
       }
     }
@@ -268,7 +342,7 @@ function expressionSteps(node: Node, reading: Reading): Step[] {
 }
 
 function markOf(node: Node, reading: Reading): Step | undefined {
-  const range = { from: node.start!, to: node.end! };
+  const range: { from: number; to: number; at?: number } = { from: node.start!, to: node.end! };
   const access = memberAccess(node);
   if (access) {
     // `kaja.input.repo`: the key is what is worth a step, so it is read from the outside.
@@ -279,6 +353,7 @@ function markOf(node: Node, reading: Reading): Step | undefined {
     return undefined;
   }
   if (!isCall(node)) return undefined;
+  if (siteOf(node, reading)) range.at = node.start!;
   const args = node.arguments as Node[];
   if (node.callee.type === "Identifier" && node.callee.name === "fetch") {
     const options = args[1]?.type === "ObjectExpression" ? args[1] : undefined;
@@ -302,7 +377,7 @@ function markOf(node: Node, reading: Reading): Step | undefined {
   return verbStep(callee.name, args, reading, range);
 }
 
-function verbStep(verb: string, args: Node[], reading: Reading, range: { from: number; to: number }): Step | undefined {
+function verbStep(verb: string, args: Node[], reading: Reading, range: { from: number; to: number; at?: number }): Step | undefined {
   if (verb === "text") return { kind: "draw", title: "Text", parts: args[0] ? templateParts(args[0], reading) : [], ...range };
   if (verb === "code") return { kind: "draw", title: "Code", parts: args[0] ? [valuePart(args[0], reading)] : [], ...range };
   if (verb === "table") return tableStep(args, reading, range);
@@ -337,7 +412,7 @@ function verbStep(verb: string, args: Node[], reading: Reading, range: { from: n
   return undefined;
 }
 
-function tableStep(args: Node[], reading: Reading, range: { from: number; to: number }): Step {
+function tableStep(args: Node[], reading: Reading, range: { from: number; to: number; at?: number }): Step {
   const [rows, second, third] = args;
   const options = [third, second].find((arg) => arg?.type === "ObjectExpression") as ObjectExpression | undefined;
   const parts: StepPart[] = [];
@@ -401,11 +476,12 @@ function requestParts(node: Node, reading: Reading, prefix: string): StepPart[] 
     if (key === undefined) continue;
     const value = unwrap(member.value);
     if (value.type === "Identifier" && value.name === key) {
-      parts.push({ role: "name", text: prefix + key });
+      parts.push({ role: "name", text: prefix + key, key: prefix + key });
     } else if (value.type === "ObjectExpression") {
       parts.push(...requestParts(value, reading, `${prefix}${key}.`));
     } else {
-      parts.push({ role: "label", text: prefix + key }, valuePart(value, reading));
+      const part = valuePart(value, reading);
+      parts.push({ role: "label", text: prefix + key }, part.role === "name" ? { ...part, key: prefix + key } : part);
     }
   }
   return parts;

@@ -1,5 +1,5 @@
 import { Block, isAwaitingUser } from "./blocks";
-import { callDurationMs, callLabel, isCallInFlight, MethodCall } from "./kaja";
+import { callDurationMs, callLabel, isCallInFlight, MethodCall, StepRef, StepTrace } from "./kaja";
 // Type only: the strip is maintained in runStrip, which reads its items from here.
 // Importing the value would close the circle.
 import type { PerfSchedule } from "./perfTest";
@@ -39,6 +39,8 @@ export interface Run {
   // A run shaped by kaja.perfTest. The only thing the perf half tells the rest of the
   // console about itself, and the only perf-test-specific ink on the Stats page.
   perf?: PerfSchedule;
+  // The script as the run read it, which is what lets its steps say what this run did.
+  steps?: StepTrace;
 }
 
 /**
@@ -53,6 +55,8 @@ export interface ConsoleItem {
   call?: MethodCall;
   logs?: Log[];
   block?: Block;
+  // The step that made it. A call's is on the call.
+  at?: StepRef;
   // Printed by the script rather than written by Kaja as a verdict about the run, so
   // it never colours the run's dot and never counts as something drawn.
   printed?: boolean;
@@ -414,8 +418,9 @@ export function followSelection(current: RunSelection | null, groups: RunGroup[]
   const known = current !== null && groups.some((group) => group.run.id === current.runId);
   if (!isNewRun && known) {
     // A run stepped back to keeps the cursor, and so does the newest one once the log
-    // has been scrolled off the bottom.
-    if (current.runId !== newest.run.id || !tailing) return current;
+    // has been scrolled off the bottom. A run that is over has no newer call to follow,
+    // so the call picked in it is kept wherever the log is scrolled to.
+    if (current.runId !== newest.run.id || !tailing || (!newest.running && current.itemId !== undefined)) return current;
   }
   return { runId: newest.run.id, itemId: newest.calls[newest.calls.length - 1]?.id };
 }

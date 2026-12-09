@@ -73,12 +73,14 @@ export class ApprovalRejectedError extends Error {
 export class Call<T> implements PromiseLike<T> {
   readonly label: string;
   readonly input: unknown;
-  #send: () => Promise<T>;
+  // Written by the runner in the tick the call was made in, which is before it starts.
+  at?: StepRef;
+  #send: (at: StepRef | undefined) => Promise<T>;
   #readHeaders: () => MethodCallHeaders;
   #sent?: Promise<T>;
   #claimed = false;
 
-  constructor(label: string, input: unknown, send: () => Promise<T>, readHeaders: () => MethodCallHeaders = () => ({})) {
+  constructor(label: string, input: unknown, send: (at: StepRef | undefined) => Promise<T>, readHeaders: () => MethodCallHeaders = () => ({})) {
     this.label = label;
     this.input = input;
     this.#send = send;
@@ -116,7 +118,7 @@ export class Call<T> implements PromiseLike<T> {
 
   /** Send the request, or hand back the one already in flight. */
   start(): Promise<T> {
-    if (!this.#sent) this.#sent = this.#send();
+    if (!this.#sent) this.#sent = this.#send(this.at);
     return this.#sent;
   }
 
@@ -172,7 +174,7 @@ export interface ApproveRequest {
 }
 
 export interface BlockUpdate {
-  (blockId: string, block: Block): void;
+  (blockId: string, block: Block, at?: StepRef): void;
 }
 
 /**
@@ -418,6 +420,23 @@ function toListValue(input: JsonValue[]): ListValue {
 }
 
 /**
+ * Where in the script something a run did was written: its mark, and which pass of
+ * each loop around it that was. It is how a call and a block are read back onto the
+ * step that made them.
+ */
+export interface StepRef {
+  mark: number;
+  passes?: number[];
+}
+
+/** What the runner tells a run about the script it is running. */
+export interface StepTrace {
+  shape: string;
+  // How many times each loop's body began, by the loop's mark. Written as the run goes.
+  passes: { [mark: number]: number };
+}
+
+/**
  * What one run's output is addressed to. A `Kaja` is built from one of these per
  * run, so two scripts running at once can't reach each other's console. Nothing here
  * is reassigned once the run has begun.
@@ -431,6 +450,7 @@ export interface RunContext {
   // The phases a perf test ran through. The only thing the perf half tells the console
   // about itself, and what the Stats page draws its bands from.
   onPerfSchedule?: (schedule: PerfSchedule) => void;
+  onSteps?: (trace: StepTrace) => void;
   // Given at the start rather than assigned afterwards, so one link's parameters can
   // never be found by the next run.
   input?: { [key: string]: string };
@@ -528,6 +548,10 @@ export class Kaja {
   #onApprove: ApproveRequest;
   #onBlockUpdate: BlockUpdate;
   #onPerfSchedule?: (schedule: PerfSchedule) => void;
+  #onSteps?: (trace: StepTrace) => void;
+  // The step a verb is being run for, for as long as its synchronous part takes.
+  #drawing?: StepRef;
+  readonly #blockSteps = new Map<string, StepRef>();
 
   constructor(context: RunContext, host: KajaHost = new KajaHost()) {
     this._internal = new KajaInternal(context.onMethodCallUpdate, context.onLog, (app) => host.missingVariables.get(app));
@@ -535,8 +559,58 @@ export class Kaja {
     this.input = context.input ?? {};
     this.#onAsk = context.onAsk;
     this.#onApprove = context.onApprove;
-    this.#onBlockUpdate = context.onBlockUpdate;
+    this.#onBlockUpdate = (blockId, block) => context.onBlockUpdate(blockId, block, this.#blockSteps.get(blockId));
     this.#onPerfSchedule = context.onPerfSchedule;
+    this.#onSteps = context.onSteps;
+  }
+
+  #newBlock(): string {
+    const blockId = newBlockId();
+    if (this.#drawing) this.#blockSteps.set(blockId, this.#drawing);
+    return blockId;
+  }
+
+  /**
+   * What the runner wraps a script's marks in. A call is handed over in the tick it was
+   * made in and takes its mark with it; a verb is reached through a stand-in that holds
+   * the mark while the verb runs, since a block is drawn before the verb returns. One
+   * argument is a loop's body beginning.
+   */
+  _tracer(shape: string, loops: number[][]): (mark: number, subject?: unknown) => unknown {
+    const trace: StepTrace = { shape, passes: {} };
+    this.#onSteps?.(trace);
+    const refOf = (mark: number): StepRef => {
+      const around = loops[mark];
+      return around === undefined || around.length === 0 ? { mark } : { mark, passes: around.map((loop) => trace.passes[loop] ?? 0) };
+    };
+    return (mark: number, ...rest: unknown[]) => {
+      if (rest.length === 0) {
+        trace.passes[mark] = (trace.passes[mark] ?? 0) + 1;
+        return undefined;
+      }
+      const subject = rest[0];
+      if (subject instanceof Call) subject.at = refOf(mark);
+      else if (subject === this) return this.#standIn(refOf(mark));
+      return subject;
+    };
+  }
+
+  #standIn(ref: StepRef): Kaja {
+    return new Proxy(this, {
+      get: (target, name) => {
+        const member = Reflect.get(target, name, target);
+        if (typeof member !== "function") return member;
+        return (...args: unknown[]) => {
+          const before = target.#drawing;
+          target.#drawing = ref;
+          try {
+            return member.apply(target, args);
+          } finally {
+            target.#drawing = before;
+          }
+        };
+      },
+    });
   }
 
   // Read through to the host, so every run in flight sees the same values.
@@ -586,7 +660,7 @@ export class Kaja {
 
   async #ask<T>(question: AskBlock, take: (answers: string[]) => T): Promise<T> {
     this.#refuseInsidePerfTest("kaja.ask*");
-    const blockId = newBlockId();
+    const blockId = this.#newBlock();
     this.#onBlockUpdate(blockId, question);
     try {
       const answers = await this.#onAsk(question, blockId);
@@ -616,7 +690,7 @@ export class Kaja {
     // canvas of decisions nobody made is what it was pressed to be rid of.
     if (this._internal.approvedMethods.has(call.label)) return call.start();
 
-    const blockId = newBlockId();
+    const blockId = this.#newBlock();
     const block: ApproveBlock = { kind: "approve", method: call.label, request: formatRequest(call.input) };
     this.#onBlockUpdate(blockId, block);
     let decision: ApproveDecision;
@@ -646,7 +720,7 @@ export class Kaja {
   async perfTest(body: PerfBody, options: PerfTestOptions = {}): Promise<PerfReport> {
     if (this._internal.inPerfTest) throw new Error("kaja.perfTest: a perf test cannot be run inside another one.");
     const plan = new PerfPlan(options);
-    const blockId = newBlockId();
+    const blockId = this.#newBlock();
     const scheduleLabel = describeSchedule(plan);
 
     // Its own metrics, fed from the same funnel the console's are, so the report and
@@ -735,7 +809,7 @@ export class Kaja {
       return existing.handle;
     }
 
-    const blockId = newBlockId();
+    const blockId = this.#newBlock();
     const limiter = new RateLimiter(app, options, { onChange: () => this.#drawLimit(blockId, limiter) });
     const handle: RateLimit = {
       get state() {
@@ -792,12 +866,12 @@ export class Kaja {
 
   text(text: string): void {
     const block: TextBlock = { kind: "text", text };
-    this.#onBlockUpdate(newBlockId(), block);
+    this.#onBlockUpdate(this.#newBlock(), block);
   }
 
   code(code: string, language?: string): void {
     const block: CodeBlock = { kind: "code", code, language };
-    this.#onBlockUpdate(newBlockId(), block);
+    this.#onBlockUpdate(this.#newBlock(), block);
   }
 
   /**
@@ -841,7 +915,7 @@ export class Kaja {
       throw new Error("kaja.table: the rows must be an array, an iterable, or a function returning one");
     }
 
-    const blockId = newBlockId();
+    const blockId = this.#newBlock();
     const block: TableBlock = {
       kind: "table",
       columns: [],
@@ -1231,7 +1305,7 @@ export function runFetch(kaja: Kaja, input: RequestInfo | URL, init?: RequestIni
   const host = fetchHost(request.url);
   let methodCall: MethodCall | undefined;
 
-  const send = async (): Promise<Response> => {
+  const send = async (at?: StepRef): Promise<Response> => {
     // Before the call exists, on the same rule a service method is held under: a call
     // waiting for a budget writes no row and starts no clock.
     await kaja._internal.acquireRateLimit(host);
@@ -1249,6 +1323,7 @@ export function runFetch(kaja: Kaja, input: RequestInfo | URL, init?: RequestIni
       input: request,
       requestHeaders: headers,
       timestamp: Date.now(),
+      at,
     };
     methodCall = call;
     kaja._internal.methodCallUpdate(call);
@@ -1380,6 +1455,8 @@ export interface MethodCall {
   // stood when the call was made: the likeliest reason it failed, and one the response
   // can't state, since the API only saw the reference it was sent.
   missingVariables?: MissingVariable[];
+  // The step that made it, where the runner could say.
+  at?: StepRef;
 }
 
 /**

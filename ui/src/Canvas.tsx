@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { freshReveal, Reveal } from "./consoles";
 import {
   answerPlaceholder,
   answerProblem,
@@ -76,6 +77,8 @@ import { Log, LogLevel } from "./server/api";
 // What the counts and the label at the end of the strip need before the marks get
 // any room. The strip is what is left of the row after them.
 const STRIP_RESERVE = 160;
+// How long a block a step asked for stays outlined.
+const REVEAL_LIT_MS = 1200;
 
 // How much of a held request is shown before it starts claiming room the document
 // needs. Past this it fades and says how much it kept back, with Expand beside it.
@@ -107,6 +110,8 @@ interface CanvasProps {
   // Carried across entering and leaving full-screen, so the way back lands where you
   // left rather than at the top.
   scrollRef?: React.MutableRefObject<number>;
+  // What a step asked to be shown.
+  revealed?: Reveal;
   // View state rather than something the run drew, so it is held above the canvas
   // and survives switching views.
   tableViews: { [blockId: string]: TableView };
@@ -132,6 +137,7 @@ export function Canvas({
   onFullScreen,
   onOpenStats,
   scrollRef,
+  revealed,
   tableViews,
   onTableView,
   onTablePull,
@@ -158,6 +164,21 @@ export function Canvas({
     };
   }, [scrollRef, fullScreen]);
 
+  // After the offset is restored, so a block asked for is where the canvas ends up.
+  const [lit, setLit] = useState<string>();
+  useLayoutEffect(() => {
+    const itemId = freshReveal(revealed);
+    if (itemId === undefined) return;
+    const element = scroller.current;
+    const block = element && [...element.children].find((child) => (child as HTMLElement).dataset.item === itemId);
+    if (!element || !(block instanceof HTMLElement)) return;
+    element.scrollTop += block.getBoundingClientRect().top - element.getBoundingClientRect().top - 12;
+    setLit(itemId);
+    const timer = setTimeout(() => setLit(undefined), REVEAL_LIT_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealed?.seq]);
+
   if (group.run.payloadsExpired) {
     return <Canvas.Notice>Canvas no longer kept. Run to see it live</Canvas.Notice>;
   }
@@ -181,7 +202,14 @@ export function Canvas({
       {drawn.map((item) => (
         // Blocks keep their full height and the canvas scrolls. Without this a long table
         // is squeezed to a couple of rows to make the run fit.
-        <div key={item.id} className="shrink-0">
+        <div
+          key={item.id}
+          data-item={item.id}
+          className={cn(
+            "shrink-0 rounded-lg outline outline-1 outline-offset-4 transition-[outline-color] duration-500",
+            lit === item.id ? "outline-ring" : "outline-transparent",
+          )}
+        >
           <Canvas.Entry
             item={item}
             fullScreen={fullScreen}
