@@ -170,6 +170,10 @@ type Report struct {
 	Request    string
 	Status     int
 	StatusText string
+	// GRPCStatus is the status a forwarded call ended with, which is that lane's status
+	// line: the HTTP status under it is 200 whatever the call did. A pointer, because
+	// OK is zero and is the status most worth stating.
+	GRPCStatus *int
 	// Notices are what the upstream said while the call was being made, rather than
 	// in answer to it: an MCP server's progress and log notifications arrive on the
 	// response stream ahead of the response. A call that says nothing for a minute

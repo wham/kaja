@@ -177,6 +177,21 @@ func NewClient(target *url.URL, options TLSOptions) *Client {
 	}
 }
 
+// RequestURL is the call as a request line names it: the HTTP/2 POST a gRPC call is,
+// at the scheme the transport settled on rather than the one the address was written
+// with, since a bare host:port says nothing about TLS.
+func (c *Client) RequestURL(method string) string {
+	if !strings.HasPrefix(method, "/") {
+		method = "/" + method
+	}
+	scheme, port := "http", ":80"
+	if c.useTLS {
+		scheme, port = "https", ":443"
+	}
+	host := strings.TrimSuffix(strings.TrimPrefix(strings.TrimPrefix(c.target, "dns:"), "///"), port)
+	return scheme + "://" + host + method
+}
+
 // NewClientFromString creates a new gRPC client from a target string.
 // The target string can be in the form "dns:host:port" or a URL.
 func NewClientFromString(target string, options TLSOptions) (*Client, error) {

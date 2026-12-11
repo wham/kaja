@@ -38,6 +38,7 @@ interface StoredCall {
   requestLine?: string;
   responseStatus?: number;
   responseStatusText?: string;
+  grpcStatus?: number;
   http?: { method: string; url: string; bytes?: number };
   timestamp: number;
   durationMs?: number;
@@ -95,6 +96,7 @@ function toStoredCall(call: MethodCall): StoredCall {
     requestLine: call.requestLine,
     responseStatus: call.responseStatus,
     responseStatusText: call.responseStatusText,
+    grpcStatus: call.grpcStatus,
     http: call.http,
     timestamp: call.timestamp,
     durationMs: call.durationMs,
@@ -130,6 +132,7 @@ function fromStoredCall(stored: StoredCall): MethodCall {
     requestLine: stored.requestLine,
     responseStatus: stored.responseStatus,
     responseStatusText: stored.responseStatusText,
+    grpcStatus: stored.grpcStatus,
     http: stored.http,
     timestamp: stored.timestamp,
     durationMs: stored.durationMs,

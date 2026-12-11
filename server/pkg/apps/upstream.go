@@ -23,6 +23,8 @@ type Upstream struct {
 	Request    string `json:"request,omitempty"`
 	Status     int    `json:"status,omitempty"`
 	StatusText string `json:"statusText,omitempty"`
+	// GRPCStatus is a forwarded call's status, by number.
+	GRPCStatus *int `json:"grpcStatus,omitempty"`
 	// Notices are what the upstream said while the call was being made rather than in
 	// answer to it, which the client states between the two halves of its Headers
 	// view - where they sit in the exchange is where they happened.
@@ -48,6 +50,7 @@ func UpstreamOf(report *Report) *Upstream {
 		Request:         report.Request,
 		Status:          report.Status,
 		StatusText:      report.StatusText,
+		GRPCStatus:      report.GRPCStatus,
 		Notices:         report.Notices,
 		DurationMs:      report.DurationMs,
 	}

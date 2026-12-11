@@ -29,6 +29,7 @@ function absorbReserved(methodCall: MethodCall, key: string, value: unknown): bo
     methodCall.requestLine = upstream.request;
     methodCall.responseStatus = upstream.status;
     methodCall.responseStatusText = upstream.statusText;
+    methodCall.grpcStatus = upstream.grpcStatus;
     methodCall.notices = upstream.notices;
     methodCall.upstreamDurationMs = upstream.durationMs;
   }

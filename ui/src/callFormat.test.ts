@@ -55,6 +55,11 @@ describe("formatDuration", () => {
 });
 
 describe("exchangeStatus", () => {
+  it("a forwarded gRPC call states the gRPC status it ended with", () => {
+    expect(exchangeStatus({ grpcStatus: 0 } as MethodCall)).toEqual({ code: "0", reason: "OK", tone: "success" });
+    expect(exchangeStatus({ grpcStatus: 5, error: { code: "NOT_FOUND" } } as MethodCall)).toEqual({ code: "5", reason: "NOT_FOUND", tone: "error" });
+  });
+
   it("reads the status a call that succeeded was answered with", () => {
     expect(exchangeStatus({ responseStatus: 200, responseStatusText: "OK" } as MethodCall)).toEqual({ code: "200", reason: "OK", tone: "success" });
   });

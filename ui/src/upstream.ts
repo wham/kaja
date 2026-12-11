@@ -22,6 +22,9 @@ export interface Upstream {
   request?: string;
   status?: number;
   statusText?: string;
+  // A forwarded gRPC call's status, by number: that lane has no HTTP status worth
+  // stating, the one under it being 200 whatever the call did.
+  grpcStatus?: number;
   // What the upstream said while the call was being made rather than in answer to it:
   // an MCP server's progress and log notifications arrive on the response stream ahead
   // of the response itself.
@@ -116,6 +119,7 @@ export function parseUpstream(value: unknown): Upstream | undefined {
     request: typeof object.request === "string" && object.request !== "" ? object.request : undefined,
     status: statusOf(object.status),
     statusText: typeof object.statusText === "string" && object.statusText !== "" ? object.statusText : undefined,
+    grpcStatus: typeof object.grpcStatus === "number" && Number.isInteger(object.grpcStatus) && object.grpcStatus >= 0 ? object.grpcStatus : undefined,
     notices: noticesOf(object.notices),
     durationMs: durationOf(object.durationMs),
     error: object.error && typeof object.error === "object" && !Array.isArray(object.error) ? (object.error as UpstreamFailure) : undefined,

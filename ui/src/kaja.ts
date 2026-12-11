@@ -1432,6 +1432,7 @@ export interface MethodCall {
   requestLine?: string;
   responseStatus?: number;
   responseStatusText?: string;
+  grpcStatus?: number;
   // What the upstream said while the call was being made rather than in answer to it.
   // An MCP server sends its progress and log notifications on the response stream
   // ahead of the response, and a call that says nothing for a minute reads as a call

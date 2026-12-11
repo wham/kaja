@@ -1,3 +1,4 @@
+import { GrpcStatusCode } from "@protobuf-ts/grpcweb-transport";
 import { MethodCall } from "./kaja";
 import { upstreamStatus } from "./upstream";
 import { RunStatus } from "./runs";
@@ -51,10 +52,15 @@ export function formatBytes(bytes?: number): string | undefined {
  * reads. It is the exchange rather than the call, so a response kaja could not make
  * sense of still reports the 200 it arrived with — the row above says the call failed.
  *
- * An app that speaks no HTTP has no status line at all, so what it reports is the
- * gRPC status it failed with, and a successful call through one has nothing to state.
+ * A forwarded gRPC call states the gRPC status it ended with, that being its status
+ * line. Any other app that speaks no HTTP reports the gRPC status it failed with, and
+ * a successful call through one has nothing to state.
  */
 export function exchangeStatus(methodCall: MethodCall): { code: string; reason?: string; tone: StatusTone } | undefined {
+  if (methodCall.grpcStatus !== undefined) {
+    const reason = GrpcStatusCode[methodCall.grpcStatus] as string | undefined;
+    return { code: String(methodCall.grpcStatus), reason, tone: methodCall.grpcStatus === 0 ? "success" : "error" };
+  }
   const http = methodCall.responseStatus ?? upstreamStatus(methodCall.error)?.code;
   if (http !== undefined) {
     const reason = methodCall.responseStatus !== undefined ? methodCall.responseStatusText : upstreamStatus(methodCall.error)?.text;

@@ -133,7 +133,7 @@ The last frame is the trailer block:
 | trailer | carries |
 | --- | --- |
 | `grpc-status` · `grpc-message` | the verdict — a genuine gRPC status, or the closest mapping of an HTTP failure |
-| `kaja-upstream` | one JSON object: `durationMs`, the exchange (`request`, `status`, `statusText`), `requestHeaders` and `responseHeaders` (`${NAME}` values redacted back out), and on a failure the whole `error` |
+| `kaja-upstream` | one JSON object: `durationMs`, the exchange (`request`, `status`, `statusText`, or `grpcStatus` for a forwarded call), `requestHeaders` and `responseHeaders` (`${NAME}` values redacted back out), and on a failure the whole `error` |
 | *the server's own metadata* | a forwarded call only: what the gRPC server answered with, under its own names |
 
 - **One carrier, one name.** There is one framing, so a Twirp failure is
@@ -236,11 +236,12 @@ Every app call — traces 1 to 5 — shares one spine, on both builds:
    app out of `kaja.json`, merge its credential, start the clock.
 4. **The app's `Instance` answers** — the part each trace below tells.
 5. Back — binary frames as messages arrive, then the trailer: `grpc-status`,
-   `kaja-upstream` (the duration, and the redacted exchange where Go made
-   one), and a forwarded server's metadata under its own names.
-6. `absorbReserved` eats `kaja-upstream`; everything left — header and trailer
-   metadata read as one — is the call's response headers, which is what the
-   Headers view shows as the API's own.
+   `kaja-upstream` (the duration and the redacted exchange), and a forwarded
+   server's metadata under its own names.
+6. `absorbReserved` eats `kaja-upstream`, whose exchange is what the Headers
+   view shows as the API's own; everything left — header and trailer metadata
+   read as one — is the browser's hop, shown only for an app that reports no
+   exchange.
 
 What differs is hop 4: who talks to the API, and how.
 
@@ -252,8 +253,11 @@ the browser framed is the request the server gets — every call, unary or not.
 Response frames are forwarded as they arrive, and the server's own metadata
 comes back in the trailer under its own names: this lane is a bridge rather
 than a hop, so what the server answered with **is** the call's response
-headers, on a refusal as well as a success. `kaja-upstream` carries the
-duration alone — there is no second exchange to report.
+headers, on a refusal as well as a success. `kaja-upstream` states the
+exchange all the same — `POST https://grpcb.in/hello.HelloService/SayHello`,
+the metadata the call carried, the server's own answer and the `grpcStatus`
+it ended with — because the transport's headers on the browser's side are
+Kaja's own server's, and a proxy in front of a deployment writes its own there.
 
 ### 2. OpenAPI — `Repos.Get({ owner: "wham", repo: "kaja" })`
 

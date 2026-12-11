@@ -109,3 +109,20 @@ func TestResponseMetadataKeepsWhatTheServerSaid(t *testing.T) {
 		t.Error("a call the server said nothing on reported headers")
 	}
 }
+
+func TestRequestURL(t *testing.T) {
+	for _, tc := range []struct{ target, want string }{
+		{"dns:grpcb.in:443", "https://grpcb.in/pkg.Service/Method"},
+		{"grpcb.in:9000", "http://grpcb.in:9000/pkg.Service/Method"},
+		{"https://api.example.com:8443", "https://api.example.com:8443/pkg.Service/Method"},
+		{"http://localhost:80", "http://localhost/pkg.Service/Method"},
+	} {
+		client, err := NewClientFromString(tc.target, TLSOptions{})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.target, err)
+		}
+		if got := client.RequestURL("pkg.Service/Method"); got != tc.want {
+			t.Errorf("RequestURL(%q) = %q, want %q", tc.target, got, tc.want)
+		}
+	}
+}
