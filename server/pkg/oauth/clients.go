@@ -19,6 +19,9 @@ var builtInServers = map[string]builtInServer{
 	// proved - which is the whole of why the device grant is what kaja finishes a
 	// sign-in with here.
 	"https://github.com/login/oauth": {ClientID: "Ov23li6bDZlzKlA8sKTe", Device: true},
+	// Linear registers no client on request. Its token endpoint takes a public
+	// client proved by PKCE, so the redirect flow is the one that finishes.
+	"https://api.linear.app": {ClientID: "6e01eeda2527e0d6b2ee86adebc34d42"},
 }
 
 type builtInServer struct {

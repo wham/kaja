@@ -251,7 +251,6 @@ export function GraphqlForm({
                   name: entry.name,
                   address: entry.endpoint,
                   mark: entry.mark,
-                  note: entry.ownClient ? "your client ID" : undefined,
                 }))}
                 query={url}
                 highlight={highlight % offered.length}

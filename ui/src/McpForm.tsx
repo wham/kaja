@@ -519,7 +519,7 @@ export function AuthenticationSection({
   // card opens on, and asking for the fields is one click either way. A client id or a
   // scope already in the app is that ask having been made before.
   const [ownClient, setOwnClient] = useState(false);
-  const own = ownClient || Boolean(known?.ownClient) || (parameters.clientId ?? "") !== "" || (parameters.scope ?? "") !== "";
+  const own = ownClient || (parameters.clientId ?? "") !== "" || (parameters.scope ?? "") !== "";
   // The registration the card would sign in with, where that is Kaja's own.
   const bundled = own ? undefined : known;
   const backToKaja = () => {
@@ -535,7 +535,7 @@ export function AuthenticationSection({
           <ChoiceRow selected={oauth} disabled={readOnly} onSelect={() => onSelect(AUTH_OAUTH)} icon={ShieldCheck}>
             <span className={cn("shrink-0", choiceLabel(oauth))}>Sign in</span>
             <span className="truncate text-xs text-muted-foreground">Kaja gets the token and keeps it renewed</span>
-            {known && !known.ownClient && <span className="ml-auto shrink-0 text-xs text-muted-foreground">nothing to paste</span>}
+            {known && <span className="ml-auto shrink-0 text-xs text-muted-foreground">nothing to paste</span>}
           </ChoiceRow>
           {oauth && (
             <ChoiceBody>
@@ -548,7 +548,7 @@ export function AuthenticationSection({
                   onSignIn={onSignIn}
                   onSignOut={onSignOut}
                   onOwnClient={bundled ? () => setOwnClient(true) : undefined}
-                  onBundled={known && !known.ownClient && own ? backToKaja : undefined}
+                  onBundled={known && own ? backToKaja : undefined}
                 />
               )}
               {!bundled && (
@@ -567,7 +567,7 @@ export function AuthenticationSection({
                     placeholder="Scopes"
                     disabled={readOnly}
                   />
-                  <p className="text-xs text-muted-foreground">{known?.ownClient ?? clientNote}</p>
+                  <p className="text-xs text-muted-foreground">{clientNote}</p>
                 </>
               )}
               {bundled && <p className="text-xs text-muted-foreground">Using Kaja's registration with {bundled.name}.</p>}
