@@ -61,12 +61,24 @@ function omitMessage(typeName: string, visiting: Set<string>): boolean {
   return visiting.has(typeName);
 }
 
+// How many properties one generated value may write. A message is cut only where it is
+// already on the path, so a schema whose types reach each other many ways (a filter of
+// filters of filters) writes every path to every type, which is a literal of millions of
+// properties and a window that stops answering. Past the budget a nested message is left
+// out the way a recursive one is.
+const MAX_PROPERTIES = 400;
+
+interface Budget {
+  properties: number;
+}
+
 export function defaultMessage<T extends object>(
   message: IMessageType<T>,
   sources: Sources,
   imports: Imports,
   visiting: Set<string> = new Set(),
   fields: FieldSet = "all",
+  budget: Budget = { properties: MAX_PROPERTIES },
 ): string {
   const typeName = message.typeName;
 
@@ -107,13 +119,14 @@ export function defaultMessage<T extends object>(
     // A message type already on the current path can't be filled in without recursing
     // forever, so it is left out: a repeated field defaults to an empty array and a
     // singular one is omitted, so the generated code stays type-correct.
-    if (field.kind === "message" && omitMessage(field.T().typeName, nested)) {
+    if (field.kind === "message" && (budget.properties <= 0 || omitMessage(field.T().typeName, nested))) {
       if (field.repeat) {
         properties.push([field.localName, "[]"]);
       }
       return;
     }
 
+    budget.properties--;
     let value: string;
 
     if (field.repeat) {
@@ -122,10 +135,10 @@ export function defaultMessage<T extends object>(
       // several array-valued operators it also makes multiple operators look "set". Repeated
       // message and enum fields keep one element, which carries a nested shape or a concrete
       // valid value the field name alone doesn't convey.
-      const elements = field.kind === "scalar" ? [] : [defaultMessageField(field, sources, imports, nested, fields)];
+      const elements = field.kind === "scalar" ? [] : [defaultMessageField(field, sources, imports, nested, fields, budget)];
       value = `[${elements.join(", ")}]`;
     } else {
-      value = defaultMessageField(field, sources, imports, nested, fields);
+      value = defaultMessageField(field, sources, imports, nested, fields, budget);
     }
 
     properties.push([field.localName, value]);
@@ -163,11 +176,12 @@ export function addImport(imports: Imports, name: string, source: Source): Impor
  * have written for it, so adding a field and clicking the method agree.
  */
 export function defaultFieldValue(field: FieldInfo, sources: Sources, imports: Imports): string {
-  if (!field.repeat) return defaultMessageField(field, sources, imports, new Set(), "all");
-  return field.kind === "scalar" ? "[]" : `[${defaultMessageField(field, sources, imports, new Set(), "all")}]`;
+  const budget = { properties: MAX_PROPERTIES };
+  if (!field.repeat) return defaultMessageField(field, sources, imports, new Set(), "all", budget);
+  return field.kind === "scalar" ? "[]" : `[${defaultMessageField(field, sources, imports, new Set(), "all", budget)}]`;
 }
 
-function defaultMessageField(field: FieldInfo, sources: Sources, imports: Imports, visiting: Set<string>, fields: FieldSet): string {
+function defaultMessageField(field: FieldInfo, sources: Sources, imports: Imports, visiting: Set<string>, fields: FieldSet, budget: Budget): string {
   // Scalars start at their zero value. Values from earlier calls are offered as editor
   // completions instead (valueCompletions), so what is generated here is only ever the
   // shape of the request, never a guess at its contents.
@@ -181,7 +195,7 @@ function defaultMessageField(field: FieldInfo, sources: Sources, imports: Import
     if (field.V.kind === "message" && omitMessage(field.V.T().typeName, visiting)) {
       return "{}";
     }
-    return objectLiteral([[defaultMapKey(field.K), defaultMapValue(field.V, sources, imports, visiting, fields)]]);
+    return objectLiteral([[defaultMapKey(field.K), defaultMapValue(field.V, sources, imports, visiting, fields, budget)]]);
   }
 
   if (field.kind === "enum") {
@@ -193,7 +207,7 @@ function defaultMessageField(field: FieldInfo, sources: Sources, imports: Import
     if (builder) {
       return builder;
     }
-    return defaultMessage(field.T(), sources, imports, visiting, fields);
+    return defaultMessage(field.T(), sources, imports, visiting, fields, budget);
   }
 
   return "null";
@@ -261,14 +275,14 @@ type mapValueType =
       T: () => IMessageType<any>;
     };
 
-function defaultMapValue(value: mapValueType, sources: Sources, imports: Imports, visiting: Set<string>, fields: FieldSet): string {
+function defaultMapValue(value: mapValueType, sources: Sources, imports: Imports, visiting: Set<string>, fields: FieldSet, budget: Budget): string {
   switch (value.kind) {
     case "scalar":
       return defaultScalar(value.T);
     case "enum":
       return defaultEnum(value.T(), sources, imports);
     case "message":
-      return kajaBuilderCall(value.T().typeName, imports) ?? defaultMessage(value.T(), sources, imports, visiting, fields);
+      return kajaBuilderCall(value.T().typeName, imports) ?? defaultMessage(value.T(), sources, imports, visiting, fields, budget);
   }
 }
 

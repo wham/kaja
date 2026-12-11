@@ -597,6 +597,7 @@ Header parameters are ordinary request fields whose `json_name` is the header na
 - **`http_request` reads `query repository`**, and `QUERY` is a reading verb wherever the mark is read, which is the one app where read or write is declared rather than guessed.
 - **The document Kaja wrote rides back as a notice**, so the Headers view states it between the request and the response.
 - **A GraphQL endpoint publishes nothing to discover an authorization server from**, so signing in works where Kaja knows the issuer (`signIns`, mirrored by `knownGraphqlServers`). Linear registers no client on request, so its client id is one Kaja ships (`clients.go`), **for an installed Kaja alone**: Linear has no device grant, so the redirect has to land on the machine the person is at, and a Kaja in a browser asks for a client ID of the person's own instead.
+- **A generated call writes only the arguments the field insists on**, whoever is reading it. An argument left out takes the server's default and one written out is sent, so `first: 0` asks for nothing; and a filter type reaches every other filter type many ways, so writing the whole shape was a literal of millions of properties and a window that stopped answering. `defaultMessage` carries a budget for the same reason, whatever the app.
 - Subscriptions are listed and refused as the app's own limit. Introspection is the only way a schema is read; a server that refuses it has no way in yet.
 
 ### Chat app

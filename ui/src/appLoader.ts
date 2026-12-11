@@ -106,7 +106,10 @@ export function importLines(app: App, imports: Imports): string[] {
 
 function methodEditorCode(methodInfo: MethodInfo, serviceName: string, source: Source, app: App, fields: FieldSet, deprecated: boolean): string {
   const imports = addImport({}, serviceName, source);
-  const input = defaultMessage(methodInfo.I, app.sources, imports, new Set(), fields);
+  // A GraphQL argument left out takes the server's default, and one written out is sent:
+  // `first: 0` asks for nothing and `after: ""` is a cursor that names no place. So the
+  // call is written with what the field insists on, whoever is reading it.
+  const input = defaultMessage(methodInfo.I, app.sources, imports, new Set(), appType(app.configuration) === "graphql" ? "required" : fields);
 
   const lines = importLines(app, imports);
   lines.push("");

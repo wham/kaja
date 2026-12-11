@@ -233,3 +233,20 @@ test("defaultInput writes an empty request when nothing is required", () => {
   expect(expr).toBe("{}");
   expect(imports).toEqual({});
 });
+
+test("defaultInput stops writing where types reach each other many ways", () => {
+  const types: MessageType<any>[] = [];
+  for (let index = 0; index < 12; index++) {
+    types.push(
+      new MessageType(
+        `test.Filter${index}`,
+        Array.from({ length: 12 }, (_, other) => ({ no: other + 1, name: `f${other}`, kind: "message" as const, T: () => types[other] })),
+      ),
+    );
+  }
+  const started = performance.now();
+  const expr = defaultMessage(types[0], [], {});
+  expect(performance.now() - started).toBeLessThan(1000);
+  expect(expr.length).toBeLessThan(20000);
+  expect(() => new Function(`return ${expr}`)()).not.toThrow();
+});
