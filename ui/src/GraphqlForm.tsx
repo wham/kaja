@@ -20,6 +20,7 @@ import { getApiClient } from "./server/connection";
 import { rpcErrorMessage } from "./rpcMessage";
 import { SignInState, followSignIn } from "./SignIn";
 import { AuthenticationSection, withEndpoint } from "./McpForm";
+import { isWailsEnvironment } from "./wails";
 
 type ReadState = { status: "idle" } | { status: "reading" } | { status: "read"; server: GraphqlServer } | { status: "problem"; problem: GraphqlProblem };
 
@@ -82,6 +83,7 @@ export function GraphqlForm({
   const servers = knownGraphqlServers;
   const known = useMemo(() => knownServerFor(url, servers), [url, servers]);
   const offered = useMemo(() => matchingServers(url, servers), [url, servers]);
+  const browserClient = isWailsEnvironment() ? undefined : known?.browserClient;
   const picking = picker && !readOnly && !known && offered.length > 0;
   const marks = !readOnly && !url.trim();
   const clearable = picker && !readOnly && url !== "";
@@ -251,6 +253,7 @@ export function GraphqlForm({
                   name: entry.name,
                   address: entry.endpoint,
                   mark: entry.mark,
+                  note: entry.browserClient && !isWailsEnvironment() ? "your client ID" : undefined,
                 }))}
                 query={url}
                 highlight={highlight % offered.length}
@@ -313,7 +316,11 @@ export function GraphqlForm({
             signIn={signIn}
             onSignIn={authorize}
             onSignOut={forget}
-            clientNote="A GraphQL server says nothing about where it signs in, so this works where the endpoint's own host describes an authorization server."
+            clientNote={
+              browserClient ??
+              "A GraphQL server says nothing about where it signs in, so this works where the endpoint's own host describes an authorization server."
+            }
+            ownClientOnly={Boolean(browserClient)}
           />
         </FormSection>
       )}

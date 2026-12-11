@@ -15,6 +15,9 @@ export interface KnownServer {
   // this window's MCP server already holds, and this is what puts it somewhere the app
   // can name it. It resolves to the reference the app's bearer token is written as.
   connect?: () => Promise<string>;
+  // Where Kaja's registration with the server is the installed app's alone, what a
+  // Kaja in a browser asks for in its place.
+  browserClient?: string;
 }
 
 export const knownServers: KnownServer[] = [
@@ -28,7 +31,13 @@ export const knownServers: KnownServer[] = [
 // server/pkg/apps/graphql.
 export const knownGraphqlServers: KnownServer[] = [
   { name: "GitHub", endpoint: "https://api.github.com/graphql", mark: GitHubMark },
-  { name: "Linear", endpoint: "https://api.linear.app/graphql", mark: LinearMark },
+  {
+    name: "Linear",
+    endpoint: "https://api.linear.app/graphql",
+    mark: LinearMark,
+    browserClient:
+      "Kaja's own registration with Linear is the desktop and iPhone app's. Here, paste the client ID of an OAuth application created in Linear's API settings.",
+  },
 ];
 
 // The address without the scheme, which is how a server is written down everywhere

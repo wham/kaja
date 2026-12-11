@@ -495,6 +495,8 @@ interface AuthenticationSectionProps {
   onSignOut: () => void;
   // What leaving the client fields empty means, where it is not MCP's answer.
   clientNote?: string;
+  // Kaja ships no registration this window can use, so the client fields are the card.
+  ownClientOnly?: boolean;
 }
 
 // A fixed list: there is no document declaring what a server accepts, so every shape a
@@ -513,13 +515,14 @@ export function AuthenticationSection({
   onSignIn,
   onSignOut,
   clientNote = "Left empty, Kaja registers itself and takes the scopes the server names.",
+  ownClientOnly = false,
 }: AuthenticationSectionProps) {
   const oauth = selected === AUTH_OAUTH;
   // A prefill is a starting point, never a lock: the bundled registration is what the
   // card opens on, and asking for the fields is one click either way. A client id or a
   // scope already in the app is that ask having been made before.
   const [ownClient, setOwnClient] = useState(false);
-  const own = ownClient || (parameters.clientId ?? "") !== "" || (parameters.scope ?? "") !== "";
+  const own = ownClient || ownClientOnly || (parameters.clientId ?? "") !== "" || (parameters.scope ?? "") !== "";
   // The registration the card would sign in with, where that is Kaja's own.
   const bundled = own ? undefined : known;
   const backToKaja = () => {
@@ -535,7 +538,7 @@ export function AuthenticationSection({
           <ChoiceRow selected={oauth} disabled={readOnly} onSelect={() => onSelect(AUTH_OAUTH)} icon={ShieldCheck}>
             <span className={cn("shrink-0", choiceLabel(oauth))}>Sign in</span>
             <span className="truncate text-xs text-muted-foreground">Kaja gets the token and keeps it renewed</span>
-            {known && <span className="ml-auto shrink-0 text-xs text-muted-foreground">nothing to paste</span>}
+            {known && !ownClientOnly && <span className="ml-auto shrink-0 text-xs text-muted-foreground">nothing to paste</span>}
           </ChoiceRow>
           {oauth && (
             <ChoiceBody>
@@ -548,7 +551,7 @@ export function AuthenticationSection({
                   onSignIn={onSignIn}
                   onSignOut={onSignOut}
                   onOwnClient={bundled ? () => setOwnClient(true) : undefined}
-                  onBundled={known && own ? backToKaja : undefined}
+                  onBundled={known && !ownClientOnly && own ? backToKaja : undefined}
                 />
               )}
               {!bundled && (

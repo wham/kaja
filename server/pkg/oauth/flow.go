@@ -66,6 +66,9 @@ type Authorizer struct {
 	// one address and has to be sent back to it.
 	port int
 
+	// installed says this kaja runs on the machine the person signing in is at.
+	installed bool
+
 	mu       sync.Mutex
 	pending  map[string]*flow
 	listener net.Listener
@@ -133,6 +136,12 @@ func NewAuthorizer(store Store, client *http.Client) *Authorizer {
 		client = &http.Client{Timeout: requestTimeout}
 	}
 	return &Authorizer{store: store, client: client, port: callbackPort, pending: map[string]*flow{}, sent: map[string]string{}}
+}
+
+// Installed marks the authorizer as an installed kaja's.
+func (a *Authorizer) Installed() *Authorizer {
+	a.installed = true
+	return a
 }
 
 // Begin discovers everything a sign-in needs and hands back the page to open and
@@ -490,7 +499,7 @@ func (a *Authorizer) heldClient(ctx context.Context, server *authorizationServer
 	if configured = strings.TrimSpace(configured); configured != "" {
 		return &registration{ClientID: configured}
 	}
-	if shipped := builtInClient(server.Issuer); shipped != nil {
+	if shipped := builtInClient(server.Issuer, a.installed); shipped != nil {
 		return shipped
 	}
 	if held := readGrant(ctx, a.store, name); held != nil && held.Client != nil && held.Client.ClientID != "" && sameIssuer(held.Server.Issuer, server.Issuer) {

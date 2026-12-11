@@ -20,8 +20,10 @@ var builtInServers = map[string]builtInServer{
 	// sign-in with here.
 	"https://github.com/login/oauth": {ClientID: "Ov23li6bDZlzKlA8sKTe", Device: true},
 	// Linear registers no client on request. Its token endpoint takes a public
-	// client proved by PKCE, so the redirect flow is the one that finishes.
-	"https://api.linear.app": {ClientID: "6e01eeda2527e0d6b2ee86adebc34d42"},
+	// client proved by PKCE, so the redirect flow is the one that finishes - and
+	// Linear has no device grant, so the redirect has to land on the machine the
+	// person is at, which only an installed kaja is.
+	"https://api.linear.app": {ClientID: "6e01eeda2527e0d6b2ee86adebc34d42", Installed: true},
 }
 
 type builtInServer struct {
@@ -32,6 +34,10 @@ type builtInServer struct {
 	// through. It applies to the server rather than to the client, because a
 	// client id of the person's own runs into the same refusal.
 	Device bool
+	// Installed says the client is shipped for an installed kaja alone. Its
+	// registration names the loopback callback and nothing else, which a kaja
+	// served to a browser somewhere else is not behind.
+	Installed bool
 }
 
 // knownServer is what kaja knows about an issuer, or the zero value where it has
@@ -46,9 +52,10 @@ func knownServer(issuer string) builtInServer {
 }
 
 // builtInClient is the client kaja ships for a server, where it ships one.
-func builtInClient(issuer string) *registration {
-	if id := knownServer(issuer).ClientID; id != "" {
-		return &registration{ClientID: id}
+func builtInClient(issuer string, installed bool) *registration {
+	known := knownServer(issuer)
+	if known.ClientID == "" || (known.Installed && !installed) {
+		return nil
 	}
-	return nil
+	return &registration{ClientID: known.ClientID}
 }

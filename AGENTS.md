@@ -596,7 +596,7 @@ Header parameters are ordinary request fields whose `json_name` is the header na
 - **Errors beside data fail the call and hand back the response**, on the rule a tool's `isError` is under; errors with no data are a refused call. The response is keyed by the field, as GraphQL's own `data` is, with `errors` beside it.
 - **`http_request` reads `query repository`**, and `QUERY` is a reading verb wherever the mark is read, which is the one app where read or write is declared rather than guessed.
 - **The document Kaja wrote rides back as a notice**, so the Headers view states it between the request and the response.
-- **A GraphQL endpoint publishes nothing to discover an authorization server from**, so signing in works where Kaja knows the issuer (`signIns`, mirrored by `knownGraphqlServers`). Linear registers no client on request, so its client id is one Kaja ships (`clients.go`), and its scope list is written with commas.
+- **A GraphQL endpoint publishes nothing to discover an authorization server from**, so signing in works where Kaja knows the issuer (`signIns`, mirrored by `knownGraphqlServers`). Linear registers no client on request, so its client id is one Kaja ships (`clients.go`), **for an installed Kaja alone**: Linear has no device grant, so the redirect has to land on the machine the person is at, and a Kaja in a browser asks for a client ID of the person's own instead.
 - Subscriptions are listed and refused as the app's own limit. Introspection is the only way a schema is read; a server that refuses it has no way in yet.
 
 ### Chat app

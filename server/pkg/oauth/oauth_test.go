@@ -574,17 +574,20 @@ func TestUsesAClientIdOfYourOwn(t *testing.T) {
 }
 
 func TestBuiltInClient(t *testing.T) {
-	shipped := builtInClient("https://github.com/login/oauth")
+	shipped := builtInClient("https://github.com/login/oauth", false)
 	if shipped == nil || shipped.ClientID == "" {
 		t.Fatal("expected kaja to ship a client for GitHub")
 	}
 	if shipped.ClientSecret != "" {
 		t.Error("a client kaja ships is public and proves itself with PKCE")
 	}
-	if builtInClient("https://github.com/login/oauth/") == nil {
+	if builtInClient("https://github.com/login/oauth/", false) == nil {
 		t.Error("expected a trailing slash to name the same issuer")
 	}
-	if builtInClient("https://auth.example.com") != nil {
+	if builtInClient("https://api.linear.app", false) != nil || builtInClient("https://api.linear.app", true) == nil {
+		t.Error("a client shipped for an installed kaja was not kept to one")
+	}
+	if builtInClient("https://auth.example.com", true) != nil {
 		t.Error("expected nothing to be shipped for a server kaja has never met")
 	}
 	// GitHub refuses a code exchange carrying no client secret, whoever the

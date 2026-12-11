@@ -89,6 +89,10 @@ func NewApiService(workspaceFile string, canUpdateWorkspace bool, gitRef string,
 	// use one say there is nothing to sign in with.
 	if canUpdateWorkspace {
 		service.authorizer = oauth.NewAuthorizer(signInStore{service: service}, nil)
+		// A store of the machine's own is what an installed kaja is handed.
+		if variableStore != nil {
+			service.authorizer.Installed()
+		}
 	}
 
 	service.graphql = graphql.New().WithAuthorizer(service.authorizer)
