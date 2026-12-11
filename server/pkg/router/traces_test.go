@@ -21,7 +21,9 @@ import (
 	internalgrpc "github.com/wham/kaja/v2/internal/grpc"
 	"github.com/wham/kaja/v2/pkg/api"
 	googlegrpc "google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 )
 
 // The traces in docs/network-stack.md, run rather than read. Every case here goes the
@@ -309,13 +311,58 @@ func TestForwardedServerCannotWriteIntoKajasChannel(t *testing.T) {
 	if strings.Contains(e.trailers, "spoofed") || strings.Contains(e.trailers, "kaja-upstream-duration-ms") {
 		t.Errorf("the upstream wrote into Kaja's channel: %q", e.trailers)
 	}
-	if request, ok := e.upstreamOf(t)["requestHeaders"]; ok {
-		t.Errorf("requestHeaders = %#v, want the forwarded call's own hop, which has none", request)
-	}
 	// What the server said of its own still comes through: dropping the channel's
 	// names is not dropping the server's metadata.
 	if got := e.trailer(t, "x-ratelimit-remaining"); got != "0" {
 		t.Errorf("x-ratelimit-remaining = %q, want the server's own", got)
+	}
+}
+
+// A forwarded call states its exchange like any other: the browser's half of the
+// bridge is kaja's own request and response, so the request line, the metadata the call
+// carried and what the server answered exist nowhere else. The status is the gRPC one,
+// since the HTTP status under it is 200 whatever the call did.
+func TestAForwardedCallReportsItsExchange(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		answer func(stream googlegrpc.ServerStream) error
+		status float64
+	}{
+		{"answered", func(stream googlegrpc.ServerStream) error { return stream.SendMsg([]byte("response")) }, 0},
+		{"refused", func(googlegrpc.ServerStream) error { return status.Error(codes.NotFound, "no such sum") }, 5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var sent metadata.MD
+			address := grpcUpstream(t, func(_ []byte, stream googlegrpc.ServerStream) error {
+				sent, _ = metadata.FromIncomingContext(stream.Context())
+				stream.SetHeader(metadata.Pairs("x-served-by", "upstream"))
+				return tc.answer(stream)
+			})
+			entry := fmt.Sprintf(`{"name": %q, "grpc": {"url": %q, "proto_dir": "unused"}}`, appName, address)
+			mux := workspaceWith(t, entry, appName, "grpc", map[string]string{"url": address, "proto_dir": "unused"})
+
+			e := call(t, mux, map[string]string{"Authorization": "Bearer ${TOKEN}"})
+
+			if got := sent.Get("authorization"); len(got) != 1 || got[0] != "Bearer "+tokenValue {
+				t.Errorf("upstream authorization = %q, want the resolved value", got)
+			}
+			if bytes.Contains(e.body, []byte(tokenValue)) {
+				t.Errorf("the resolved value reached the client: %q", e.body)
+			}
+			envelope := e.upstreamOf(t)
+			if want := "POST " + address + "/" + method; envelope["request"] != want {
+				t.Errorf("request = %#v, want %q", envelope["request"], want)
+			}
+			if headersOf(t, envelope, "requestHeaders")["Authorization"] != "Bearer ${TOKEN}" {
+				t.Errorf("requestHeaders = %#v, want the reference the client sent", envelope["requestHeaders"])
+			}
+			if headersOf(t, envelope, "responseHeaders")["x-served-by"] != "upstream" {
+				t.Errorf("responseHeaders = %#v, want what the server answered with", envelope["responseHeaders"])
+			}
+			if envelope["grpcStatus"] != tc.status {
+				t.Errorf("grpcStatus = %#v, want %v", envelope["grpcStatus"], tc.status)
+			}
+		})
 	}
 }
 
