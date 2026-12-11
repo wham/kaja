@@ -37,7 +37,7 @@ Either way Kaja fetches and reads the document itself and reports its servers,
 its security schemes and how many operations it has, so downloading or grepping
 a spec yourself is work Kaja is about to do, and once the
 app is added `list_services` is the index of every method. Both take the app as kaja.json spells it: a `type`
-(`grpc`, `twirp`, `openapi`, `openai`, `mcp`, `folder`) and its `parameters`
+(`grpc`, `twirp`, `openapi`, `graphql`, `openai`, `mcp`, `folder`) and its `parameters`
 under that key, every value a string, so what you write is what the file says.
 
 `add_app` probes first. When the address answers with its surface and nothing is
@@ -434,6 +434,30 @@ await Actions.CreateWorkflowDispatch({
   inputs: kaja.struct({ environment: "staging", regions: ["us", "eu"], dryRun: true }),
 });
 ```
+
+## A GraphQL app takes a selection
+
+A method of a GraphQL app is a field of its `Query` or `Mutation` type. Its first
+argument is the field's arguments; its second is **what to read off the result**,
+and the response holds those fields and no others:
+
+```ts
+import { Query } from "linear";
+import { kaja } from "kaja";
+
+const response = await Query.Issues(
+  { first: 20 },
+  { nodes: { identifier: true, title: true, assignee: { name: true }, comments: { $args: { first: 3 }, nodes: { body: true } } } },
+);
+kaja.table(response?.issues?.nodes ?? [], (issue) => ({ id: issue.identifier, title: issue.title, assignee: issue.assignee?.name }));
+```
+
+A field is `true`, or the selection of what it holds; `true` on a field holding
+an object reads that object's plain values. `$args` is the arguments a nested
+field takes, listed in that field's declaration. Kaja writes the document and
+sends every argument as a variable, so an enum is the string it is. The response
+is keyed by the field (`response.issues`), with `errors` beside it where the
+server reported any. `describe_method` hands back the selection to start from.
 
 ## An API that isn't an app
 

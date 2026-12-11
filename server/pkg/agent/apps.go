@@ -64,6 +64,8 @@ func (w *workspaceApps) Inspect(ctx context.Context, draft mcp.AppDraft) (mcp.Ap
 		err = w.inspectOpenApi(ctx, app.GetOpenapi(), &inspection)
 	case "mcp":
 		err = w.inspectMcp(ctx, app.GetMcp(), &inspection)
+	case "graphql":
+		err = w.inspectGraphql(ctx, app.GetGraphql(), &inspection)
 	case "twirp":
 		err = w.inspectTwirp(app.GetTwirp(), &inspection)
 	case "openai":
@@ -183,6 +185,30 @@ func (w *workspaceApps) inspectOpenApi(ctx context.Context, openapi *api.OpenApi
 		inspection.Missing = append(inspection.Missing, "A credential: the document declares "+strings.Join(schemes, "; ")+
 			". Set security_scheme to one of the keys and give token, or username and password.")
 	}
+	return nil
+}
+
+func (w *workspaceApps) inspectGraphql(ctx context.Context, server *api.GraphqlApp, inspection *mcp.AppInspection) error {
+	if server.Url == "" {
+		return errors.New("a graphql app needs url, the server's GraphQL endpoint")
+	}
+	response, err := w.service.InspectGraphql(ctx, &api.InspectGraphqlRequest{Graphql: server})
+	if err != nil {
+		return err
+	}
+	if problem := response.Problem; problem != nil {
+		switch problem.Kind {
+		case api.GraphqlProblemKind_GRAPHQL_PROBLEM_UNAUTHORIZED, api.GraphqlProblemKind_GRAPHQL_PROBLEM_FORBIDDEN, api.GraphqlProblemKind_GRAPHQL_PROBLEM_INTROSPECTION:
+			inspection.Missing = append(inspection.Missing, "A credential: "+problem.Message+" auth is bearer by default; oauth is where Kaja signs in itself.")
+		case api.GraphqlProblemKind_GRAPHQL_PROBLEM_SIGN_IN:
+			inspection.Missing = append(inspection.Missing, "Signing in: the app uses OAuth and Kaja has not signed in to this server yet. "+problem.Message)
+		default:
+			inspection.Problem = problemText(problem.Message, problem.Detail)
+		}
+		inspection.Summary = fmt.Sprintf("%s did not answer with its schema.", server.Url)
+		return nil
+	}
+	inspection.Summary = fmt.Sprintf("%s: %d queries, %s.", server.Url, response.Server.QueryCount, count(int(response.Server.MutationCount), "mutation"))
 	return nil
 }
 

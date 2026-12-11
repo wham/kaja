@@ -29,6 +29,9 @@ import (
 //go:embed http.proto
 var httpProto []byte
 
+// HTTPProto is kaja/http.proto, for another app that marks its surface the same way.
+func HTTPProto() []byte { return httpProto }
+
 // write lays the generated proto surface out in protoDir: the services, the
 // messages they take and return, and kaja/http.proto, which both depend on. Both
 // the app's own compile and the client-facing one read the directory, so the

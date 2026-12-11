@@ -272,6 +272,84 @@ func (McpProblemKind) EnumDescriptor() ([]byte, []int) {
 	return file_proto_api_proto_rawDescGZIP(), []int{2}
 }
 
+type GraphqlProblemKind int32
+
+const (
+	GraphqlProblemKind_GRAPHQL_PROBLEM_UNSPECIFIED  GraphqlProblemKind = 0
+	GraphqlProblemKind_GRAPHQL_PROBLEM_TARGET       GraphqlProblemKind = 1
+	GraphqlProblemKind_GRAPHQL_PROBLEM_UNREACHABLE  GraphqlProblemKind = 2
+	GraphqlProblemKind_GRAPHQL_PROBLEM_TIMEOUT      GraphqlProblemKind = 3
+	GraphqlProblemKind_GRAPHQL_PROBLEM_UNAUTHORIZED GraphqlProblemKind = 4
+	// The app signs in and nobody has yet.
+	GraphqlProblemKind_GRAPHQL_PROBLEM_SIGN_IN     GraphqlProblemKind = 5
+	GraphqlProblemKind_GRAPHQL_PROBLEM_FORBIDDEN   GraphqlProblemKind = 6
+	GraphqlProblemKind_GRAPHQL_PROBLEM_HTTP_ERROR  GraphqlProblemKind = 7
+	GraphqlProblemKind_GRAPHQL_PROBLEM_NOT_GRAPHQL GraphqlProblemKind = 8
+	// The server speaks GraphQL and would not describe its schema.
+	GraphqlProblemKind_GRAPHQL_PROBLEM_INTROSPECTION GraphqlProblemKind = 9
+	GraphqlProblemKind_GRAPHQL_PROBLEM_UNRESOLVED    GraphqlProblemKind = 10
+	GraphqlProblemKind_GRAPHQL_PROBLEM_AUTHORIZATION GraphqlProblemKind = 11
+)
+
+// Enum value maps for GraphqlProblemKind.
+var (
+	GraphqlProblemKind_name = map[int32]string{
+		0:  "GRAPHQL_PROBLEM_UNSPECIFIED",
+		1:  "GRAPHQL_PROBLEM_TARGET",
+		2:  "GRAPHQL_PROBLEM_UNREACHABLE",
+		3:  "GRAPHQL_PROBLEM_TIMEOUT",
+		4:  "GRAPHQL_PROBLEM_UNAUTHORIZED",
+		5:  "GRAPHQL_PROBLEM_SIGN_IN",
+		6:  "GRAPHQL_PROBLEM_FORBIDDEN",
+		7:  "GRAPHQL_PROBLEM_HTTP_ERROR",
+		8:  "GRAPHQL_PROBLEM_NOT_GRAPHQL",
+		9:  "GRAPHQL_PROBLEM_INTROSPECTION",
+		10: "GRAPHQL_PROBLEM_UNRESOLVED",
+		11: "GRAPHQL_PROBLEM_AUTHORIZATION",
+	}
+	GraphqlProblemKind_value = map[string]int32{
+		"GRAPHQL_PROBLEM_UNSPECIFIED":   0,
+		"GRAPHQL_PROBLEM_TARGET":        1,
+		"GRAPHQL_PROBLEM_UNREACHABLE":   2,
+		"GRAPHQL_PROBLEM_TIMEOUT":       3,
+		"GRAPHQL_PROBLEM_UNAUTHORIZED":  4,
+		"GRAPHQL_PROBLEM_SIGN_IN":       5,
+		"GRAPHQL_PROBLEM_FORBIDDEN":     6,
+		"GRAPHQL_PROBLEM_HTTP_ERROR":    7,
+		"GRAPHQL_PROBLEM_NOT_GRAPHQL":   8,
+		"GRAPHQL_PROBLEM_INTROSPECTION": 9,
+		"GRAPHQL_PROBLEM_UNRESOLVED":    10,
+		"GRAPHQL_PROBLEM_AUTHORIZATION": 11,
+	}
+)
+
+func (x GraphqlProblemKind) Enum() *GraphqlProblemKind {
+	p := new(GraphqlProblemKind)
+	*p = x
+	return p
+}
+
+func (x GraphqlProblemKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (GraphqlProblemKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_proto_api_proto_enumTypes[3].Descriptor()
+}
+
+func (GraphqlProblemKind) Type() protoreflect.EnumType {
+	return &file_proto_api_proto_enumTypes[3]
+}
+
+func (x GraphqlProblemKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use GraphqlProblemKind.Descriptor instead.
+func (GraphqlProblemKind) EnumDescriptor() ([]byte, []int) {
+	return file_proto_api_proto_rawDescGZIP(), []int{3}
+}
+
 type CompileStatus int32
 
 const (
@@ -308,11 +386,11 @@ func (x CompileStatus) String() string {
 }
 
 func (CompileStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_proto_api_proto_enumTypes[3].Descriptor()
+	return file_proto_api_proto_enumTypes[4].Descriptor()
 }
 
 func (CompileStatus) Type() protoreflect.EnumType {
-	return &file_proto_api_proto_enumTypes[3]
+	return &file_proto_api_proto_enumTypes[4]
 }
 
 func (x CompileStatus) Number() protoreflect.EnumNumber {
@@ -321,7 +399,7 @@ func (x CompileStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CompileStatus.Descriptor instead.
 func (CompileStatus) EnumDescriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{3}
+	return file_proto_api_proto_rawDescGZIP(), []int{4}
 }
 
 type LogLevel int32
@@ -360,11 +438,11 @@ func (x LogLevel) String() string {
 }
 
 func (LogLevel) Descriptor() protoreflect.EnumDescriptor {
-	return file_proto_api_proto_enumTypes[4].Descriptor()
+	return file_proto_api_proto_enumTypes[5].Descriptor()
 }
 
 func (LogLevel) Type() protoreflect.EnumType {
-	return &file_proto_api_proto_enumTypes[4]
+	return &file_proto_api_proto_enumTypes[5]
 }
 
 func (x LogLevel) Number() protoreflect.EnumNumber {
@@ -373,7 +451,7 @@ func (x LogLevel) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use LogLevel.Descriptor instead.
 func (LogLevel) EnumDescriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{4}
+	return file_proto_api_proto_rawDescGZIP(), []int{5}
 }
 
 type VariableSource int32
@@ -416,11 +494,11 @@ func (x VariableSource) String() string {
 }
 
 func (VariableSource) Descriptor() protoreflect.EnumDescriptor {
-	return file_proto_api_proto_enumTypes[5].Descriptor()
+	return file_proto_api_proto_enumTypes[6].Descriptor()
 }
 
 func (VariableSource) Type() protoreflect.EnumType {
-	return &file_proto_api_proto_enumTypes[5]
+	return &file_proto_api_proto_enumTypes[6]
 }
 
 func (x VariableSource) Number() protoreflect.EnumNumber {
@@ -429,7 +507,7 @@ func (x VariableSource) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use VariableSource.Descriptor instead.
 func (VariableSource) EnumDescriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{5}
+	return file_proto_api_proto_rawDescGZIP(), []int{6}
 }
 
 type FolderProblemKind int32
@@ -469,11 +547,11 @@ func (x FolderProblemKind) String() string {
 }
 
 func (FolderProblemKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_proto_api_proto_enumTypes[6].Descriptor()
+	return file_proto_api_proto_enumTypes[7].Descriptor()
 }
 
 func (FolderProblemKind) Type() protoreflect.EnumType {
-	return &file_proto_api_proto_enumTypes[6]
+	return &file_proto_api_proto_enumTypes[7]
 }
 
 func (x FolderProblemKind) Number() protoreflect.EnumNumber {
@@ -482,7 +560,7 @@ func (x FolderProblemKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FolderProblemKind.Descriptor instead.
 func (FolderProblemKind) EnumDescriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{6}
+	return file_proto_api_proto_rawDescGZIP(), []int{7}
 }
 
 type CompileRequest struct {
@@ -2084,6 +2162,421 @@ func (*ForgetMcpAuthorizationResponse) Descriptor() ([]byte, []int) {
 	return file_proto_api_proto_rawDescGZIP(), []int{22}
 }
 
+// InspectGraphql reads a GraphQL server's schema without creating an app, so the
+// New app form can say what answered.
+type InspectGraphqlRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Graphql       *GraphqlApp            `protobuf:"bytes,1,opt,name=graphql,proto3" json:"graphql,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InspectGraphqlRequest) Reset() {
+	*x = InspectGraphqlRequest{}
+	mi := &file_proto_api_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InspectGraphqlRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InspectGraphqlRequest) ProtoMessage() {}
+
+func (x *InspectGraphqlRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_api_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InspectGraphqlRequest.ProtoReflect.Descriptor instead.
+func (*InspectGraphqlRequest) Descriptor() ([]byte, []int) {
+	return file_proto_api_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *InspectGraphqlRequest) GetGraphql() *GraphqlApp {
+	if x != nil {
+		return x.Graphql
+	}
+	return nil
+}
+
+type InspectGraphqlResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Set when the schema was read.
+	Server *GraphqlServer `protobuf:"bytes,1,opt,name=server,proto3" json:"server,omitempty"`
+	// Set when it wasn't.
+	Problem       *GraphqlProblem `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InspectGraphqlResponse) Reset() {
+	*x = InspectGraphqlResponse{}
+	mi := &file_proto_api_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InspectGraphqlResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InspectGraphqlResponse) ProtoMessage() {}
+
+func (x *InspectGraphqlResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_api_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InspectGraphqlResponse.ProtoReflect.Descriptor instead.
+func (*InspectGraphqlResponse) Descriptor() ([]byte, []int) {
+	return file_proto_api_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *InspectGraphqlResponse) GetServer() *GraphqlServer {
+	if x != nil {
+		return x.Server
+	}
+	return nil
+}
+
+func (x *InspectGraphqlResponse) GetProblem() *GraphqlProblem {
+	if x != nil {
+		return x.Problem
+	}
+	return nil
+}
+
+type GraphqlServer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	QueryCount    int32                  `protobuf:"varint,1,opt,name=query_count,json=queryCount,proto3" json:"query_count,omitempty"`
+	MutationCount int32                  `protobuf:"varint,2,opt,name=mutation_count,json=mutationCount,proto3" json:"mutation_count,omitempty"`
+	// Listed and never called: a GraphQL app carries no subscriptions.
+	SubscriptionCount int32 `protobuf:"varint,3,opt,name=subscription_count,json=subscriptionCount,proto3" json:"subscription_count,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *GraphqlServer) Reset() {
+	*x = GraphqlServer{}
+	mi := &file_proto_api_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GraphqlServer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GraphqlServer) ProtoMessage() {}
+
+func (x *GraphqlServer) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_api_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GraphqlServer.ProtoReflect.Descriptor instead.
+func (*GraphqlServer) Descriptor() ([]byte, []int) {
+	return file_proto_api_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *GraphqlServer) GetQueryCount() int32 {
+	if x != nil {
+		return x.QueryCount
+	}
+	return 0
+}
+
+func (x *GraphqlServer) GetMutationCount() int32 {
+	if x != nil {
+		return x.MutationCount
+	}
+	return 0
+}
+
+func (x *GraphqlServer) GetSubscriptionCount() int32 {
+	if x != nil {
+		return x.SubscriptionCount
+	}
+	return 0
+}
+
+type GraphqlProblem struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          GraphqlProblemKind     `protobuf:"varint,1,opt,name=kind,proto3,enum=GraphqlProblemKind" json:"kind,omitempty"`
+	Message       string                 `protobuf:"bytes,2,opt,name=message,proto3" json:"message,omitempty"`
+	Detail        string                 `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GraphqlProblem) Reset() {
+	*x = GraphqlProblem{}
+	mi := &file_proto_api_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GraphqlProblem) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GraphqlProblem) ProtoMessage() {}
+
+func (x *GraphqlProblem) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_api_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GraphqlProblem.ProtoReflect.Descriptor instead.
+func (*GraphqlProblem) Descriptor() ([]byte, []int) {
+	return file_proto_api_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *GraphqlProblem) GetKind() GraphqlProblemKind {
+	if x != nil {
+		return x.Kind
+	}
+	return GraphqlProblemKind_GRAPHQL_PROBLEM_UNSPECIFIED
+}
+
+func (x *GraphqlProblem) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *GraphqlProblem) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+// AuthorizeGraphql signs kaja in to the server the app names. The messages are
+// AuthorizeMcp's, the failure being a GraphQL one.
+type AuthorizeGraphqlRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Graphql       *GraphqlApp            `protobuf:"bytes,1,opt,name=graphql,proto3" json:"graphql,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuthorizeGraphqlRequest) Reset() {
+	*x = AuthorizeGraphqlRequest{}
+	mi := &file_proto_api_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthorizeGraphqlRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthorizeGraphqlRequest) ProtoMessage() {}
+
+func (x *AuthorizeGraphqlRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_api_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthorizeGraphqlRequest.ProtoReflect.Descriptor instead.
+func (*AuthorizeGraphqlRequest) Descriptor() ([]byte, []int) {
+	return file_proto_api_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *AuthorizeGraphqlRequest) GetGraphql() *GraphqlApp {
+	if x != nil {
+		return x.Graphql
+	}
+	return nil
+}
+
+type AuthorizeGraphqlResponse struct {
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	AuthorizationUrl string                 `protobuf:"bytes,1,opt,name=authorization_url,json=authorizationUrl,proto3" json:"authorization_url,omitempty"`
+	UserCode         string                 `protobuf:"bytes,2,opt,name=user_code,json=userCode,proto3" json:"user_code,omitempty"`
+	Authorized       bool                   `protobuf:"varint,3,opt,name=authorized,proto3" json:"authorized,omitempty"`
+	Problem          *GraphqlProblem        `protobuf:"bytes,4,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *AuthorizeGraphqlResponse) Reset() {
+	*x = AuthorizeGraphqlResponse{}
+	mi := &file_proto_api_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuthorizeGraphqlResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuthorizeGraphqlResponse) ProtoMessage() {}
+
+func (x *AuthorizeGraphqlResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_api_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuthorizeGraphqlResponse.ProtoReflect.Descriptor instead.
+func (*AuthorizeGraphqlResponse) Descriptor() ([]byte, []int) {
+	return file_proto_api_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *AuthorizeGraphqlResponse) GetAuthorizationUrl() string {
+	if x != nil {
+		return x.AuthorizationUrl
+	}
+	return ""
+}
+
+func (x *AuthorizeGraphqlResponse) GetUserCode() string {
+	if x != nil {
+		return x.UserCode
+	}
+	return ""
+}
+
+func (x *AuthorizeGraphqlResponse) GetAuthorized() bool {
+	if x != nil {
+		return x.Authorized
+	}
+	return false
+}
+
+func (x *AuthorizeGraphqlResponse) GetProblem() *GraphqlProblem {
+	if x != nil {
+		return x.Problem
+	}
+	return nil
+}
+
+type ForgetGraphqlAuthorizationRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Graphql       *GraphqlApp            `protobuf:"bytes,1,opt,name=graphql,proto3" json:"graphql,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ForgetGraphqlAuthorizationRequest) Reset() {
+	*x = ForgetGraphqlAuthorizationRequest{}
+	mi := &file_proto_api_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ForgetGraphqlAuthorizationRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ForgetGraphqlAuthorizationRequest) ProtoMessage() {}
+
+func (x *ForgetGraphqlAuthorizationRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_api_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ForgetGraphqlAuthorizationRequest.ProtoReflect.Descriptor instead.
+func (*ForgetGraphqlAuthorizationRequest) Descriptor() ([]byte, []int) {
+	return file_proto_api_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *ForgetGraphqlAuthorizationRequest) GetGraphql() *GraphqlApp {
+	if x != nil {
+		return x.Graphql
+	}
+	return nil
+}
+
+type ForgetGraphqlAuthorizationResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ForgetGraphqlAuthorizationResponse) Reset() {
+	*x = ForgetGraphqlAuthorizationResponse{}
+	mi := &file_proto_api_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ForgetGraphqlAuthorizationResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ForgetGraphqlAuthorizationResponse) ProtoMessage() {}
+
+func (x *ForgetGraphqlAuthorizationResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_api_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ForgetGraphqlAuthorizationResponse.ProtoReflect.Descriptor instead.
+func (*ForgetGraphqlAuthorizationResponse) Descriptor() ([]byte, []int) {
+	return file_proto_api_proto_rawDescGZIP(), []int{30}
+}
+
 // AuthorizeOpenApi signs kaja in to the scheme the app's security_scheme names.
 // The messages are AuthorizeMcp's, the failure being an OpenAPI one.
 type AuthorizeOpenApiRequest struct {
@@ -2095,7 +2588,7 @@ type AuthorizeOpenApiRequest struct {
 
 func (x *AuthorizeOpenApiRequest) Reset() {
 	*x = AuthorizeOpenApiRequest{}
-	mi := &file_proto_api_proto_msgTypes[23]
+	mi := &file_proto_api_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2107,7 +2600,7 @@ func (x *AuthorizeOpenApiRequest) String() string {
 func (*AuthorizeOpenApiRequest) ProtoMessage() {}
 
 func (x *AuthorizeOpenApiRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[23]
+	mi := &file_proto_api_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2120,7 +2613,7 @@ func (x *AuthorizeOpenApiRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthorizeOpenApiRequest.ProtoReflect.Descriptor instead.
 func (*AuthorizeOpenApiRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{23}
+	return file_proto_api_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *AuthorizeOpenApiRequest) GetOpenapi() *OpenApiApp {
@@ -2142,7 +2635,7 @@ type AuthorizeOpenApiResponse struct {
 
 func (x *AuthorizeOpenApiResponse) Reset() {
 	*x = AuthorizeOpenApiResponse{}
-	mi := &file_proto_api_proto_msgTypes[24]
+	mi := &file_proto_api_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2154,7 +2647,7 @@ func (x *AuthorizeOpenApiResponse) String() string {
 func (*AuthorizeOpenApiResponse) ProtoMessage() {}
 
 func (x *AuthorizeOpenApiResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[24]
+	mi := &file_proto_api_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2167,7 +2660,7 @@ func (x *AuthorizeOpenApiResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthorizeOpenApiResponse.ProtoReflect.Descriptor instead.
 func (*AuthorizeOpenApiResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{24}
+	return file_proto_api_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *AuthorizeOpenApiResponse) GetAuthorizationUrl() string {
@@ -2207,7 +2700,7 @@ type ForgetOpenApiAuthorizationRequest struct {
 
 func (x *ForgetOpenApiAuthorizationRequest) Reset() {
 	*x = ForgetOpenApiAuthorizationRequest{}
-	mi := &file_proto_api_proto_msgTypes[25]
+	mi := &file_proto_api_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2219,7 +2712,7 @@ func (x *ForgetOpenApiAuthorizationRequest) String() string {
 func (*ForgetOpenApiAuthorizationRequest) ProtoMessage() {}
 
 func (x *ForgetOpenApiAuthorizationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[25]
+	mi := &file_proto_api_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2232,7 +2725,7 @@ func (x *ForgetOpenApiAuthorizationRequest) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use ForgetOpenApiAuthorizationRequest.ProtoReflect.Descriptor instead.
 func (*ForgetOpenApiAuthorizationRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{25}
+	return file_proto_api_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ForgetOpenApiAuthorizationRequest) GetOpenapi() *OpenApiApp {
@@ -2250,7 +2743,7 @@ type ForgetOpenApiAuthorizationResponse struct {
 
 func (x *ForgetOpenApiAuthorizationResponse) Reset() {
 	*x = ForgetOpenApiAuthorizationResponse{}
-	mi := &file_proto_api_proto_msgTypes[26]
+	mi := &file_proto_api_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2262,7 +2755,7 @@ func (x *ForgetOpenApiAuthorizationResponse) String() string {
 func (*ForgetOpenApiAuthorizationResponse) ProtoMessage() {}
 
 func (x *ForgetOpenApiAuthorizationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[26]
+	mi := &file_proto_api_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2275,7 +2768,7 @@ func (x *ForgetOpenApiAuthorizationResponse) ProtoReflect() protoreflect.Message
 
 // Deprecated: Use ForgetOpenApiAuthorizationResponse.ProtoReflect.Descriptor instead.
 func (*ForgetOpenApiAuthorizationResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{26}
+	return file_proto_api_proto_rawDescGZIP(), []int{34}
 }
 
 // CompileResponse is one message of the compilation's stream. A STATUS_RUNNING
@@ -2295,7 +2788,7 @@ type CompileResponse struct {
 
 func (x *CompileResponse) Reset() {
 	*x = CompileResponse{}
-	mi := &file_proto_api_proto_msgTypes[27]
+	mi := &file_proto_api_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2307,7 +2800,7 @@ func (x *CompileResponse) String() string {
 func (*CompileResponse) ProtoMessage() {}
 
 func (x *CompileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[27]
+	mi := &file_proto_api_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2320,7 +2813,7 @@ func (x *CompileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompileResponse.ProtoReflect.Descriptor instead.
 func (*CompileResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{27}
+	return file_proto_api_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *CompileResponse) GetStatus() CompileStatus {
@@ -2354,7 +2847,7 @@ type Log struct {
 
 func (x *Log) Reset() {
 	*x = Log{}
-	mi := &file_proto_api_proto_msgTypes[28]
+	mi := &file_proto_api_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2366,7 +2859,7 @@ func (x *Log) String() string {
 func (*Log) ProtoMessage() {}
 
 func (x *Log) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[28]
+	mi := &file_proto_api_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2379,7 +2872,7 @@ func (x *Log) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Log.ProtoReflect.Descriptor instead.
 func (*Log) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{28}
+	return file_proto_api_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *Log) GetLevel() LogLevel {
@@ -2404,7 +2897,7 @@ type GetWorkspaceRequest struct {
 
 func (x *GetWorkspaceRequest) Reset() {
 	*x = GetWorkspaceRequest{}
-	mi := &file_proto_api_proto_msgTypes[29]
+	mi := &file_proto_api_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2416,7 +2909,7 @@ func (x *GetWorkspaceRequest) String() string {
 func (*GetWorkspaceRequest) ProtoMessage() {}
 
 func (x *GetWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[29]
+	mi := &file_proto_api_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2429,7 +2922,7 @@ func (x *GetWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*GetWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{29}
+	return file_proto_api_proto_rawDescGZIP(), []int{37}
 }
 
 type WatchWorkspaceRequest struct {
@@ -2440,7 +2933,7 @@ type WatchWorkspaceRequest struct {
 
 func (x *WatchWorkspaceRequest) Reset() {
 	*x = WatchWorkspaceRequest{}
-	mi := &file_proto_api_proto_msgTypes[30]
+	mi := &file_proto_api_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2452,7 +2945,7 @@ func (x *WatchWorkspaceRequest) String() string {
 func (*WatchWorkspaceRequest) ProtoMessage() {}
 
 func (x *WatchWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[30]
+	mi := &file_proto_api_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2465,7 +2958,7 @@ func (x *WatchWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*WatchWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{30}
+	return file_proto_api_proto_rawDescGZIP(), []int{38}
 }
 
 type GetWorkspaceResponse struct {
@@ -2490,7 +2983,7 @@ type GetWorkspaceResponse struct {
 
 func (x *GetWorkspaceResponse) Reset() {
 	*x = GetWorkspaceResponse{}
-	mi := &file_proto_api_proto_msgTypes[31]
+	mi := &file_proto_api_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2502,7 +2995,7 @@ func (x *GetWorkspaceResponse) String() string {
 func (*GetWorkspaceResponse) ProtoMessage() {}
 
 func (x *GetWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[31]
+	mi := &file_proto_api_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2515,7 +3008,7 @@ func (x *GetWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*GetWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{31}
+	return file_proto_api_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetWorkspaceResponse) GetWorkspace() *Workspace {
@@ -2574,7 +3067,7 @@ type SignInStatus struct {
 
 func (x *SignInStatus) Reset() {
 	*x = SignInStatus{}
-	mi := &file_proto_api_proto_msgTypes[32]
+	mi := &file_proto_api_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2586,7 +3079,7 @@ func (x *SignInStatus) String() string {
 func (*SignInStatus) ProtoMessage() {}
 
 func (x *SignInStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[32]
+	mi := &file_proto_api_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2599,7 +3092,7 @@ func (x *SignInStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignInStatus.ProtoReflect.Descriptor instead.
 func (*SignInStatus) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{32}
+	return file_proto_api_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *SignInStatus) GetApp() string {
@@ -2652,7 +3145,7 @@ type Runtime struct {
 
 func (x *Runtime) Reset() {
 	*x = Runtime{}
-	mi := &file_proto_api_proto_msgTypes[33]
+	mi := &file_proto_api_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2664,7 +3157,7 @@ func (x *Runtime) String() string {
 func (*Runtime) ProtoMessage() {}
 
 func (x *Runtime) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[33]
+	mi := &file_proto_api_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2677,7 +3170,7 @@ func (x *Runtime) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Runtime.ProtoReflect.Descriptor instead.
 func (*Runtime) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{33}
+	return file_proto_api_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *Runtime) GetCanUpdateWorkspace() bool {
@@ -2732,7 +3225,7 @@ type VariableStatus struct {
 
 func (x *VariableStatus) Reset() {
 	*x = VariableStatus{}
-	mi := &file_proto_api_proto_msgTypes[34]
+	mi := &file_proto_api_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2744,7 +3237,7 @@ func (x *VariableStatus) String() string {
 func (*VariableStatus) ProtoMessage() {}
 
 func (x *VariableStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[34]
+	mi := &file_proto_api_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2757,7 +3250,7 @@ func (x *VariableStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VariableStatus.ProtoReflect.Descriptor instead.
 func (*VariableStatus) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{34}
+	return file_proto_api_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *VariableStatus) GetName() string {
@@ -2793,7 +3286,7 @@ type SetStoredValueRequest struct {
 
 func (x *SetStoredValueRequest) Reset() {
 	*x = SetStoredValueRequest{}
-	mi := &file_proto_api_proto_msgTypes[35]
+	mi := &file_proto_api_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2805,7 +3298,7 @@ func (x *SetStoredValueRequest) String() string {
 func (*SetStoredValueRequest) ProtoMessage() {}
 
 func (x *SetStoredValueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[35]
+	mi := &file_proto_api_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2818,7 +3311,7 @@ func (x *SetStoredValueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetStoredValueRequest.ProtoReflect.Descriptor instead.
 func (*SetStoredValueRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{35}
+	return file_proto_api_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *SetStoredValueRequest) GetName() string {
@@ -2844,7 +3337,7 @@ type ClearStoredValueRequest struct {
 
 func (x *ClearStoredValueRequest) Reset() {
 	*x = ClearStoredValueRequest{}
-	mi := &file_proto_api_proto_msgTypes[36]
+	mi := &file_proto_api_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2856,7 +3349,7 @@ func (x *ClearStoredValueRequest) String() string {
 func (*ClearStoredValueRequest) ProtoMessage() {}
 
 func (x *ClearStoredValueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[36]
+	mi := &file_proto_api_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2869,7 +3362,7 @@ func (x *ClearStoredValueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearStoredValueRequest.ProtoReflect.Descriptor instead.
 func (*ClearStoredValueRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{36}
+	return file_proto_api_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ClearStoredValueRequest) GetName() string {
@@ -2892,7 +3385,7 @@ type RenameStoredValueRequest struct {
 
 func (x *RenameStoredValueRequest) Reset() {
 	*x = RenameStoredValueRequest{}
-	mi := &file_proto_api_proto_msgTypes[37]
+	mi := &file_proto_api_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2904,7 +3397,7 @@ func (x *RenameStoredValueRequest) String() string {
 func (*RenameStoredValueRequest) ProtoMessage() {}
 
 func (x *RenameStoredValueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[37]
+	mi := &file_proto_api_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2917,7 +3410,7 @@ func (x *RenameStoredValueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameStoredValueRequest.ProtoReflect.Descriptor instead.
 func (*RenameStoredValueRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{37}
+	return file_proto_api_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *RenameStoredValueRequest) GetFrom() string {
@@ -2943,7 +3436,7 @@ type StoredValueResponse struct {
 
 func (x *StoredValueResponse) Reset() {
 	*x = StoredValueResponse{}
-	mi := &file_proto_api_proto_msgTypes[38]
+	mi := &file_proto_api_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2955,7 +3448,7 @@ func (x *StoredValueResponse) String() string {
 func (*StoredValueResponse) ProtoMessage() {}
 
 func (x *StoredValueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[38]
+	mi := &file_proto_api_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2968,7 +3461,7 @@ func (x *StoredValueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StoredValueResponse.ProtoReflect.Descriptor instead.
 func (*StoredValueResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{38}
+	return file_proto_api_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *StoredValueResponse) GetVariableStatus() []*VariableStatus {
@@ -3002,7 +3495,7 @@ type Script struct {
 
 func (x *Script) Reset() {
 	*x = Script{}
-	mi := &file_proto_api_proto_msgTypes[39]
+	mi := &file_proto_api_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3014,7 +3507,7 @@ func (x *Script) String() string {
 func (*Script) ProtoMessage() {}
 
 func (x *Script) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[39]
+	mi := &file_proto_api_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3027,7 +3520,7 @@ func (x *Script) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Script.ProtoReflect.Descriptor instead.
 func (*Script) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{39}
+	return file_proto_api_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *Script) GetPath() string {
@@ -3066,7 +3559,7 @@ type ListScriptsRequest struct {
 
 func (x *ListScriptsRequest) Reset() {
 	*x = ListScriptsRequest{}
-	mi := &file_proto_api_proto_msgTypes[40]
+	mi := &file_proto_api_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3078,7 +3571,7 @@ func (x *ListScriptsRequest) String() string {
 func (*ListScriptsRequest) ProtoMessage() {}
 
 func (x *ListScriptsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[40]
+	mi := &file_proto_api_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3091,7 +3584,7 @@ func (x *ListScriptsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScriptsRequest.ProtoReflect.Descriptor instead.
 func (*ListScriptsRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{40}
+	return file_proto_api_proto_rawDescGZIP(), []int{48}
 }
 
 type ListScriptsResponse struct {
@@ -3103,7 +3596,7 @@ type ListScriptsResponse struct {
 
 func (x *ListScriptsResponse) Reset() {
 	*x = ListScriptsResponse{}
-	mi := &file_proto_api_proto_msgTypes[41]
+	mi := &file_proto_api_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3115,7 +3608,7 @@ func (x *ListScriptsResponse) String() string {
 func (*ListScriptsResponse) ProtoMessage() {}
 
 func (x *ListScriptsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[41]
+	mi := &file_proto_api_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3128,7 +3621,7 @@ func (x *ListScriptsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScriptsResponse.ProtoReflect.Descriptor instead.
 func (*ListScriptsResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{41}
+	return file_proto_api_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *ListScriptsResponse) GetScripts() []*Script {
@@ -3152,7 +3645,7 @@ type ReadScriptRequest struct {
 
 func (x *ReadScriptRequest) Reset() {
 	*x = ReadScriptRequest{}
-	mi := &file_proto_api_proto_msgTypes[42]
+	mi := &file_proto_api_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3164,7 +3657,7 @@ func (x *ReadScriptRequest) String() string {
 func (*ReadScriptRequest) ProtoMessage() {}
 
 func (x *ReadScriptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[42]
+	mi := &file_proto_api_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3177,7 +3670,7 @@ func (x *ReadScriptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadScriptRequest.ProtoReflect.Descriptor instead.
 func (*ReadScriptRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{42}
+	return file_proto_api_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ReadScriptRequest) GetName() string {
@@ -3196,7 +3689,7 @@ type ReadScriptResponse struct {
 
 func (x *ReadScriptResponse) Reset() {
 	*x = ReadScriptResponse{}
-	mi := &file_proto_api_proto_msgTypes[43]
+	mi := &file_proto_api_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3208,7 +3701,7 @@ func (x *ReadScriptResponse) String() string {
 func (*ReadScriptResponse) ProtoMessage() {}
 
 func (x *ReadScriptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[43]
+	mi := &file_proto_api_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3221,7 +3714,7 @@ func (x *ReadScriptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadScriptResponse.ProtoReflect.Descriptor instead.
 func (*ReadScriptResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{43}
+	return file_proto_api_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ReadScriptResponse) GetScript() *Script {
@@ -3243,7 +3736,7 @@ type WriteScriptRequest struct {
 
 func (x *WriteScriptRequest) Reset() {
 	*x = WriteScriptRequest{}
-	mi := &file_proto_api_proto_msgTypes[44]
+	mi := &file_proto_api_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3255,7 +3748,7 @@ func (x *WriteScriptRequest) String() string {
 func (*WriteScriptRequest) ProtoMessage() {}
 
 func (x *WriteScriptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[44]
+	mi := &file_proto_api_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3268,7 +3761,7 @@ func (x *WriteScriptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteScriptRequest.ProtoReflect.Descriptor instead.
 func (*WriteScriptRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{44}
+	return file_proto_api_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *WriteScriptRequest) GetName() string {
@@ -3294,7 +3787,7 @@ type WriteScriptResponse struct {
 
 func (x *WriteScriptResponse) Reset() {
 	*x = WriteScriptResponse{}
-	mi := &file_proto_api_proto_msgTypes[45]
+	mi := &file_proto_api_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3306,7 +3799,7 @@ func (x *WriteScriptResponse) String() string {
 func (*WriteScriptResponse) ProtoMessage() {}
 
 func (x *WriteScriptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[45]
+	mi := &file_proto_api_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3319,7 +3812,7 @@ func (x *WriteScriptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteScriptResponse.ProtoReflect.Descriptor instead.
 func (*WriteScriptResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{45}
+	return file_proto_api_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *WriteScriptResponse) GetScript() *Script {
@@ -3342,7 +3835,7 @@ type CreateScriptRequest struct {
 
 func (x *CreateScriptRequest) Reset() {
 	*x = CreateScriptRequest{}
-	mi := &file_proto_api_proto_msgTypes[46]
+	mi := &file_proto_api_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3354,7 +3847,7 @@ func (x *CreateScriptRequest) String() string {
 func (*CreateScriptRequest) ProtoMessage() {}
 
 func (x *CreateScriptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[46]
+	mi := &file_proto_api_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3367,7 +3860,7 @@ func (x *CreateScriptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateScriptRequest.ProtoReflect.Descriptor instead.
 func (*CreateScriptRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{46}
+	return file_proto_api_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *CreateScriptRequest) GetName() string {
@@ -3393,7 +3886,7 @@ type CreateScriptResponse struct {
 
 func (x *CreateScriptResponse) Reset() {
 	*x = CreateScriptResponse{}
-	mi := &file_proto_api_proto_msgTypes[47]
+	mi := &file_proto_api_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3405,7 +3898,7 @@ func (x *CreateScriptResponse) String() string {
 func (*CreateScriptResponse) ProtoMessage() {}
 
 func (x *CreateScriptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[47]
+	mi := &file_proto_api_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3418,7 +3911,7 @@ func (x *CreateScriptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateScriptResponse.ProtoReflect.Descriptor instead.
 func (*CreateScriptResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{47}
+	return file_proto_api_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *CreateScriptResponse) GetScript() *Script {
@@ -3441,7 +3934,7 @@ type RenameScriptRequest struct {
 
 func (x *RenameScriptRequest) Reset() {
 	*x = RenameScriptRequest{}
-	mi := &file_proto_api_proto_msgTypes[48]
+	mi := &file_proto_api_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3453,7 +3946,7 @@ func (x *RenameScriptRequest) String() string {
 func (*RenameScriptRequest) ProtoMessage() {}
 
 func (x *RenameScriptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[48]
+	mi := &file_proto_api_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3466,7 +3959,7 @@ func (x *RenameScriptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameScriptRequest.ProtoReflect.Descriptor instead.
 func (*RenameScriptRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{48}
+	return file_proto_api_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *RenameScriptRequest) GetName() string {
@@ -3492,7 +3985,7 @@ type RenameScriptResponse struct {
 
 func (x *RenameScriptResponse) Reset() {
 	*x = RenameScriptResponse{}
-	mi := &file_proto_api_proto_msgTypes[49]
+	mi := &file_proto_api_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3504,7 +3997,7 @@ func (x *RenameScriptResponse) String() string {
 func (*RenameScriptResponse) ProtoMessage() {}
 
 func (x *RenameScriptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[49]
+	mi := &file_proto_api_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3517,7 +4010,7 @@ func (x *RenameScriptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameScriptResponse.ProtoReflect.Descriptor instead.
 func (*RenameScriptResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{49}
+	return file_proto_api_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *RenameScriptResponse) GetScript() *Script {
@@ -3536,7 +4029,7 @@ type DeleteScriptRequest struct {
 
 func (x *DeleteScriptRequest) Reset() {
 	*x = DeleteScriptRequest{}
-	mi := &file_proto_api_proto_msgTypes[50]
+	mi := &file_proto_api_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3548,7 +4041,7 @@ func (x *DeleteScriptRequest) String() string {
 func (*DeleteScriptRequest) ProtoMessage() {}
 
 func (x *DeleteScriptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[50]
+	mi := &file_proto_api_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3561,7 +4054,7 @@ func (x *DeleteScriptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteScriptRequest.ProtoReflect.Descriptor instead.
 func (*DeleteScriptRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{50}
+	return file_proto_api_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *DeleteScriptRequest) GetName() string {
@@ -3579,7 +4072,7 @@ type DeleteScriptResponse struct {
 
 func (x *DeleteScriptResponse) Reset() {
 	*x = DeleteScriptResponse{}
-	mi := &file_proto_api_proto_msgTypes[51]
+	mi := &file_proto_api_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3591,7 +4084,7 @@ func (x *DeleteScriptResponse) String() string {
 func (*DeleteScriptResponse) ProtoMessage() {}
 
 func (x *DeleteScriptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[51]
+	mi := &file_proto_api_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3604,7 +4097,7 @@ func (x *DeleteScriptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteScriptResponse.ProtoReflect.Descriptor instead.
 func (*DeleteScriptResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{51}
+	return file_proto_api_proto_rawDescGZIP(), []int{59}
 }
 
 // CopyScript writes a second file under a new name, which may carry a folder. The
@@ -3619,7 +4112,7 @@ type CopyScriptRequest struct {
 
 func (x *CopyScriptRequest) Reset() {
 	*x = CopyScriptRequest{}
-	mi := &file_proto_api_proto_msgTypes[52]
+	mi := &file_proto_api_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3631,7 +4124,7 @@ func (x *CopyScriptRequest) String() string {
 func (*CopyScriptRequest) ProtoMessage() {}
 
 func (x *CopyScriptRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[52]
+	mi := &file_proto_api_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3644,7 +4137,7 @@ func (x *CopyScriptRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyScriptRequest.ProtoReflect.Descriptor instead.
 func (*CopyScriptRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{52}
+	return file_proto_api_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *CopyScriptRequest) GetName() string {
@@ -3670,7 +4163,7 @@ type CopyScriptResponse struct {
 
 func (x *CopyScriptResponse) Reset() {
 	*x = CopyScriptResponse{}
-	mi := &file_proto_api_proto_msgTypes[53]
+	mi := &file_proto_api_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3682,7 +4175,7 @@ func (x *CopyScriptResponse) String() string {
 func (*CopyScriptResponse) ProtoMessage() {}
 
 func (x *CopyScriptResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[53]
+	mi := &file_proto_api_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3695,7 +4188,7 @@ func (x *CopyScriptResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyScriptResponse.ProtoReflect.Descriptor instead.
 func (*CopyScriptResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{53}
+	return file_proto_api_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *CopyScriptResponse) GetScript() *Script {
@@ -3716,7 +4209,7 @@ type ListScriptFoldersRequest struct {
 
 func (x *ListScriptFoldersRequest) Reset() {
 	*x = ListScriptFoldersRequest{}
-	mi := &file_proto_api_proto_msgTypes[54]
+	mi := &file_proto_api_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3728,7 +4221,7 @@ func (x *ListScriptFoldersRequest) String() string {
 func (*ListScriptFoldersRequest) ProtoMessage() {}
 
 func (x *ListScriptFoldersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[54]
+	mi := &file_proto_api_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3741,7 +4234,7 @@ func (x *ListScriptFoldersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScriptFoldersRequest.ProtoReflect.Descriptor instead.
 func (*ListScriptFoldersRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{54}
+	return file_proto_api_proto_rawDescGZIP(), []int{62}
 }
 
 type ListScriptFoldersResponse struct {
@@ -3753,7 +4246,7 @@ type ListScriptFoldersResponse struct {
 
 func (x *ListScriptFoldersResponse) Reset() {
 	*x = ListScriptFoldersResponse{}
-	mi := &file_proto_api_proto_msgTypes[55]
+	mi := &file_proto_api_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3765,7 +4258,7 @@ func (x *ListScriptFoldersResponse) String() string {
 func (*ListScriptFoldersResponse) ProtoMessage() {}
 
 func (x *ListScriptFoldersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[55]
+	mi := &file_proto_api_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3778,7 +4271,7 @@ func (x *ListScriptFoldersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListScriptFoldersResponse.ProtoReflect.Descriptor instead.
 func (*ListScriptFoldersResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{55}
+	return file_proto_api_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ListScriptFoldersResponse) GetFolders() []string {
@@ -3797,7 +4290,7 @@ type CreateScriptFolderRequest struct {
 
 func (x *CreateScriptFolderRequest) Reset() {
 	*x = CreateScriptFolderRequest{}
-	mi := &file_proto_api_proto_msgTypes[56]
+	mi := &file_proto_api_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3809,7 +4302,7 @@ func (x *CreateScriptFolderRequest) String() string {
 func (*CreateScriptFolderRequest) ProtoMessage() {}
 
 func (x *CreateScriptFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[56]
+	mi := &file_proto_api_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3822,7 +4315,7 @@ func (x *CreateScriptFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateScriptFolderRequest.ProtoReflect.Descriptor instead.
 func (*CreateScriptFolderRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{56}
+	return file_proto_api_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *CreateScriptFolderRequest) GetName() string {
@@ -3841,7 +4334,7 @@ type CreateScriptFolderResponse struct {
 
 func (x *CreateScriptFolderResponse) Reset() {
 	*x = CreateScriptFolderResponse{}
-	mi := &file_proto_api_proto_msgTypes[57]
+	mi := &file_proto_api_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3853,7 +4346,7 @@ func (x *CreateScriptFolderResponse) String() string {
 func (*CreateScriptFolderResponse) ProtoMessage() {}
 
 func (x *CreateScriptFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[57]
+	mi := &file_proto_api_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3866,7 +4359,7 @@ func (x *CreateScriptFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateScriptFolderResponse.ProtoReflect.Descriptor instead.
 func (*CreateScriptFolderResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{57}
+	return file_proto_api_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *CreateScriptFolderResponse) GetFolder() string {
@@ -3888,7 +4381,7 @@ type RenameScriptFolderRequest struct {
 
 func (x *RenameScriptFolderRequest) Reset() {
 	*x = RenameScriptFolderRequest{}
-	mi := &file_proto_api_proto_msgTypes[58]
+	mi := &file_proto_api_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3900,7 +4393,7 @@ func (x *RenameScriptFolderRequest) String() string {
 func (*RenameScriptFolderRequest) ProtoMessage() {}
 
 func (x *RenameScriptFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[58]
+	mi := &file_proto_api_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3913,7 +4406,7 @@ func (x *RenameScriptFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameScriptFolderRequest.ProtoReflect.Descriptor instead.
 func (*RenameScriptFolderRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{58}
+	return file_proto_api_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *RenameScriptFolderRequest) GetName() string {
@@ -3939,7 +4432,7 @@ type RenameScriptFolderResponse struct {
 
 func (x *RenameScriptFolderResponse) Reset() {
 	*x = RenameScriptFolderResponse{}
-	mi := &file_proto_api_proto_msgTypes[59]
+	mi := &file_proto_api_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3951,7 +4444,7 @@ func (x *RenameScriptFolderResponse) String() string {
 func (*RenameScriptFolderResponse) ProtoMessage() {}
 
 func (x *RenameScriptFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[59]
+	mi := &file_proto_api_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3964,7 +4457,7 @@ func (x *RenameScriptFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenameScriptFolderResponse.ProtoReflect.Descriptor instead.
 func (*RenameScriptFolderResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{59}
+	return file_proto_api_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *RenameScriptFolderResponse) GetFolder() string {
@@ -3986,7 +4479,7 @@ type DeleteScriptFolderRequest struct {
 
 func (x *DeleteScriptFolderRequest) Reset() {
 	*x = DeleteScriptFolderRequest{}
-	mi := &file_proto_api_proto_msgTypes[60]
+	mi := &file_proto_api_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3998,7 +4491,7 @@ func (x *DeleteScriptFolderRequest) String() string {
 func (*DeleteScriptFolderRequest) ProtoMessage() {}
 
 func (x *DeleteScriptFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[60]
+	mi := &file_proto_api_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4011,7 +4504,7 @@ func (x *DeleteScriptFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteScriptFolderRequest.ProtoReflect.Descriptor instead.
 func (*DeleteScriptFolderRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{60}
+	return file_proto_api_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *DeleteScriptFolderRequest) GetName() string {
@@ -4029,7 +4522,7 @@ type DeleteScriptFolderResponse struct {
 
 func (x *DeleteScriptFolderResponse) Reset() {
 	*x = DeleteScriptFolderResponse{}
-	mi := &file_proto_api_proto_msgTypes[61]
+	mi := &file_proto_api_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4041,7 +4534,7 @@ func (x *DeleteScriptFolderResponse) String() string {
 func (*DeleteScriptFolderResponse) ProtoMessage() {}
 
 func (x *DeleteScriptFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[61]
+	mi := &file_proto_api_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4054,7 +4547,7 @@ func (x *DeleteScriptFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteScriptFolderResponse.ProtoReflect.Descriptor instead.
 func (*DeleteScriptFolderResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{61}
+	return file_proto_api_proto_rawDescGZIP(), []int{69}
 }
 
 // CopyScriptFolder copies a folder and everything filed there to a new path, which has
@@ -4069,7 +4562,7 @@ type CopyScriptFolderRequest struct {
 
 func (x *CopyScriptFolderRequest) Reset() {
 	*x = CopyScriptFolderRequest{}
-	mi := &file_proto_api_proto_msgTypes[62]
+	mi := &file_proto_api_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4081,7 +4574,7 @@ func (x *CopyScriptFolderRequest) String() string {
 func (*CopyScriptFolderRequest) ProtoMessage() {}
 
 func (x *CopyScriptFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[62]
+	mi := &file_proto_api_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4094,7 +4587,7 @@ func (x *CopyScriptFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyScriptFolderRequest.ProtoReflect.Descriptor instead.
 func (*CopyScriptFolderRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{62}
+	return file_proto_api_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *CopyScriptFolderRequest) GetName() string {
@@ -4120,7 +4613,7 @@ type CopyScriptFolderResponse struct {
 
 func (x *CopyScriptFolderResponse) Reset() {
 	*x = CopyScriptFolderResponse{}
-	mi := &file_proto_api_proto_msgTypes[63]
+	mi := &file_proto_api_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4132,7 +4625,7 @@ func (x *CopyScriptFolderResponse) String() string {
 func (*CopyScriptFolderResponse) ProtoMessage() {}
 
 func (x *CopyScriptFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[63]
+	mi := &file_proto_api_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4145,7 +4638,7 @@ func (x *CopyScriptFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyScriptFolderResponse.ProtoReflect.Descriptor instead.
 func (*CopyScriptFolderResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{63}
+	return file_proto_api_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *CopyScriptFolderResponse) GetFolder() string {
@@ -4173,7 +4666,7 @@ type ScanScriptVariablesRequest struct {
 
 func (x *ScanScriptVariablesRequest) Reset() {
 	*x = ScanScriptVariablesRequest{}
-	mi := &file_proto_api_proto_msgTypes[64]
+	mi := &file_proto_api_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4185,7 +4678,7 @@ func (x *ScanScriptVariablesRequest) String() string {
 func (*ScanScriptVariablesRequest) ProtoMessage() {}
 
 func (x *ScanScriptVariablesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[64]
+	mi := &file_proto_api_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4198,7 +4691,7 @@ func (x *ScanScriptVariablesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanScriptVariablesRequest.ProtoReflect.Descriptor instead.
 func (*ScanScriptVariablesRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{64}
+	return file_proto_api_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ScanScriptVariablesRequest) GetNames() []string {
@@ -4220,7 +4713,7 @@ type ScriptReference struct {
 
 func (x *ScriptReference) Reset() {
 	*x = ScriptReference{}
-	mi := &file_proto_api_proto_msgTypes[65]
+	mi := &file_proto_api_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4232,7 +4725,7 @@ func (x *ScriptReference) String() string {
 func (*ScriptReference) ProtoMessage() {}
 
 func (x *ScriptReference) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[65]
+	mi := &file_proto_api_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4245,7 +4738,7 @@ func (x *ScriptReference) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScriptReference.ProtoReflect.Descriptor instead.
 func (*ScriptReference) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{65}
+	return file_proto_api_proto_rawDescGZIP(), []int{73}
 }
 
 func (x *ScriptReference) GetPath() string {
@@ -4272,7 +4765,7 @@ type VariableReferences struct {
 
 func (x *VariableReferences) Reset() {
 	*x = VariableReferences{}
-	mi := &file_proto_api_proto_msgTypes[66]
+	mi := &file_proto_api_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4284,7 +4777,7 @@ func (x *VariableReferences) String() string {
 func (*VariableReferences) ProtoMessage() {}
 
 func (x *VariableReferences) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[66]
+	mi := &file_proto_api_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4297,7 +4790,7 @@ func (x *VariableReferences) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use VariableReferences.ProtoReflect.Descriptor instead.
 func (*VariableReferences) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{66}
+	return file_proto_api_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *VariableReferences) GetName() string {
@@ -4327,7 +4820,7 @@ type ScanScriptVariablesResponse struct {
 
 func (x *ScanScriptVariablesResponse) Reset() {
 	*x = ScanScriptVariablesResponse{}
-	mi := &file_proto_api_proto_msgTypes[67]
+	mi := &file_proto_api_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4339,7 +4832,7 @@ func (x *ScanScriptVariablesResponse) String() string {
 func (*ScanScriptVariablesResponse) ProtoMessage() {}
 
 func (x *ScanScriptVariablesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[67]
+	mi := &file_proto_api_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4352,7 +4845,7 @@ func (x *ScanScriptVariablesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanScriptVariablesResponse.ProtoReflect.Descriptor instead.
 func (*ScanScriptVariablesResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{67}
+	return file_proto_api_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *ScanScriptVariablesResponse) GetVariables() []*VariableReferences {
@@ -4411,7 +4904,7 @@ type Workspace struct {
 
 func (x *Workspace) Reset() {
 	*x = Workspace{}
-	mi := &file_proto_api_proto_msgTypes[68]
+	mi := &file_proto_api_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4423,7 +4916,7 @@ func (x *Workspace) String() string {
 func (*Workspace) ProtoMessage() {}
 
 func (x *Workspace) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[68]
+	mi := &file_proto_api_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4436,7 +4929,7 @@ func (x *Workspace) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Workspace.ProtoReflect.Descriptor instead.
 func (*Workspace) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{68}
+	return file_proto_api_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *Workspace) GetPathPrefix() string {
@@ -4492,7 +4985,7 @@ type WorkspaceMcp struct {
 
 func (x *WorkspaceMcp) Reset() {
 	*x = WorkspaceMcp{}
-	mi := &file_proto_api_proto_msgTypes[69]
+	mi := &file_proto_api_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4504,7 +4997,7 @@ func (x *WorkspaceMcp) String() string {
 func (*WorkspaceMcp) ProtoMessage() {}
 
 func (x *WorkspaceMcp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[69]
+	mi := &file_proto_api_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4517,7 +5010,7 @@ func (x *WorkspaceMcp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceMcp.ProtoReflect.Descriptor instead.
 func (*WorkspaceMcp) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{69}
+	return file_proto_api_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *WorkspaceMcp) GetEnabled() bool {
@@ -4542,6 +5035,7 @@ type WorkspaceApp struct {
 	//	*WorkspaceApp_Openai
 	//	*WorkspaceApp_Folder
 	//	*WorkspaceApp_Mcp
+	//	*WorkspaceApp_Graphql
 	App           isWorkspaceApp_App `protobuf_oneof:"app"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -4549,7 +5043,7 @@ type WorkspaceApp struct {
 
 func (x *WorkspaceApp) Reset() {
 	*x = WorkspaceApp{}
-	mi := &file_proto_api_proto_msgTypes[70]
+	mi := &file_proto_api_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4561,7 +5055,7 @@ func (x *WorkspaceApp) String() string {
 func (*WorkspaceApp) ProtoMessage() {}
 
 func (x *WorkspaceApp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[70]
+	mi := &file_proto_api_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4574,7 +5068,7 @@ func (x *WorkspaceApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkspaceApp.ProtoReflect.Descriptor instead.
 func (*WorkspaceApp) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{70}
+	return file_proto_api_proto_rawDescGZIP(), []int{78}
 }
 
 func (x *WorkspaceApp) GetName() string {
@@ -4645,6 +5139,15 @@ func (x *WorkspaceApp) GetMcp() *McpApp {
 	return nil
 }
 
+func (x *WorkspaceApp) GetGraphql() *GraphqlApp {
+	if x != nil {
+		if x, ok := x.App.(*WorkspaceApp_Graphql); ok {
+			return x.Graphql
+		}
+	}
+	return nil
+}
+
 type isWorkspaceApp_App interface {
 	isWorkspaceApp_App()
 }
@@ -4673,6 +5176,10 @@ type WorkspaceApp_Mcp struct {
 	Mcp *McpApp `protobuf:"bytes,8,opt,name=mcp,proto3,oneof"`
 }
 
+type WorkspaceApp_Graphql struct {
+	Graphql *GraphqlApp `protobuf:"bytes,9,opt,name=graphql,proto3,oneof"`
+}
+
 func (*WorkspaceApp_Grpc) isWorkspaceApp_App() {}
 
 func (*WorkspaceApp_Twirp) isWorkspaceApp_App() {}
@@ -4684,6 +5191,8 @@ func (*WorkspaceApp_Openai) isWorkspaceApp_App() {}
 func (*WorkspaceApp_Folder) isWorkspaceApp_App() {}
 
 func (*WorkspaceApp_Mcp) isWorkspaceApp_App() {}
+
+func (*WorkspaceApp_Graphql) isWorkspaceApp_App() {}
 
 // GrpcApp calls a gRPC service. Its proto surface comes from a workspace-relative
 // proto_dir, or from server reflection when reflection is set. headers are
@@ -4728,7 +5237,7 @@ type GrpcApp struct {
 
 func (x *GrpcApp) Reset() {
 	*x = GrpcApp{}
-	mi := &file_proto_api_proto_msgTypes[71]
+	mi := &file_proto_api_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4740,7 +5249,7 @@ func (x *GrpcApp) String() string {
 func (*GrpcApp) ProtoMessage() {}
 
 func (x *GrpcApp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[71]
+	mi := &file_proto_api_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4753,7 +5262,7 @@ func (x *GrpcApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrpcApp.ProtoReflect.Descriptor instead.
 func (*GrpcApp) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{71}
+	return file_proto_api_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *GrpcApp) GetUrl() string {
@@ -4866,7 +5375,7 @@ type TwirpApp struct {
 
 func (x *TwirpApp) Reset() {
 	*x = TwirpApp{}
-	mi := &file_proto_api_proto_msgTypes[72]
+	mi := &file_proto_api_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4878,7 +5387,7 @@ func (x *TwirpApp) String() string {
 func (*TwirpApp) ProtoMessage() {}
 
 func (x *TwirpApp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[72]
+	mi := &file_proto_api_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4891,7 +5400,7 @@ func (x *TwirpApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TwirpApp.ProtoReflect.Descriptor instead.
 func (*TwirpApp) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{72}
+	return file_proto_api_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *TwirpApp) GetUrl() string {
@@ -4953,7 +5462,7 @@ type OpenApiApp struct {
 
 func (x *OpenApiApp) Reset() {
 	*x = OpenApiApp{}
-	mi := &file_proto_api_proto_msgTypes[73]
+	mi := &file_proto_api_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4965,7 +5474,7 @@ func (x *OpenApiApp) String() string {
 func (*OpenApiApp) ProtoMessage() {}
 
 func (x *OpenApiApp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[73]
+	mi := &file_proto_api_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4978,7 +5487,7 @@ func (x *OpenApiApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenApiApp.ProtoReflect.Descriptor instead.
 func (*OpenApiApp) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{73}
+	return file_proto_api_proto_rawDescGZIP(), []int{81}
 }
 
 func (x *OpenApiApp) GetSpecUrl() string {
@@ -5106,7 +5615,7 @@ type OpenAiApp struct {
 
 func (x *OpenAiApp) Reset() {
 	*x = OpenAiApp{}
-	mi := &file_proto_api_proto_msgTypes[74]
+	mi := &file_proto_api_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5118,7 +5627,7 @@ func (x *OpenAiApp) String() string {
 func (*OpenAiApp) ProtoMessage() {}
 
 func (x *OpenAiApp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[74]
+	mi := &file_proto_api_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5131,7 +5640,7 @@ func (x *OpenAiApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenAiApp.ProtoReflect.Descriptor instead.
 func (*OpenAiApp) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{74}
+	return file_proto_api_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *OpenAiApp) GetEndpoint() string {
@@ -5187,7 +5696,7 @@ type FolderApp struct {
 
 func (x *FolderApp) Reset() {
 	*x = FolderApp{}
-	mi := &file_proto_api_proto_msgTypes[75]
+	mi := &file_proto_api_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5199,7 +5708,7 @@ func (x *FolderApp) String() string {
 func (*FolderApp) ProtoMessage() {}
 
 func (x *FolderApp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[75]
+	mi := &file_proto_api_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5212,7 +5721,7 @@ func (x *FolderApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FolderApp.ProtoReflect.Descriptor instead.
 func (*FolderApp) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{75}
+	return file_proto_api_proto_rawDescGZIP(), []int{83}
 }
 
 func (x *FolderApp) GetPath() string {
@@ -5234,7 +5743,7 @@ type InspectFolderRequest struct {
 
 func (x *InspectFolderRequest) Reset() {
 	*x = InspectFolderRequest{}
-	mi := &file_proto_api_proto_msgTypes[76]
+	mi := &file_proto_api_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5246,7 +5755,7 @@ func (x *InspectFolderRequest) String() string {
 func (*InspectFolderRequest) ProtoMessage() {}
 
 func (x *InspectFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[76]
+	mi := &file_proto_api_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5259,7 +5768,7 @@ func (x *InspectFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectFolderRequest.ProtoReflect.Descriptor instead.
 func (*InspectFolderRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{76}
+	return file_proto_api_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *InspectFolderRequest) GetFolder() *FolderApp {
@@ -5281,7 +5790,7 @@ type InspectFolderResponse struct {
 
 func (x *InspectFolderResponse) Reset() {
 	*x = InspectFolderResponse{}
-	mi := &file_proto_api_proto_msgTypes[77]
+	mi := &file_proto_api_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5293,7 +5802,7 @@ func (x *InspectFolderResponse) String() string {
 func (*InspectFolderResponse) ProtoMessage() {}
 
 func (x *InspectFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[77]
+	mi := &file_proto_api_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5306,7 +5815,7 @@ func (x *InspectFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectFolderResponse.ProtoReflect.Descriptor instead.
 func (*InspectFolderResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{77}
+	return file_proto_api_proto_rawDescGZIP(), []int{85}
 }
 
 func (x *InspectFolderResponse) GetPath() string {
@@ -5333,7 +5842,7 @@ type FolderProblem struct {
 
 func (x *FolderProblem) Reset() {
 	*x = FolderProblem{}
-	mi := &file_proto_api_proto_msgTypes[78]
+	mi := &file_proto_api_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5345,7 +5854,7 @@ func (x *FolderProblem) String() string {
 func (*FolderProblem) ProtoMessage() {}
 
 func (x *FolderProblem) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[78]
+	mi := &file_proto_api_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5358,7 +5867,7 @@ func (x *FolderProblem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FolderProblem.ProtoReflect.Descriptor instead.
 func (*FolderProblem) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{78}
+	return file_proto_api_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *FolderProblem) GetKind() FolderProblemKind {
@@ -5412,7 +5921,7 @@ type McpApp struct {
 
 func (x *McpApp) Reset() {
 	*x = McpApp{}
-	mi := &file_proto_api_proto_msgTypes[79]
+	mi := &file_proto_api_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5424,7 +5933,7 @@ func (x *McpApp) String() string {
 func (*McpApp) ProtoMessage() {}
 
 func (x *McpApp) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[79]
+	mi := &file_proto_api_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5437,7 +5946,7 @@ func (x *McpApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use McpApp.ProtoReflect.Descriptor instead.
 func (*McpApp) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{79}
+	return file_proto_api_proto_rawDescGZIP(), []int{87}
 }
 
 func (x *McpApp) GetUrl() string {
@@ -5489,6 +5998,109 @@ func (x *McpApp) GetScope() string {
 	return ""
 }
 
+// GraphqlApp calls a GraphQL API from the schema its server describes by
+// introspection. Each field of the Query and Mutation types is a method.
+type GraphqlApp struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The server's GraphQL endpoint, e.g. "https://example.com/graphql".
+	Url     string            `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Headers map[string]string `protobuf:"bytes,2,rep,name=headers,proto3" json:"headers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The credential sent with every request: "bearer", "apikey", "oauth" or
+	// "none". Empty means bearer.
+	Auth string `protobuf:"bytes,3,opt,name=auth,proto3" json:"auth,omitempty"`
+	// The bearer token, or the key for the "apikey" credential. "oauth" takes none:
+	// the sign-in is kept for the server.
+	Token string `protobuf:"bytes,4,opt,name=token,proto3" json:"token,omitempty"`
+	// Header the "apikey" credential is sent under. Empty means "X-API-Key".
+	ApiKeyName string `protobuf:"bytes,5,opt,name=api_key_name,json=apiKeyName,proto3" json:"api_key_name,omitempty"`
+	// The OAuth client kaja is identified as, for the "oauth" credential. Empty
+	// uses the one kaja ships for the server, where it ships one. Never a secret.
+	ClientId string `protobuf:"bytes,6,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	// The scopes to ask for, where kaja knows none for the server.
+	Scope         string `protobuf:"bytes,7,opt,name=scope,proto3" json:"scope,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GraphqlApp) Reset() {
+	*x = GraphqlApp{}
+	mi := &file_proto_api_proto_msgTypes[88]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GraphqlApp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GraphqlApp) ProtoMessage() {}
+
+func (x *GraphqlApp) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_api_proto_msgTypes[88]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GraphqlApp.ProtoReflect.Descriptor instead.
+func (*GraphqlApp) Descriptor() ([]byte, []int) {
+	return file_proto_api_proto_rawDescGZIP(), []int{88}
+}
+
+func (x *GraphqlApp) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *GraphqlApp) GetHeaders() map[string]string {
+	if x != nil {
+		return x.Headers
+	}
+	return nil
+}
+
+func (x *GraphqlApp) GetAuth() string {
+	if x != nil {
+		return x.Auth
+	}
+	return ""
+}
+
+func (x *GraphqlApp) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *GraphqlApp) GetApiKeyName() string {
+	if x != nil {
+		return x.ApiKeyName
+	}
+	return ""
+}
+
+func (x *GraphqlApp) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *GraphqlApp) GetScope() string {
+	if x != nil {
+		return x.Scope
+	}
+	return ""
+}
+
 type UpdateWorkspaceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Workspace     *Workspace             `protobuf:"bytes,1,opt,name=workspace,proto3" json:"workspace,omitempty"`
@@ -5498,7 +6110,7 @@ type UpdateWorkspaceRequest struct {
 
 func (x *UpdateWorkspaceRequest) Reset() {
 	*x = UpdateWorkspaceRequest{}
-	mi := &file_proto_api_proto_msgTypes[80]
+	mi := &file_proto_api_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5510,7 +6122,7 @@ func (x *UpdateWorkspaceRequest) String() string {
 func (*UpdateWorkspaceRequest) ProtoMessage() {}
 
 func (x *UpdateWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[80]
+	mi := &file_proto_api_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5523,7 +6135,7 @@ func (x *UpdateWorkspaceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWorkspaceRequest.ProtoReflect.Descriptor instead.
 func (*UpdateWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{80}
+	return file_proto_api_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *UpdateWorkspaceRequest) GetWorkspace() *Workspace {
@@ -5544,7 +6156,7 @@ type UpdateWorkspaceResponse struct {
 
 func (x *UpdateWorkspaceResponse) Reset() {
 	*x = UpdateWorkspaceResponse{}
-	mi := &file_proto_api_proto_msgTypes[81]
+	mi := &file_proto_api_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5556,7 +6168,7 @@ func (x *UpdateWorkspaceResponse) String() string {
 func (*UpdateWorkspaceResponse) ProtoMessage() {}
 
 func (x *UpdateWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_api_proto_msgTypes[81]
+	mi := &file_proto_api_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5569,7 +6181,7 @@ func (x *UpdateWorkspaceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateWorkspaceResponse.ProtoReflect.Descriptor instead.
 func (*UpdateWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_proto_api_proto_rawDescGZIP(), []int{81}
+	return file_proto_api_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *UpdateWorkspaceResponse) GetWorkspace() *Workspace {
@@ -5706,7 +6318,33 @@ const file_proto_api_proto_rawDesc = "" +
 	"\aproblem\x18\x03 \x01(\v2\v.McpProblemR\aproblem\":\n" +
 	"\x1dForgetMcpAuthorizationRequest\x12\x19\n" +
 	"\x03mcp\x18\x01 \x01(\v2\a.McpAppR\x03mcp\" \n" +
-	"\x1eForgetMcpAuthorizationResponse\"@\n" +
+	"\x1eForgetMcpAuthorizationResponse\">\n" +
+	"\x15InspectGraphqlRequest\x12%\n" +
+	"\agraphql\x18\x01 \x01(\v2\v.GraphqlAppR\agraphql\"k\n" +
+	"\x16InspectGraphqlResponse\x12&\n" +
+	"\x06server\x18\x01 \x01(\v2\x0e.GraphqlServerR\x06server\x12)\n" +
+	"\aproblem\x18\x02 \x01(\v2\x0f.GraphqlProblemR\aproblem\"\x86\x01\n" +
+	"\rGraphqlServer\x12\x1f\n" +
+	"\vquery_count\x18\x01 \x01(\x05R\n" +
+	"queryCount\x12%\n" +
+	"\x0emutation_count\x18\x02 \x01(\x05R\rmutationCount\x12-\n" +
+	"\x12subscription_count\x18\x03 \x01(\x05R\x11subscriptionCount\"k\n" +
+	"\x0eGraphqlProblem\x12'\n" +
+	"\x04kind\x18\x01 \x01(\x0e2\x13.GraphqlProblemKindR\x04kind\x12\x18\n" +
+	"\amessage\x18\x02 \x01(\tR\amessage\x12\x16\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\"@\n" +
+	"\x17AuthorizeGraphqlRequest\x12%\n" +
+	"\agraphql\x18\x01 \x01(\v2\v.GraphqlAppR\agraphql\"\xaf\x01\n" +
+	"\x18AuthorizeGraphqlResponse\x12+\n" +
+	"\x11authorization_url\x18\x01 \x01(\tR\x10authorizationUrl\x12\x1b\n" +
+	"\tuser_code\x18\x02 \x01(\tR\buserCode\x12\x1e\n" +
+	"\n" +
+	"authorized\x18\x03 \x01(\bR\n" +
+	"authorized\x12)\n" +
+	"\aproblem\x18\x04 \x01(\v2\x0f.GraphqlProblemR\aproblem\"J\n" +
+	"!ForgetGraphqlAuthorizationRequest\x12%\n" +
+	"\agraphql\x18\x01 \x01(\v2\v.GraphqlAppR\agraphql\"$\n" +
+	"\"ForgetGraphqlAuthorizationResponse\"@\n" +
 	"\x17AuthorizeOpenApiRequest\x12%\n" +
 	"\aopenapi\x18\x01 \x01(\v2\v.OpenApiAppR\aopenapi\"\xaf\x01\n" +
 	"\x18AuthorizeOpenApiResponse\x12+\n" +
@@ -5845,7 +6483,7 @@ const file_proto_api_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x02\x10\x03J\x04\b\x04\x10\x05J\x04\b\t\x10\n" +
 	"R\bprojectsR\x06systemR\vscripts_dir\"(\n" +
 	"\fWorkspaceMcp\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\"\x8e\x02\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\"\xb7\x02\n" +
 	"\fWorkspaceApp\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1e\n" +
 	"\x04grpc\x18\x02 \x01(\v2\b.GrpcAppH\x00R\x04grpc\x12!\n" +
@@ -5855,7 +6493,8 @@ const file_proto_api_proto_rawDesc = "" +
 	".OpenAiAppH\x00R\x06openai\x12$\n" +
 	"\x06folder\x18\a \x01(\v2\n" +
 	".FolderAppH\x00R\x06folder\x12\x1b\n" +
-	"\x03mcp\x18\b \x01(\v2\a.McpAppH\x00R\x03mcpB\x05\n" +
+	"\x03mcp\x18\b \x01(\v2\a.McpAppH\x00R\x03mcp\x12'\n" +
+	"\agraphql\x18\t \x01(\v2\v.GraphqlAppH\x00R\agraphqlB\x05\n" +
 	"\x03appJ\x04\b\x06\x10\aR\bmarkdown\"\xf8\x03\n" +
 	"\aGrpcApp\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x1b\n" +
@@ -5939,6 +6578,19 @@ const file_proto_api_proto_rawDesc = "" +
 	"\x05scope\x18\a \x01(\tR\x05scope\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x8d\x02\n" +
+	"\n" +
+	"GraphqlApp\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x122\n" +
+	"\aheaders\x18\x02 \x03(\v2\x18.GraphqlApp.HeadersEntryR\aheaders\x12\x12\n" +
+	"\x04auth\x18\x03 \x01(\tR\x04auth\x12\x14\n" +
+	"\x05token\x18\x04 \x01(\tR\x05token\x12 \n" +
+	"\fapi_key_name\x18\x05 \x01(\tR\n" +
+	"apiKeyName\x12\x1b\n" +
+	"\tclient_id\x18\x06 \x01(\tR\bclientId\x12\x14\n" +
+	"\x05scope\x18\a \x01(\tR\x05scope\x1a:\n" +
+	"\fHeadersEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"B\n" +
 	"\x16UpdateWorkspaceRequest\x12(\n" +
 	"\tworkspace\x18\x01 \x01(\v2\n" +
@@ -5984,7 +6636,21 @@ const file_proto_api_proto_rawDesc = "" +
 	"\x13MCP_PROBLEM_SIGN_IN\x10\n" +
 	"\x12\x1a\n" +
 	"\x16MCP_PROBLEM_UNRESOLVED\x10\v\x12\x1a\n" +
-	"\x16MCP_PROBLEM_LEGACY_SSE\x10\f*[\n" +
+	"\x16MCP_PROBLEM_LEGACY_SSE\x10\f*\x94\x03\n" +
+	"\x12GraphqlProblemKind\x12\x1f\n" +
+	"\x1bGRAPHQL_PROBLEM_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16GRAPHQL_PROBLEM_TARGET\x10\x01\x12\x1f\n" +
+	"\x1bGRAPHQL_PROBLEM_UNREACHABLE\x10\x02\x12\x1b\n" +
+	"\x17GRAPHQL_PROBLEM_TIMEOUT\x10\x03\x12 \n" +
+	"\x1cGRAPHQL_PROBLEM_UNAUTHORIZED\x10\x04\x12\x1b\n" +
+	"\x17GRAPHQL_PROBLEM_SIGN_IN\x10\x05\x12\x1d\n" +
+	"\x19GRAPHQL_PROBLEM_FORBIDDEN\x10\x06\x12\x1e\n" +
+	"\x1aGRAPHQL_PROBLEM_HTTP_ERROR\x10\a\x12\x1f\n" +
+	"\x1bGRAPHQL_PROBLEM_NOT_GRAPHQL\x10\b\x12!\n" +
+	"\x1dGRAPHQL_PROBLEM_INTROSPECTION\x10\t\x12\x1e\n" +
+	"\x1aGRAPHQL_PROBLEM_UNRESOLVED\x10\n" +
+	"\x12!\n" +
+	"\x1dGRAPHQL_PROBLEM_AUTHORIZATION\x10\v*[\n" +
 	"\rCompileStatus\x12\x12\n" +
 	"\x0eSTATUS_UNKNOWN\x10\x00\x12\x10\n" +
 	"\fSTATUS_READY\x10\x01\x12\x10\n" +
@@ -6006,7 +6672,7 @@ const file_proto_api_proto_rawDesc = "" +
 	"\x1aFOLDER_PROBLEM_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16FOLDER_PROBLEM_MISSING\x10\x01\x12\x1f\n" +
 	"\x1bFOLDER_PROBLEM_NOT_A_FOLDER\x10\x02\x12\x1a\n" +
-	"\x16FOLDER_PROBLEM_REFUSED\x10\x032\xa6\x0f\n" +
+	"\x16FOLDER_PROBLEM_REFUSED\x10\x032\x9b\x11\n" +
 	"\x03Api\x12.\n" +
 	"\aCompile\x12\x0f.CompileRequest\x1a\x10.CompileResponse0\x01\x122\n" +
 	"\tRenameApp\x12\x11.RenameAppRequest\x1a\x12.RenameAppResponse\x12A\n" +
@@ -6018,7 +6684,10 @@ const file_proto_api_proto_rawDesc = "" +
 	"\fAuthorizeMcp\x12\x14.AuthorizeMcpRequest\x1a\x15.AuthorizeMcpResponse0\x01\x12Y\n" +
 	"\x16ForgetMcpAuthorization\x12\x1e.ForgetMcpAuthorizationRequest\x1a\x1f.ForgetMcpAuthorizationResponse\x12I\n" +
 	"\x10AuthorizeOpenApi\x12\x18.AuthorizeOpenApiRequest\x1a\x19.AuthorizeOpenApiResponse0\x01\x12e\n" +
-	"\x1aForgetOpenApiAuthorization\x12\".ForgetOpenApiAuthorizationRequest\x1a#.ForgetOpenApiAuthorizationResponse\x12;\n" +
+	"\x1aForgetOpenApiAuthorization\x12\".ForgetOpenApiAuthorizationRequest\x1a#.ForgetOpenApiAuthorizationResponse\x12A\n" +
+	"\x0eInspectGraphql\x12\x16.InspectGraphqlRequest\x1a\x17.InspectGraphqlResponse\x12I\n" +
+	"\x10AuthorizeGraphql\x12\x18.AuthorizeGraphqlRequest\x1a\x19.AuthorizeGraphqlResponse0\x01\x12e\n" +
+	"\x1aForgetGraphqlAuthorization\x12\".ForgetGraphqlAuthorizationRequest\x1a#.ForgetGraphqlAuthorizationResponse\x12;\n" +
 	"\fGetWorkspace\x12\x14.GetWorkspaceRequest\x1a\x15.GetWorkspaceResponse\x12A\n" +
 	"\x0eWatchWorkspace\x12\x16.WatchWorkspaceRequest\x1a\x15.GetWorkspaceResponse0\x01\x12D\n" +
 	"\x0fUpdateWorkspace\x12\x17.UpdateWorkspaceRequest\x1a\x18.UpdateWorkspaceResponse\x12>\n" +
@@ -6053,232 +6722,258 @@ func file_proto_api_proto_rawDescGZIP() []byte {
 	return file_proto_api_proto_rawDescData
 }
 
-var file_proto_api_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
-var file_proto_api_proto_msgTypes = make([]protoimpl.MessageInfo, 89)
+var file_proto_api_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
+var file_proto_api_proto_msgTypes = make([]protoimpl.MessageInfo, 99)
 var file_proto_api_proto_goTypes = []any{
 	(GrpcProblemKind)(0),                       // 0: GrpcProblemKind
 	(OpenApiProblemKind)(0),                    // 1: OpenApiProblemKind
 	(McpProblemKind)(0),                        // 2: McpProblemKind
-	(CompileStatus)(0),                         // 3: CompileStatus
-	(LogLevel)(0),                              // 4: LogLevel
-	(VariableSource)(0),                        // 5: VariableSource
-	(FolderProblemKind)(0),                     // 6: FolderProblemKind
-	(*CompileRequest)(nil),                     // 7: CompileRequest
-	(*RenameAppRequest)(nil),                   // 8: RenameAppRequest
-	(*RenameAppResponse)(nil),                  // 9: RenameAppResponse
-	(*InspectGrpcRequest)(nil),                 // 10: InspectGrpcRequest
-	(*InspectGrpcResponse)(nil),                // 11: InspectGrpcResponse
-	(*GrpcServer)(nil),                         // 12: GrpcServer
-	(*GrpcService)(nil),                        // 13: GrpcService
-	(*GrpcProblem)(nil),                        // 14: GrpcProblem
-	(*InspectOpenApiRequest)(nil),              // 15: InspectOpenApiRequest
-	(*InspectOpenApiResponse)(nil),             // 16: InspectOpenApiResponse
-	(*OpenApiDocument)(nil),                    // 17: OpenApiDocument
-	(*OpenApiServer)(nil),                      // 18: OpenApiServer
-	(*OpenApiServerVariable)(nil),              // 19: OpenApiServerVariable
-	(*OpenApiSecurityScheme)(nil),              // 20: OpenApiSecurityScheme
-	(*OpenApiProblem)(nil),                     // 21: OpenApiProblem
-	(*InspectMcpRequest)(nil),                  // 22: InspectMcpRequest
-	(*InspectMcpResponse)(nil),                 // 23: InspectMcpResponse
-	(*McpServer)(nil),                          // 24: McpServer
-	(*McpProblem)(nil),                         // 25: McpProblem
-	(*AuthorizeMcpRequest)(nil),                // 26: AuthorizeMcpRequest
-	(*AuthorizeMcpResponse)(nil),               // 27: AuthorizeMcpResponse
-	(*ForgetMcpAuthorizationRequest)(nil),      // 28: ForgetMcpAuthorizationRequest
-	(*ForgetMcpAuthorizationResponse)(nil),     // 29: ForgetMcpAuthorizationResponse
-	(*AuthorizeOpenApiRequest)(nil),            // 30: AuthorizeOpenApiRequest
-	(*AuthorizeOpenApiResponse)(nil),           // 31: AuthorizeOpenApiResponse
-	(*ForgetOpenApiAuthorizationRequest)(nil),  // 32: ForgetOpenApiAuthorizationRequest
-	(*ForgetOpenApiAuthorizationResponse)(nil), // 33: ForgetOpenApiAuthorizationResponse
-	(*CompileResponse)(nil),                    // 34: CompileResponse
-	(*Log)(nil),                                // 35: Log
-	(*GetWorkspaceRequest)(nil),                // 36: GetWorkspaceRequest
-	(*WatchWorkspaceRequest)(nil),              // 37: WatchWorkspaceRequest
-	(*GetWorkspaceResponse)(nil),               // 38: GetWorkspaceResponse
-	(*SignInStatus)(nil),                       // 39: SignInStatus
-	(*Runtime)(nil),                            // 40: Runtime
-	(*VariableStatus)(nil),                     // 41: VariableStatus
-	(*SetStoredValueRequest)(nil),              // 42: SetStoredValueRequest
-	(*ClearStoredValueRequest)(nil),            // 43: ClearStoredValueRequest
-	(*RenameStoredValueRequest)(nil),           // 44: RenameStoredValueRequest
-	(*StoredValueResponse)(nil),                // 45: StoredValueResponse
-	(*Script)(nil),                             // 46: Script
-	(*ListScriptsRequest)(nil),                 // 47: ListScriptsRequest
-	(*ListScriptsResponse)(nil),                // 48: ListScriptsResponse
-	(*ReadScriptRequest)(nil),                  // 49: ReadScriptRequest
-	(*ReadScriptResponse)(nil),                 // 50: ReadScriptResponse
-	(*WriteScriptRequest)(nil),                 // 51: WriteScriptRequest
-	(*WriteScriptResponse)(nil),                // 52: WriteScriptResponse
-	(*CreateScriptRequest)(nil),                // 53: CreateScriptRequest
-	(*CreateScriptResponse)(nil),               // 54: CreateScriptResponse
-	(*RenameScriptRequest)(nil),                // 55: RenameScriptRequest
-	(*RenameScriptResponse)(nil),               // 56: RenameScriptResponse
-	(*DeleteScriptRequest)(nil),                // 57: DeleteScriptRequest
-	(*DeleteScriptResponse)(nil),               // 58: DeleteScriptResponse
-	(*CopyScriptRequest)(nil),                  // 59: CopyScriptRequest
-	(*CopyScriptResponse)(nil),                 // 60: CopyScriptResponse
-	(*ListScriptFoldersRequest)(nil),           // 61: ListScriptFoldersRequest
-	(*ListScriptFoldersResponse)(nil),          // 62: ListScriptFoldersResponse
-	(*CreateScriptFolderRequest)(nil),          // 63: CreateScriptFolderRequest
-	(*CreateScriptFolderResponse)(nil),         // 64: CreateScriptFolderResponse
-	(*RenameScriptFolderRequest)(nil),          // 65: RenameScriptFolderRequest
-	(*RenameScriptFolderResponse)(nil),         // 66: RenameScriptFolderResponse
-	(*DeleteScriptFolderRequest)(nil),          // 67: DeleteScriptFolderRequest
-	(*DeleteScriptFolderResponse)(nil),         // 68: DeleteScriptFolderResponse
-	(*CopyScriptFolderRequest)(nil),            // 69: CopyScriptFolderRequest
-	(*CopyScriptFolderResponse)(nil),           // 70: CopyScriptFolderResponse
-	(*ScanScriptVariablesRequest)(nil),         // 71: ScanScriptVariablesRequest
-	(*ScriptReference)(nil),                    // 72: ScriptReference
-	(*VariableReferences)(nil),                 // 73: VariableReferences
-	(*ScanScriptVariablesResponse)(nil),        // 74: ScanScriptVariablesResponse
-	(*Workspace)(nil),                          // 75: Workspace
-	(*WorkspaceMcp)(nil),                       // 76: WorkspaceMcp
-	(*WorkspaceApp)(nil),                       // 77: WorkspaceApp
-	(*GrpcApp)(nil),                            // 78: GrpcApp
-	(*TwirpApp)(nil),                           // 79: TwirpApp
-	(*OpenApiApp)(nil),                         // 80: OpenApiApp
-	(*OpenAiApp)(nil),                          // 81: OpenAiApp
-	(*FolderApp)(nil),                          // 82: FolderApp
-	(*InspectFolderRequest)(nil),               // 83: InspectFolderRequest
-	(*InspectFolderResponse)(nil),              // 84: InspectFolderResponse
-	(*FolderProblem)(nil),                      // 85: FolderProblem
-	(*McpApp)(nil),                             // 86: McpApp
-	(*UpdateWorkspaceRequest)(nil),             // 87: UpdateWorkspaceRequest
-	(*UpdateWorkspaceResponse)(nil),            // 88: UpdateWorkspaceResponse
-	nil,                                        // 89: Workspace.VariablesEntry
-	nil,                                        // 90: Workspace.ShortcutsEntry
-	nil,                                        // 91: GrpcApp.HeadersEntry
-	nil,                                        // 92: TwirpApp.HeadersEntry
-	nil,                                        // 93: OpenApiApp.HeadersEntry
-	nil,                                        // 94: OpenAiApp.HeadersEntry
-	nil,                                        // 95: McpApp.HeadersEntry
+	(GraphqlProblemKind)(0),                    // 3: GraphqlProblemKind
+	(CompileStatus)(0),                         // 4: CompileStatus
+	(LogLevel)(0),                              // 5: LogLevel
+	(VariableSource)(0),                        // 6: VariableSource
+	(FolderProblemKind)(0),                     // 7: FolderProblemKind
+	(*CompileRequest)(nil),                     // 8: CompileRequest
+	(*RenameAppRequest)(nil),                   // 9: RenameAppRequest
+	(*RenameAppResponse)(nil),                  // 10: RenameAppResponse
+	(*InspectGrpcRequest)(nil),                 // 11: InspectGrpcRequest
+	(*InspectGrpcResponse)(nil),                // 12: InspectGrpcResponse
+	(*GrpcServer)(nil),                         // 13: GrpcServer
+	(*GrpcService)(nil),                        // 14: GrpcService
+	(*GrpcProblem)(nil),                        // 15: GrpcProblem
+	(*InspectOpenApiRequest)(nil),              // 16: InspectOpenApiRequest
+	(*InspectOpenApiResponse)(nil),             // 17: InspectOpenApiResponse
+	(*OpenApiDocument)(nil),                    // 18: OpenApiDocument
+	(*OpenApiServer)(nil),                      // 19: OpenApiServer
+	(*OpenApiServerVariable)(nil),              // 20: OpenApiServerVariable
+	(*OpenApiSecurityScheme)(nil),              // 21: OpenApiSecurityScheme
+	(*OpenApiProblem)(nil),                     // 22: OpenApiProblem
+	(*InspectMcpRequest)(nil),                  // 23: InspectMcpRequest
+	(*InspectMcpResponse)(nil),                 // 24: InspectMcpResponse
+	(*McpServer)(nil),                          // 25: McpServer
+	(*McpProblem)(nil),                         // 26: McpProblem
+	(*AuthorizeMcpRequest)(nil),                // 27: AuthorizeMcpRequest
+	(*AuthorizeMcpResponse)(nil),               // 28: AuthorizeMcpResponse
+	(*ForgetMcpAuthorizationRequest)(nil),      // 29: ForgetMcpAuthorizationRequest
+	(*ForgetMcpAuthorizationResponse)(nil),     // 30: ForgetMcpAuthorizationResponse
+	(*InspectGraphqlRequest)(nil),              // 31: InspectGraphqlRequest
+	(*InspectGraphqlResponse)(nil),             // 32: InspectGraphqlResponse
+	(*GraphqlServer)(nil),                      // 33: GraphqlServer
+	(*GraphqlProblem)(nil),                     // 34: GraphqlProblem
+	(*AuthorizeGraphqlRequest)(nil),            // 35: AuthorizeGraphqlRequest
+	(*AuthorizeGraphqlResponse)(nil),           // 36: AuthorizeGraphqlResponse
+	(*ForgetGraphqlAuthorizationRequest)(nil),  // 37: ForgetGraphqlAuthorizationRequest
+	(*ForgetGraphqlAuthorizationResponse)(nil), // 38: ForgetGraphqlAuthorizationResponse
+	(*AuthorizeOpenApiRequest)(nil),            // 39: AuthorizeOpenApiRequest
+	(*AuthorizeOpenApiResponse)(nil),           // 40: AuthorizeOpenApiResponse
+	(*ForgetOpenApiAuthorizationRequest)(nil),  // 41: ForgetOpenApiAuthorizationRequest
+	(*ForgetOpenApiAuthorizationResponse)(nil), // 42: ForgetOpenApiAuthorizationResponse
+	(*CompileResponse)(nil),                    // 43: CompileResponse
+	(*Log)(nil),                                // 44: Log
+	(*GetWorkspaceRequest)(nil),                // 45: GetWorkspaceRequest
+	(*WatchWorkspaceRequest)(nil),              // 46: WatchWorkspaceRequest
+	(*GetWorkspaceResponse)(nil),               // 47: GetWorkspaceResponse
+	(*SignInStatus)(nil),                       // 48: SignInStatus
+	(*Runtime)(nil),                            // 49: Runtime
+	(*VariableStatus)(nil),                     // 50: VariableStatus
+	(*SetStoredValueRequest)(nil),              // 51: SetStoredValueRequest
+	(*ClearStoredValueRequest)(nil),            // 52: ClearStoredValueRequest
+	(*RenameStoredValueRequest)(nil),           // 53: RenameStoredValueRequest
+	(*StoredValueResponse)(nil),                // 54: StoredValueResponse
+	(*Script)(nil),                             // 55: Script
+	(*ListScriptsRequest)(nil),                 // 56: ListScriptsRequest
+	(*ListScriptsResponse)(nil),                // 57: ListScriptsResponse
+	(*ReadScriptRequest)(nil),                  // 58: ReadScriptRequest
+	(*ReadScriptResponse)(nil),                 // 59: ReadScriptResponse
+	(*WriteScriptRequest)(nil),                 // 60: WriteScriptRequest
+	(*WriteScriptResponse)(nil),                // 61: WriteScriptResponse
+	(*CreateScriptRequest)(nil),                // 62: CreateScriptRequest
+	(*CreateScriptResponse)(nil),               // 63: CreateScriptResponse
+	(*RenameScriptRequest)(nil),                // 64: RenameScriptRequest
+	(*RenameScriptResponse)(nil),               // 65: RenameScriptResponse
+	(*DeleteScriptRequest)(nil),                // 66: DeleteScriptRequest
+	(*DeleteScriptResponse)(nil),               // 67: DeleteScriptResponse
+	(*CopyScriptRequest)(nil),                  // 68: CopyScriptRequest
+	(*CopyScriptResponse)(nil),                 // 69: CopyScriptResponse
+	(*ListScriptFoldersRequest)(nil),           // 70: ListScriptFoldersRequest
+	(*ListScriptFoldersResponse)(nil),          // 71: ListScriptFoldersResponse
+	(*CreateScriptFolderRequest)(nil),          // 72: CreateScriptFolderRequest
+	(*CreateScriptFolderResponse)(nil),         // 73: CreateScriptFolderResponse
+	(*RenameScriptFolderRequest)(nil),          // 74: RenameScriptFolderRequest
+	(*RenameScriptFolderResponse)(nil),         // 75: RenameScriptFolderResponse
+	(*DeleteScriptFolderRequest)(nil),          // 76: DeleteScriptFolderRequest
+	(*DeleteScriptFolderResponse)(nil),         // 77: DeleteScriptFolderResponse
+	(*CopyScriptFolderRequest)(nil),            // 78: CopyScriptFolderRequest
+	(*CopyScriptFolderResponse)(nil),           // 79: CopyScriptFolderResponse
+	(*ScanScriptVariablesRequest)(nil),         // 80: ScanScriptVariablesRequest
+	(*ScriptReference)(nil),                    // 81: ScriptReference
+	(*VariableReferences)(nil),                 // 82: VariableReferences
+	(*ScanScriptVariablesResponse)(nil),        // 83: ScanScriptVariablesResponse
+	(*Workspace)(nil),                          // 84: Workspace
+	(*WorkspaceMcp)(nil),                       // 85: WorkspaceMcp
+	(*WorkspaceApp)(nil),                       // 86: WorkspaceApp
+	(*GrpcApp)(nil),                            // 87: GrpcApp
+	(*TwirpApp)(nil),                           // 88: TwirpApp
+	(*OpenApiApp)(nil),                         // 89: OpenApiApp
+	(*OpenAiApp)(nil),                          // 90: OpenAiApp
+	(*FolderApp)(nil),                          // 91: FolderApp
+	(*InspectFolderRequest)(nil),               // 92: InspectFolderRequest
+	(*InspectFolderResponse)(nil),              // 93: InspectFolderResponse
+	(*FolderProblem)(nil),                      // 94: FolderProblem
+	(*McpApp)(nil),                             // 95: McpApp
+	(*GraphqlApp)(nil),                         // 96: GraphqlApp
+	(*UpdateWorkspaceRequest)(nil),             // 97: UpdateWorkspaceRequest
+	(*UpdateWorkspaceResponse)(nil),            // 98: UpdateWorkspaceResponse
+	nil,                                        // 99: Workspace.VariablesEntry
+	nil,                                        // 100: Workspace.ShortcutsEntry
+	nil,                                        // 101: GrpcApp.HeadersEntry
+	nil,                                        // 102: TwirpApp.HeadersEntry
+	nil,                                        // 103: OpenApiApp.HeadersEntry
+	nil,                                        // 104: OpenAiApp.HeadersEntry
+	nil,                                        // 105: McpApp.HeadersEntry
+	nil,                                        // 106: GraphqlApp.HeadersEntry
 }
 var file_proto_api_proto_depIdxs = []int32{
-	77, // 0: CompileRequest.app:type_name -> WorkspaceApp
-	78, // 1: InspectGrpcRequest.grpc:type_name -> GrpcApp
-	12, // 2: InspectGrpcResponse.server:type_name -> GrpcServer
-	14, // 3: InspectGrpcResponse.problem:type_name -> GrpcProblem
-	13, // 4: GrpcServer.services:type_name -> GrpcService
-	0,  // 5: GrpcProblem.kind:type_name -> GrpcProblemKind
-	80, // 6: InspectOpenApiRequest.openapi:type_name -> OpenApiApp
-	17, // 7: InspectOpenApiResponse.document:type_name -> OpenApiDocument
-	21, // 8: InspectOpenApiResponse.problem:type_name -> OpenApiProblem
-	18, // 9: OpenApiDocument.servers:type_name -> OpenApiServer
-	20, // 10: OpenApiDocument.security_schemes:type_name -> OpenApiSecurityScheme
-	19, // 11: OpenApiServer.variables:type_name -> OpenApiServerVariable
-	1,  // 12: OpenApiProblem.kind:type_name -> OpenApiProblemKind
-	86, // 13: InspectMcpRequest.mcp:type_name -> McpApp
-	24, // 14: InspectMcpResponse.server:type_name -> McpServer
-	25, // 15: InspectMcpResponse.problem:type_name -> McpProblem
-	2,  // 16: McpProblem.kind:type_name -> McpProblemKind
-	86, // 17: AuthorizeMcpRequest.mcp:type_name -> McpApp
-	25, // 18: AuthorizeMcpResponse.problem:type_name -> McpProblem
-	86, // 19: ForgetMcpAuthorizationRequest.mcp:type_name -> McpApp
-	80, // 20: AuthorizeOpenApiRequest.openapi:type_name -> OpenApiApp
-	21, // 21: AuthorizeOpenApiResponse.problem:type_name -> OpenApiProblem
-	80, // 22: ForgetOpenApiAuthorizationRequest.openapi:type_name -> OpenApiApp
-	3,  // 23: CompileResponse.status:type_name -> CompileStatus
-	35, // 24: CompileResponse.logs:type_name -> Log
-	4,  // 25: Log.level:type_name -> LogLevel
-	75, // 26: GetWorkspaceResponse.workspace:type_name -> Workspace
-	35, // 27: GetWorkspaceResponse.logs:type_name -> Log
-	41, // 28: GetWorkspaceResponse.variable_status:type_name -> VariableStatus
-	40, // 29: GetWorkspaceResponse.runtime:type_name -> Runtime
-	39, // 30: GetWorkspaceResponse.sign_ins:type_name -> SignInStatus
-	5,  // 31: VariableStatus.source:type_name -> VariableSource
-	41, // 32: StoredValueResponse.variable_status:type_name -> VariableStatus
-	46, // 33: ListScriptsResponse.scripts:type_name -> Script
-	46, // 34: ReadScriptResponse.script:type_name -> Script
-	46, // 35: WriteScriptResponse.script:type_name -> Script
-	46, // 36: CreateScriptResponse.script:type_name -> Script
-	46, // 37: RenameScriptResponse.script:type_name -> Script
-	46, // 38: CopyScriptResponse.script:type_name -> Script
-	72, // 39: VariableReferences.scripts:type_name -> ScriptReference
-	73, // 40: ScanScriptVariablesResponse.variables:type_name -> VariableReferences
-	77, // 41: Workspace.apps:type_name -> WorkspaceApp
-	89, // 42: Workspace.variables:type_name -> Workspace.VariablesEntry
-	90, // 43: Workspace.shortcuts:type_name -> Workspace.ShortcutsEntry
-	76, // 44: Workspace.mcp:type_name -> WorkspaceMcp
-	78, // 45: WorkspaceApp.grpc:type_name -> GrpcApp
-	79, // 46: WorkspaceApp.twirp:type_name -> TwirpApp
-	80, // 47: WorkspaceApp.openapi:type_name -> OpenApiApp
-	81, // 48: WorkspaceApp.openai:type_name -> OpenAiApp
-	82, // 49: WorkspaceApp.folder:type_name -> FolderApp
-	86, // 50: WorkspaceApp.mcp:type_name -> McpApp
-	91, // 51: GrpcApp.headers:type_name -> GrpcApp.HeadersEntry
-	92, // 52: TwirpApp.headers:type_name -> TwirpApp.HeadersEntry
-	93, // 53: OpenApiApp.headers:type_name -> OpenApiApp.HeadersEntry
-	94, // 54: OpenAiApp.headers:type_name -> OpenAiApp.HeadersEntry
-	82, // 55: InspectFolderRequest.folder:type_name -> FolderApp
-	85, // 56: InspectFolderResponse.problem:type_name -> FolderProblem
-	6,  // 57: FolderProblem.kind:type_name -> FolderProblemKind
-	95, // 58: McpApp.headers:type_name -> McpApp.HeadersEntry
-	75, // 59: UpdateWorkspaceRequest.workspace:type_name -> Workspace
-	75, // 60: UpdateWorkspaceResponse.workspace:type_name -> Workspace
-	41, // 61: UpdateWorkspaceResponse.variable_status:type_name -> VariableStatus
-	7,  // 62: Api.Compile:input_type -> CompileRequest
-	8,  // 63: Api.RenameApp:input_type -> RenameAppRequest
-	15, // 64: Api.InspectOpenApi:input_type -> InspectOpenApiRequest
-	10, // 65: Api.InspectGrpc:input_type -> InspectGrpcRequest
-	22, // 66: Api.InspectMcp:input_type -> InspectMcpRequest
-	83, // 67: Api.InspectFolder:input_type -> InspectFolderRequest
-	26, // 68: Api.AuthorizeMcp:input_type -> AuthorizeMcpRequest
-	28, // 69: Api.ForgetMcpAuthorization:input_type -> ForgetMcpAuthorizationRequest
-	30, // 70: Api.AuthorizeOpenApi:input_type -> AuthorizeOpenApiRequest
-	32, // 71: Api.ForgetOpenApiAuthorization:input_type -> ForgetOpenApiAuthorizationRequest
-	36, // 72: Api.GetWorkspace:input_type -> GetWorkspaceRequest
-	37, // 73: Api.WatchWorkspace:input_type -> WatchWorkspaceRequest
-	87, // 74: Api.UpdateWorkspace:input_type -> UpdateWorkspaceRequest
-	42, // 75: Api.SetStoredValue:input_type -> SetStoredValueRequest
-	43, // 76: Api.ClearStoredValue:input_type -> ClearStoredValueRequest
-	44, // 77: Api.RenameStoredValue:input_type -> RenameStoredValueRequest
-	47, // 78: Api.ListScripts:input_type -> ListScriptsRequest
-	49, // 79: Api.ReadScript:input_type -> ReadScriptRequest
-	51, // 80: Api.WriteScript:input_type -> WriteScriptRequest
-	53, // 81: Api.CreateScript:input_type -> CreateScriptRequest
-	55, // 82: Api.RenameScript:input_type -> RenameScriptRequest
-	57, // 83: Api.DeleteScript:input_type -> DeleteScriptRequest
-	59, // 84: Api.CopyScript:input_type -> CopyScriptRequest
-	61, // 85: Api.ListScriptFolders:input_type -> ListScriptFoldersRequest
-	63, // 86: Api.CreateScriptFolder:input_type -> CreateScriptFolderRequest
-	65, // 87: Api.RenameScriptFolder:input_type -> RenameScriptFolderRequest
-	67, // 88: Api.DeleteScriptFolder:input_type -> DeleteScriptFolderRequest
-	69, // 89: Api.CopyScriptFolder:input_type -> CopyScriptFolderRequest
-	71, // 90: Api.ScanScriptVariables:input_type -> ScanScriptVariablesRequest
-	34, // 91: Api.Compile:output_type -> CompileResponse
-	9,  // 92: Api.RenameApp:output_type -> RenameAppResponse
-	16, // 93: Api.InspectOpenApi:output_type -> InspectOpenApiResponse
-	11, // 94: Api.InspectGrpc:output_type -> InspectGrpcResponse
-	23, // 95: Api.InspectMcp:output_type -> InspectMcpResponse
-	84, // 96: Api.InspectFolder:output_type -> InspectFolderResponse
-	27, // 97: Api.AuthorizeMcp:output_type -> AuthorizeMcpResponse
-	29, // 98: Api.ForgetMcpAuthorization:output_type -> ForgetMcpAuthorizationResponse
-	31, // 99: Api.AuthorizeOpenApi:output_type -> AuthorizeOpenApiResponse
-	33, // 100: Api.ForgetOpenApiAuthorization:output_type -> ForgetOpenApiAuthorizationResponse
-	38, // 101: Api.GetWorkspace:output_type -> GetWorkspaceResponse
-	38, // 102: Api.WatchWorkspace:output_type -> GetWorkspaceResponse
-	88, // 103: Api.UpdateWorkspace:output_type -> UpdateWorkspaceResponse
-	45, // 104: Api.SetStoredValue:output_type -> StoredValueResponse
-	45, // 105: Api.ClearStoredValue:output_type -> StoredValueResponse
-	45, // 106: Api.RenameStoredValue:output_type -> StoredValueResponse
-	48, // 107: Api.ListScripts:output_type -> ListScriptsResponse
-	50, // 108: Api.ReadScript:output_type -> ReadScriptResponse
-	52, // 109: Api.WriteScript:output_type -> WriteScriptResponse
-	54, // 110: Api.CreateScript:output_type -> CreateScriptResponse
-	56, // 111: Api.RenameScript:output_type -> RenameScriptResponse
-	58, // 112: Api.DeleteScript:output_type -> DeleteScriptResponse
-	60, // 113: Api.CopyScript:output_type -> CopyScriptResponse
-	62, // 114: Api.ListScriptFolders:output_type -> ListScriptFoldersResponse
-	64, // 115: Api.CreateScriptFolder:output_type -> CreateScriptFolderResponse
-	66, // 116: Api.RenameScriptFolder:output_type -> RenameScriptFolderResponse
-	68, // 117: Api.DeleteScriptFolder:output_type -> DeleteScriptFolderResponse
-	70, // 118: Api.CopyScriptFolder:output_type -> CopyScriptFolderResponse
-	74, // 119: Api.ScanScriptVariables:output_type -> ScanScriptVariablesResponse
-	91, // [91:120] is the sub-list for method output_type
-	62, // [62:91] is the sub-list for method input_type
-	62, // [62:62] is the sub-list for extension type_name
-	62, // [62:62] is the sub-list for extension extendee
-	0,  // [0:62] is the sub-list for field type_name
+	86,  // 0: CompileRequest.app:type_name -> WorkspaceApp
+	87,  // 1: InspectGrpcRequest.grpc:type_name -> GrpcApp
+	13,  // 2: InspectGrpcResponse.server:type_name -> GrpcServer
+	15,  // 3: InspectGrpcResponse.problem:type_name -> GrpcProblem
+	14,  // 4: GrpcServer.services:type_name -> GrpcService
+	0,   // 5: GrpcProblem.kind:type_name -> GrpcProblemKind
+	89,  // 6: InspectOpenApiRequest.openapi:type_name -> OpenApiApp
+	18,  // 7: InspectOpenApiResponse.document:type_name -> OpenApiDocument
+	22,  // 8: InspectOpenApiResponse.problem:type_name -> OpenApiProblem
+	19,  // 9: OpenApiDocument.servers:type_name -> OpenApiServer
+	21,  // 10: OpenApiDocument.security_schemes:type_name -> OpenApiSecurityScheme
+	20,  // 11: OpenApiServer.variables:type_name -> OpenApiServerVariable
+	1,   // 12: OpenApiProblem.kind:type_name -> OpenApiProblemKind
+	95,  // 13: InspectMcpRequest.mcp:type_name -> McpApp
+	25,  // 14: InspectMcpResponse.server:type_name -> McpServer
+	26,  // 15: InspectMcpResponse.problem:type_name -> McpProblem
+	2,   // 16: McpProblem.kind:type_name -> McpProblemKind
+	95,  // 17: AuthorizeMcpRequest.mcp:type_name -> McpApp
+	26,  // 18: AuthorizeMcpResponse.problem:type_name -> McpProblem
+	95,  // 19: ForgetMcpAuthorizationRequest.mcp:type_name -> McpApp
+	96,  // 20: InspectGraphqlRequest.graphql:type_name -> GraphqlApp
+	33,  // 21: InspectGraphqlResponse.server:type_name -> GraphqlServer
+	34,  // 22: InspectGraphqlResponse.problem:type_name -> GraphqlProblem
+	3,   // 23: GraphqlProblem.kind:type_name -> GraphqlProblemKind
+	96,  // 24: AuthorizeGraphqlRequest.graphql:type_name -> GraphqlApp
+	34,  // 25: AuthorizeGraphqlResponse.problem:type_name -> GraphqlProblem
+	96,  // 26: ForgetGraphqlAuthorizationRequest.graphql:type_name -> GraphqlApp
+	89,  // 27: AuthorizeOpenApiRequest.openapi:type_name -> OpenApiApp
+	22,  // 28: AuthorizeOpenApiResponse.problem:type_name -> OpenApiProblem
+	89,  // 29: ForgetOpenApiAuthorizationRequest.openapi:type_name -> OpenApiApp
+	4,   // 30: CompileResponse.status:type_name -> CompileStatus
+	44,  // 31: CompileResponse.logs:type_name -> Log
+	5,   // 32: Log.level:type_name -> LogLevel
+	84,  // 33: GetWorkspaceResponse.workspace:type_name -> Workspace
+	44,  // 34: GetWorkspaceResponse.logs:type_name -> Log
+	50,  // 35: GetWorkspaceResponse.variable_status:type_name -> VariableStatus
+	49,  // 36: GetWorkspaceResponse.runtime:type_name -> Runtime
+	48,  // 37: GetWorkspaceResponse.sign_ins:type_name -> SignInStatus
+	6,   // 38: VariableStatus.source:type_name -> VariableSource
+	50,  // 39: StoredValueResponse.variable_status:type_name -> VariableStatus
+	55,  // 40: ListScriptsResponse.scripts:type_name -> Script
+	55,  // 41: ReadScriptResponse.script:type_name -> Script
+	55,  // 42: WriteScriptResponse.script:type_name -> Script
+	55,  // 43: CreateScriptResponse.script:type_name -> Script
+	55,  // 44: RenameScriptResponse.script:type_name -> Script
+	55,  // 45: CopyScriptResponse.script:type_name -> Script
+	81,  // 46: VariableReferences.scripts:type_name -> ScriptReference
+	82,  // 47: ScanScriptVariablesResponse.variables:type_name -> VariableReferences
+	86,  // 48: Workspace.apps:type_name -> WorkspaceApp
+	99,  // 49: Workspace.variables:type_name -> Workspace.VariablesEntry
+	100, // 50: Workspace.shortcuts:type_name -> Workspace.ShortcutsEntry
+	85,  // 51: Workspace.mcp:type_name -> WorkspaceMcp
+	87,  // 52: WorkspaceApp.grpc:type_name -> GrpcApp
+	88,  // 53: WorkspaceApp.twirp:type_name -> TwirpApp
+	89,  // 54: WorkspaceApp.openapi:type_name -> OpenApiApp
+	90,  // 55: WorkspaceApp.openai:type_name -> OpenAiApp
+	91,  // 56: WorkspaceApp.folder:type_name -> FolderApp
+	95,  // 57: WorkspaceApp.mcp:type_name -> McpApp
+	96,  // 58: WorkspaceApp.graphql:type_name -> GraphqlApp
+	101, // 59: GrpcApp.headers:type_name -> GrpcApp.HeadersEntry
+	102, // 60: TwirpApp.headers:type_name -> TwirpApp.HeadersEntry
+	103, // 61: OpenApiApp.headers:type_name -> OpenApiApp.HeadersEntry
+	104, // 62: OpenAiApp.headers:type_name -> OpenAiApp.HeadersEntry
+	91,  // 63: InspectFolderRequest.folder:type_name -> FolderApp
+	94,  // 64: InspectFolderResponse.problem:type_name -> FolderProblem
+	7,   // 65: FolderProblem.kind:type_name -> FolderProblemKind
+	105, // 66: McpApp.headers:type_name -> McpApp.HeadersEntry
+	106, // 67: GraphqlApp.headers:type_name -> GraphqlApp.HeadersEntry
+	84,  // 68: UpdateWorkspaceRequest.workspace:type_name -> Workspace
+	84,  // 69: UpdateWorkspaceResponse.workspace:type_name -> Workspace
+	50,  // 70: UpdateWorkspaceResponse.variable_status:type_name -> VariableStatus
+	8,   // 71: Api.Compile:input_type -> CompileRequest
+	9,   // 72: Api.RenameApp:input_type -> RenameAppRequest
+	16,  // 73: Api.InspectOpenApi:input_type -> InspectOpenApiRequest
+	11,  // 74: Api.InspectGrpc:input_type -> InspectGrpcRequest
+	23,  // 75: Api.InspectMcp:input_type -> InspectMcpRequest
+	92,  // 76: Api.InspectFolder:input_type -> InspectFolderRequest
+	27,  // 77: Api.AuthorizeMcp:input_type -> AuthorizeMcpRequest
+	29,  // 78: Api.ForgetMcpAuthorization:input_type -> ForgetMcpAuthorizationRequest
+	39,  // 79: Api.AuthorizeOpenApi:input_type -> AuthorizeOpenApiRequest
+	41,  // 80: Api.ForgetOpenApiAuthorization:input_type -> ForgetOpenApiAuthorizationRequest
+	31,  // 81: Api.InspectGraphql:input_type -> InspectGraphqlRequest
+	35,  // 82: Api.AuthorizeGraphql:input_type -> AuthorizeGraphqlRequest
+	37,  // 83: Api.ForgetGraphqlAuthorization:input_type -> ForgetGraphqlAuthorizationRequest
+	45,  // 84: Api.GetWorkspace:input_type -> GetWorkspaceRequest
+	46,  // 85: Api.WatchWorkspace:input_type -> WatchWorkspaceRequest
+	97,  // 86: Api.UpdateWorkspace:input_type -> UpdateWorkspaceRequest
+	51,  // 87: Api.SetStoredValue:input_type -> SetStoredValueRequest
+	52,  // 88: Api.ClearStoredValue:input_type -> ClearStoredValueRequest
+	53,  // 89: Api.RenameStoredValue:input_type -> RenameStoredValueRequest
+	56,  // 90: Api.ListScripts:input_type -> ListScriptsRequest
+	58,  // 91: Api.ReadScript:input_type -> ReadScriptRequest
+	60,  // 92: Api.WriteScript:input_type -> WriteScriptRequest
+	62,  // 93: Api.CreateScript:input_type -> CreateScriptRequest
+	64,  // 94: Api.RenameScript:input_type -> RenameScriptRequest
+	66,  // 95: Api.DeleteScript:input_type -> DeleteScriptRequest
+	68,  // 96: Api.CopyScript:input_type -> CopyScriptRequest
+	70,  // 97: Api.ListScriptFolders:input_type -> ListScriptFoldersRequest
+	72,  // 98: Api.CreateScriptFolder:input_type -> CreateScriptFolderRequest
+	74,  // 99: Api.RenameScriptFolder:input_type -> RenameScriptFolderRequest
+	76,  // 100: Api.DeleteScriptFolder:input_type -> DeleteScriptFolderRequest
+	78,  // 101: Api.CopyScriptFolder:input_type -> CopyScriptFolderRequest
+	80,  // 102: Api.ScanScriptVariables:input_type -> ScanScriptVariablesRequest
+	43,  // 103: Api.Compile:output_type -> CompileResponse
+	10,  // 104: Api.RenameApp:output_type -> RenameAppResponse
+	17,  // 105: Api.InspectOpenApi:output_type -> InspectOpenApiResponse
+	12,  // 106: Api.InspectGrpc:output_type -> InspectGrpcResponse
+	24,  // 107: Api.InspectMcp:output_type -> InspectMcpResponse
+	93,  // 108: Api.InspectFolder:output_type -> InspectFolderResponse
+	28,  // 109: Api.AuthorizeMcp:output_type -> AuthorizeMcpResponse
+	30,  // 110: Api.ForgetMcpAuthorization:output_type -> ForgetMcpAuthorizationResponse
+	40,  // 111: Api.AuthorizeOpenApi:output_type -> AuthorizeOpenApiResponse
+	42,  // 112: Api.ForgetOpenApiAuthorization:output_type -> ForgetOpenApiAuthorizationResponse
+	32,  // 113: Api.InspectGraphql:output_type -> InspectGraphqlResponse
+	36,  // 114: Api.AuthorizeGraphql:output_type -> AuthorizeGraphqlResponse
+	38,  // 115: Api.ForgetGraphqlAuthorization:output_type -> ForgetGraphqlAuthorizationResponse
+	47,  // 116: Api.GetWorkspace:output_type -> GetWorkspaceResponse
+	47,  // 117: Api.WatchWorkspace:output_type -> GetWorkspaceResponse
+	98,  // 118: Api.UpdateWorkspace:output_type -> UpdateWorkspaceResponse
+	54,  // 119: Api.SetStoredValue:output_type -> StoredValueResponse
+	54,  // 120: Api.ClearStoredValue:output_type -> StoredValueResponse
+	54,  // 121: Api.RenameStoredValue:output_type -> StoredValueResponse
+	57,  // 122: Api.ListScripts:output_type -> ListScriptsResponse
+	59,  // 123: Api.ReadScript:output_type -> ReadScriptResponse
+	61,  // 124: Api.WriteScript:output_type -> WriteScriptResponse
+	63,  // 125: Api.CreateScript:output_type -> CreateScriptResponse
+	65,  // 126: Api.RenameScript:output_type -> RenameScriptResponse
+	67,  // 127: Api.DeleteScript:output_type -> DeleteScriptResponse
+	69,  // 128: Api.CopyScript:output_type -> CopyScriptResponse
+	71,  // 129: Api.ListScriptFolders:output_type -> ListScriptFoldersResponse
+	73,  // 130: Api.CreateScriptFolder:output_type -> CreateScriptFolderResponse
+	75,  // 131: Api.RenameScriptFolder:output_type -> RenameScriptFolderResponse
+	77,  // 132: Api.DeleteScriptFolder:output_type -> DeleteScriptFolderResponse
+	79,  // 133: Api.CopyScriptFolder:output_type -> CopyScriptFolderResponse
+	83,  // 134: Api.ScanScriptVariables:output_type -> ScanScriptVariablesResponse
+	103, // [103:135] is the sub-list for method output_type
+	71,  // [71:103] is the sub-list for method input_type
+	71,  // [71:71] is the sub-list for extension type_name
+	71,  // [71:71] is the sub-list for extension extendee
+	0,   // [0:71] is the sub-list for field type_name
 }
 
 func init() { file_proto_api_proto_init() }
@@ -6286,21 +6981,22 @@ func file_proto_api_proto_init() {
 	if File_proto_api_proto != nil {
 		return
 	}
-	file_proto_api_proto_msgTypes[70].OneofWrappers = []any{
+	file_proto_api_proto_msgTypes[78].OneofWrappers = []any{
 		(*WorkspaceApp_Grpc)(nil),
 		(*WorkspaceApp_Twirp)(nil),
 		(*WorkspaceApp_Openapi)(nil),
 		(*WorkspaceApp_Openai)(nil),
 		(*WorkspaceApp_Folder)(nil),
 		(*WorkspaceApp_Mcp)(nil),
+		(*WorkspaceApp_Graphql)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_api_proto_rawDesc), len(file_proto_api_proto_rawDesc)),
-			NumEnums:      7,
-			NumMessages:   89,
+			NumEnums:      8,
+			NumMessages:   99,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -1,4 +1,4 @@
-import { AtlassianMark, GitHubMark, KajaMark, SentryMark, type BrandMark } from "./brandMarks";
+import { AtlassianMark, GitHubMark, KajaMark, LinearMark, SentryMark, type BrandMark } from "./brandMarks";
 
 // A server Kaja is set up for: a name, the endpoint it is reached at, and the mark it
 // is recognised by. An entry exists where signing in is something Kaja can carry
@@ -15,12 +15,29 @@ export interface KnownServer {
   // this window's MCP server already holds, and this is what puts it somewhere the app
   // can name it. It resolves to the reference the app's bearer token is written as.
   connect?: () => Promise<string>;
+  // Where Kaja's registration with the server is the installed app's alone, what a
+  // Kaja in a browser asks for in its place.
+  browserClient?: string;
 }
 
 export const knownServers: KnownServer[] = [
   { name: "Atlassian", endpoint: "https://mcp.atlassian.com/v2/mcp", mark: AtlassianMark },
   { name: "GitHub", endpoint: "https://api.githubcopilot.com/mcp/", mark: GitHubMark },
   { name: "Sentry", endpoint: "https://mcp.sentry.dev/mcp", mark: SentryMark },
+];
+
+// The GraphQL servers Kaja knows the authorization server of, a GraphQL endpoint
+// publishing nothing to discover one from. Keep in step with `signIns` in
+// server/pkg/apps/graphql.
+export const knownGraphqlServers: KnownServer[] = [
+  { name: "GitHub", endpoint: "https://api.github.com/graphql", mark: GitHubMark },
+  {
+    name: "Linear",
+    endpoint: "https://api.linear.app/graphql",
+    mark: LinearMark,
+    browserClient:
+      "Kaja's own registration with Linear is the desktop and iPhone app's. Here, paste the client ID of an OAuth application created in Linear's API settings.",
+  },
 ];
 
 // The address without the scheme, which is how a server is written down everywhere

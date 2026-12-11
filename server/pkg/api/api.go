@@ -13,6 +13,7 @@ import (
 	"github.com/wham/kaja/v2/internal/tempdir"
 	"github.com/wham/kaja/v2/pkg/apps"
 	"github.com/wham/kaja/v2/pkg/apps/folder"
+	"github.com/wham/kaja/v2/pkg/apps/graphql"
 	"github.com/wham/kaja/v2/pkg/apps/mcp"
 	"github.com/wham/kaja/v2/pkg/apps/openai"
 	"github.com/wham/kaja/v2/pkg/apps/openapi"
@@ -41,7 +42,8 @@ type ApiService struct {
 	// clientTokens holds what client credentials were exchanged for. Unlike a
 	// sign-in it writes nothing, so a read-only kaja has it too.
 	clientTokens *oauth.ClientTokens
-	apps       *apps.Manager
+	apps         *apps.Manager
+	graphql      *graphql.App
 	// compiled is every surface this process has compiled, so an app whose
 	// parameters have not moved is reopened without reading its upstream again.
 	compiled *compileCache
@@ -87,9 +89,15 @@ func NewApiService(workspaceFile string, canUpdateWorkspace bool, gitRef string,
 	// use one say there is nothing to sign in with.
 	if canUpdateWorkspace {
 		service.authorizer = oauth.NewAuthorizer(signInStore{service: service}, nil)
+		// A store of the machine's own is what an installed kaja is handed.
+		if variableStore != nil {
+			service.authorizer.Installed()
+		}
 	}
 
+	service.graphql = graphql.New().WithAuthorizer(service.authorizer)
 	service.apps = apps.NewManager(map[string]apps.App{
+		"graphql": service.graphql,
 		"grpc":    rpc.New(),
 		"twirp":   twirp.New(),
 		"openapi": openapi.New().WithAuthorizer(service.authorizer).WithClientTokens(service.clientTokens),
@@ -588,6 +596,93 @@ func (s *ApiService) ForgetMcpAuthorization(ctx context.Context, req *ForgetMcpA
 		return nil, err
 	}
 	return &ForgetMcpAuthorizationResponse{}, nil
+}
+
+// InspectGraphql reads a GraphQL server's schema without creating an app.
+func (s *ApiService) InspectGraphql(ctx context.Context, req *InspectGraphqlRequest) (*InspectGraphqlResponse, error) {
+	if req.Graphql == nil {
+		return nil, fmt.Errorf("graphql app is required")
+	}
+	surface, problem := s.graphql.Inspect(ctx, s.graphqlParameters(ctx, req.Graphql))
+	if problem != nil {
+		return &InspectGraphqlResponse{Problem: &GraphqlProblem{
+			Kind:    graphqlProblemKinds[problem.Kind],
+			Message: problem.Message,
+			Detail:  problem.Detail,
+		}}, nil
+	}
+	return &InspectGraphqlResponse{Server: &GraphqlServer{
+		QueryCount:        int32(surface.Queries),
+		MutationCount:     int32(surface.Mutations),
+		SubscriptionCount: int32(surface.Subscriptions),
+	}}, nil
+}
+
+var graphqlProblemKinds = map[graphql.ProblemKind]GraphqlProblemKind{
+	graphql.ProblemTarget:        GraphqlProblemKind_GRAPHQL_PROBLEM_TARGET,
+	graphql.ProblemUnreachable:   GraphqlProblemKind_GRAPHQL_PROBLEM_UNREACHABLE,
+	graphql.ProblemTimeout:       GraphqlProblemKind_GRAPHQL_PROBLEM_TIMEOUT,
+	graphql.ProblemUnauthorized:  GraphqlProblemKind_GRAPHQL_PROBLEM_UNAUTHORIZED,
+	graphql.ProblemSignIn:        GraphqlProblemKind_GRAPHQL_PROBLEM_SIGN_IN,
+	graphql.ProblemForbidden:     GraphqlProblemKind_GRAPHQL_PROBLEM_FORBIDDEN,
+	graphql.ProblemHTTPError:     GraphqlProblemKind_GRAPHQL_PROBLEM_HTTP_ERROR,
+	graphql.ProblemNotGraphQL:    GraphqlProblemKind_GRAPHQL_PROBLEM_NOT_GRAPHQL,
+	graphql.ProblemIntrospection: GraphqlProblemKind_GRAPHQL_PROBLEM_INTROSPECTION,
+	graphql.ProblemUnresolved:    GraphqlProblemKind_GRAPHQL_PROBLEM_UNRESOLVED,
+}
+
+// graphqlParameters is the app flattened and expanded the way it would be opened.
+func (s *ApiService) graphqlParameters(ctx context.Context, app *GraphqlApp) map[string]string {
+	_, parameters := flattenApp(&WorkspaceApp{App: &WorkspaceApp_Graphql{Graphql: app}})
+	expandAppParameters(parameters, s.variables(ctx), NewLogger())
+	return parameters
+}
+
+// AuthorizeGraphql signs kaja in to the server a GraphQL app names. A GraphQL
+// endpoint publishes nothing to discover an authorization server from, so it is
+// one kaja knows the issuer of, or one the endpoint's own origin describes.
+func (s *ApiService) AuthorizeGraphql(req *AuthorizeGraphqlRequest, stream grpc.ServerStreamingServer[AuthorizeGraphqlResponse]) error {
+	if req.Graphql == nil {
+		return fmt.Errorf("graphql app is required")
+	}
+	failed := func(message string, err error) error {
+		problem := &GraphqlProblem{Kind: GraphqlProblemKind_GRAPHQL_PROBLEM_AUTHORIZATION, Message: message}
+		if err != nil {
+			problem.Detail = err.Error()
+		}
+		return stream.Send(&AuthorizeGraphqlResponse{Problem: problem})
+	}
+	if s.authorizer == nil {
+		return failed("This kaja serves its workspace read-only, so it has nowhere to keep a sign-in.", nil)
+	}
+	prompt, done, err := s.authorizer.Begin(stream.Context(), graphql.Authorization(s.graphqlParameters(stream.Context(), req.Graphql)))
+	if err != nil {
+		return failed("The sign-in failed.", err)
+	}
+	if err := stream.Send(&AuthorizeGraphqlResponse{AuthorizationUrl: prompt.URL, UserCode: prompt.UserCode}); err != nil {
+		s.authorizer.Cancel(done)
+		return err
+	}
+	if err := s.authorizer.Wait(stream.Context(), done); err != nil {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			return nil
+		}
+		return failed("The sign-in failed.", err)
+	}
+	return stream.Send(&AuthorizeGraphqlResponse{Authorized: true})
+}
+
+// ForgetGraphqlAuthorization drops the sign-in kept for the app's server.
+func (s *ApiService) ForgetGraphqlAuthorization(ctx context.Context, req *ForgetGraphqlAuthorizationRequest) (*ForgetGraphqlAuthorizationResponse, error) {
+	if req.Graphql == nil {
+		return nil, fmt.Errorf("graphql app is required")
+	}
+	if s.authorizer != nil {
+		if err := s.authorizer.Forget(ctx, s.variables(ctx).Expand(req.Graphql.Url)); err != nil {
+			return nil, err
+		}
+	}
+	return &ForgetGraphqlAuthorizationResponse{}, nil
 }
 
 // AuthorizeOpenApi signs kaja in to the scheme an OpenAPI app names, which is one

@@ -214,12 +214,16 @@ func (m *module) editorText() string {
 	var imports, statements []string
 	var kaja map[string]string
 	if len(m.services) > 0 {
-		kaja = m.scope("Call", "CallOptions", "Input")
-		imports = append(imports, "import type "+importClause([]importName{
-			{name: "Call", alias: kaja["Call"]},
-			{name: "CallOptions", alias: kaja["CallOptions"]},
-			{name: "Input", alias: kaja["Input"]},
-		})+` from "kaja";`)
+		names := []string{"Call", "CallOptions", "Input"}
+		if m.selects() {
+			names = append(names, "Selected", "Selection")
+		}
+		kaja = m.scope(names...)
+		clause := make([]importName, len(names))
+		for i, name := range names {
+			clause[i] = importName{name: name, alias: kaja[name]}
+		}
+		imports = append(imports, "import type "+importClause(clause)+` from "kaja";`)
 	}
 	for _, from := range m.sortedImports() {
 		imports = append(imports, fmt.Sprintf("import type %s from %q;", importClause(m.imports[from]), from))
@@ -251,10 +255,37 @@ func serviceConst(svc *service, kaja map[string]string) string {
 			continue
 		}
 		writeDoc(&b, "    ", full, withRequestLine(meth), meth.deprecated, nil)
+		if takesSelection(meth) {
+			fmt.Fprintf(&b, "    %s<S extends %s<%s>>(input: %s<%s>, select: S, options?: %s): %s<%s<%s, S>>;\n",
+				meth.name, kaja["Selection"], meth.output, kaja["Input"], meth.input, kaja["CallOptions"], kaja["Call"], kaja["Selected"], meth.output)
+			continue
+		}
 		fmt.Fprintf(&b, "    %s(input: %s<%s>, options?: %s): %s<%s>;\n", meth.name, kaja["Input"], meth.input, kaja["CallOptions"], kaja["Call"], meth.output)
 	}
 	b.WriteString("};")
 	return b.String()
+}
+
+// takesSelection reports a method whose result is read through a selection the call
+// passes beside its input, which is what a GraphQL app marks its methods with.
+func takesSelection(meth *method) bool {
+	for _, option := range meth.options {
+		if selection, ok := option.value.(string); ok && option.key == graphqlSelectOption && selection != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *module) selects() bool {
+	for _, svc := range m.services {
+		for _, meth := range svc.methods {
+			if !meth.clientStreaming && takesSelection(meth) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // withRequestLine heads a method's doc with the HTTP request it stands for, which is

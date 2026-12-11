@@ -96,7 +96,9 @@ function describeMethod(app: App, service: Service, method: Method): McpMethod {
   const output = method.output ?? "unknown";
   const described: McpMethod = {
     name: method.name,
-    signature: `${method.name}(input: Input<${input}>): Call<${output}>`,
+    signature: method.selects
+      ? `${method.name}(input: Input<${input}>, select: Selection<${output}>): Call<${output}>`
+      : `${method.name}(input: Input<${input}>): Call<${output}>`,
     input,
     output,
     example: generateMethodEditorCode(app, service, method, "required"),

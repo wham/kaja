@@ -20,13 +20,13 @@ const noAppsYet = "This workspace has no apps yet, so there is nothing to call. 
 	"hand it to inspect_api first. Kaja reads the document or the server itself: don't download, grep or summarise an OpenAPI document to work out its servers, " +
 	"security schemes or operations, because both tools report all three and list_services lists every method once the app is added."
 
-const appTypeNote = "grpc, twirp, openapi, openai (a chat model, OpenAI or Claude shaped), mcp (somebody else's MCP server) or folder (files on this machine)."
+const appTypeNote = "grpc, twirp, openapi, graphql, openai (a chat model, OpenAI or Claude shaped), mcp (somebody else's MCP server) or folder (files on this machine)."
 
 const appParametersNote = "grpc: url (dns:host:443), reflection (\"true\" to read the surface off the server), proto_dir (a folder of .proto files inside the workspace), " +
 	"tls, auth (bearer, basic, apikey, none), token, username, password, api_key_name. twirp: url, proto_dir. " +
 	"openapi: spec_url or spec_content, base_url (which server, where the document names several), security_scheme (a key from the document's securitySchemes, or none), " +
 	"token, username, password, spec_header_name and spec_header_value (for a document behind a login). " +
-	"openai: endpoint, api (openai or anthropic), auth, token, api_key_name. mcp: url, auth (bearer, apikey, oauth, none), token, api_key_name, client_id, scope. folder: path."
+	"openai: endpoint, api (openai or anthropic), auth, token, api_key_name. mcp: url, auth (bearer, apikey, oauth, none), token, api_key_name, client_id, scope. graphql: url (the endpoint, read by introspection) and the same credential fields as mcp. folder: path."
 
 func appDraft(arguments toolArguments) AppDraft {
 	return AppDraft{

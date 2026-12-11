@@ -9,6 +9,7 @@ import { moduleSpecifier } from "./appImports";
 import { appType } from "./appTypes";
 import { DEPRECATION_NOTE } from "./deprecation";
 import { unsupportedReason } from "./streaming";
+import { defaultSelection, selectionText } from "./graphqlSelect";
 
 // Generate editor code for a method on demand. `fields` is how much of the request is
 // written out: the whole shape for a person clicking the method in the tree, the
@@ -51,6 +52,7 @@ export function loadApp(manifest: Manifest, configuration: WorkspaceApp): App {
         output: method.output,
         doc: method.doc,
         http: httpRequest(method.options),
+        selects: defaultSelection(method.options) !== undefined || undefined,
         deprecated: method.deprecated,
       }));
 
@@ -120,7 +122,8 @@ function methodEditorCode(methodInfo: MethodInfo, serviceName: string, source: S
     if (note) lines.push(`// ${note}`);
   }
 
-  lines.push(`${serviceName}.${methodInfo.name}(${input});`);
+  const selection = defaultSelection(methodInfo.options);
+  lines.push(`${serviceName}.${methodInfo.name}(${input}${selection === undefined ? "" : `, ${selectionText(selection)}`});`);
 
   return lines.join("\n") + "\n";
 }

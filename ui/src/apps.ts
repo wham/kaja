@@ -102,6 +102,8 @@ export interface Method {
   // The HTTP request the method stands for, e.g. "GET /shows", when the app said so.
   // The only thing that states whether calling it reads or writes.
   http?: string;
+  // A GraphQL method reads its result through a selection passed second.
+  selects?: boolean;
   // The API asking callers to move off this method. It is still called, so it is a
   // mark on the name rather than anything that stands in the way of one.
   deprecated?: boolean;
@@ -112,7 +114,7 @@ export interface Clients {
 }
 
 export interface Methods {
-  [key: string]: (input: any, options?: CallOptions) => Call<any>;
+  [key: string]: (input: any, second?: any, third?: CallOptions) => Call<any>;
   // Which app these methods belong to, so a script can name an app by handing over a
   // service imported from it. A symbol, so it is neither a method nor something the
   // editor's completion list offers.

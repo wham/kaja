@@ -101,7 +101,8 @@ func (r resolvedMethod) qualified() string {
 func (r resolvedMethod) readOnly() (read bool, certain bool) {
 	if verb, _, ok := strings.Cut(r.method.HTTP, " "); ok {
 		switch strings.ToUpper(verb) {
-		case "GET", "HEAD", "OPTIONS", "TRACE":
+		// QUERY is a GraphQL query, which reads by definition.
+		case "GET", "HEAD", "OPTIONS", "TRACE", "QUERY":
 			return true, true
 		default:
 			return false, true

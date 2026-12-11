@@ -1,4 +1,4 @@
-import { FolderOpen, Sparkles, type LucideIcon } from "lucide-react";
+import { FolderOpen, Sparkles, Waypoints, type LucideIcon } from "lucide-react";
 import { GrpcMark, McpMark, OpenApiMark, TwirpMark } from "./protocolMarks";
 import { WorkspaceApp } from "./server/api";
 
@@ -102,6 +102,23 @@ export const appTypes: AppTypeDefinition[] = [
     customForm: true,
     parameters: [
       { key: "url", label: "MCP endpoint", type: "url", placeholder: "https://example.com/mcp" },
+      { key: "auth", label: "Authentication", type: "text", optional: true },
+      { key: "token", label: "Token or API key", type: "text", optional: true },
+      { key: "apiKeyName", label: "Header name", type: "text", optional: true },
+      { key: "clientId", label: "OAuth client ID", type: "text", optional: true },
+      { key: "scope", label: "OAuth scopes", type: "text", optional: true },
+    ],
+  },
+  {
+    preview: true,
+    type: "graphql",
+    label: "GraphQL",
+    description: "A GraphQL API, from the schema its server describes.",
+    icon: Waypoints,
+    // GraphqlForm renders these: it reads the schema first and then asks how to sign in.
+    customForm: true,
+    parameters: [
+      { key: "url", label: "GraphQL endpoint", type: "url", placeholder: "https://example.com/graphql" },
       { key: "auth", label: "Authentication", type: "text", optional: true },
       { key: "token", label: "Token or API key", type: "text", optional: true },
       { key: "apiKeyName", label: "Header name", type: "text", optional: true },

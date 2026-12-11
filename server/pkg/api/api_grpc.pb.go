@@ -29,6 +29,9 @@ const (
 	Api_ForgetMcpAuthorization_FullMethodName     = "/Api/ForgetMcpAuthorization"
 	Api_AuthorizeOpenApi_FullMethodName           = "/Api/AuthorizeOpenApi"
 	Api_ForgetOpenApiAuthorization_FullMethodName = "/Api/ForgetOpenApiAuthorization"
+	Api_InspectGraphql_FullMethodName             = "/Api/InspectGraphql"
+	Api_AuthorizeGraphql_FullMethodName           = "/Api/AuthorizeGraphql"
+	Api_ForgetGraphqlAuthorization_FullMethodName = "/Api/ForgetGraphqlAuthorization"
 	Api_GetWorkspace_FullMethodName               = "/Api/GetWorkspace"
 	Api_WatchWorkspace_FullMethodName             = "/Api/WatchWorkspace"
 	Api_UpdateWorkspace_FullMethodName            = "/Api/UpdateWorkspace"
@@ -73,6 +76,11 @@ type ApiClient interface {
 	// knows the issuer. It streams for the reason AuthorizeMcp does.
 	AuthorizeOpenApi(ctx context.Context, in *AuthorizeOpenApiRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[AuthorizeOpenApiResponse], error)
 	ForgetOpenApiAuthorization(ctx context.Context, in *ForgetOpenApiAuthorizationRequest, opts ...grpc.CallOption) (*ForgetOpenApiAuthorizationResponse, error)
+	InspectGraphql(ctx context.Context, in *InspectGraphqlRequest, opts ...grpc.CallOption) (*InspectGraphqlResponse, error)
+	// AuthorizeGraphql signs kaja in to a GraphQL server. It streams for the reason
+	// AuthorizeMcp does.
+	AuthorizeGraphql(ctx context.Context, in *AuthorizeGraphqlRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[AuthorizeGraphqlResponse], error)
+	ForgetGraphqlAuthorization(ctx context.Context, in *ForgetGraphqlAuthorizationRequest, opts ...grpc.CallOption) (*ForgetGraphqlAuthorizationResponse, error)
 	GetWorkspace(ctx context.Context, in *GetWorkspaceRequest, opts ...grpc.CallOption) (*GetWorkspaceResponse, error)
 	// WatchWorkspace streams kaja.json as it is edited: one message carrying the
 	// whole workspace each time the file changes. What changed is never asked for
@@ -232,6 +240,45 @@ func (c *apiClient) ForgetOpenApiAuthorization(ctx context.Context, in *ForgetOp
 	return out, nil
 }
 
+func (c *apiClient) InspectGraphql(ctx context.Context, in *InspectGraphqlRequest, opts ...grpc.CallOption) (*InspectGraphqlResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(InspectGraphqlResponse)
+	err := c.cc.Invoke(ctx, Api_InspectGraphql_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *apiClient) AuthorizeGraphql(ctx context.Context, in *AuthorizeGraphqlRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[AuthorizeGraphqlResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &Api_ServiceDesc.Streams[3], Api_AuthorizeGraphql_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[AuthorizeGraphqlRequest, AuthorizeGraphqlResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Api_AuthorizeGraphqlClient = grpc.ServerStreamingClient[AuthorizeGraphqlResponse]
+
+func (c *apiClient) ForgetGraphqlAuthorization(ctx context.Context, in *ForgetGraphqlAuthorizationRequest, opts ...grpc.CallOption) (*ForgetGraphqlAuthorizationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ForgetGraphqlAuthorizationResponse)
+	err := c.cc.Invoke(ctx, Api_ForgetGraphqlAuthorization_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *apiClient) GetWorkspace(ctx context.Context, in *GetWorkspaceRequest, opts ...grpc.CallOption) (*GetWorkspaceResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetWorkspaceResponse)
@@ -244,7 +291,7 @@ func (c *apiClient) GetWorkspace(ctx context.Context, in *GetWorkspaceRequest, o
 
 func (c *apiClient) WatchWorkspace(ctx context.Context, in *WatchWorkspaceRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[GetWorkspaceResponse], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &Api_ServiceDesc.Streams[3], Api_WatchWorkspace_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &Api_ServiceDesc.Streams[4], Api_WatchWorkspace_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -454,6 +501,11 @@ type ApiServer interface {
 	// knows the issuer. It streams for the reason AuthorizeMcp does.
 	AuthorizeOpenApi(*AuthorizeOpenApiRequest, grpc.ServerStreamingServer[AuthorizeOpenApiResponse]) error
 	ForgetOpenApiAuthorization(context.Context, *ForgetOpenApiAuthorizationRequest) (*ForgetOpenApiAuthorizationResponse, error)
+	InspectGraphql(context.Context, *InspectGraphqlRequest) (*InspectGraphqlResponse, error)
+	// AuthorizeGraphql signs kaja in to a GraphQL server. It streams for the reason
+	// AuthorizeMcp does.
+	AuthorizeGraphql(*AuthorizeGraphqlRequest, grpc.ServerStreamingServer[AuthorizeGraphqlResponse]) error
+	ForgetGraphqlAuthorization(context.Context, *ForgetGraphqlAuthorizationRequest) (*ForgetGraphqlAuthorizationResponse, error)
 	GetWorkspace(context.Context, *GetWorkspaceRequest) (*GetWorkspaceResponse, error)
 	// WatchWorkspace streams kaja.json as it is edited: one message carrying the
 	// whole workspace each time the file changes. What changed is never asked for
@@ -514,6 +566,15 @@ func (UnimplementedApiServer) AuthorizeOpenApi(*AuthorizeOpenApiRequest, grpc.Se
 }
 func (UnimplementedApiServer) ForgetOpenApiAuthorization(context.Context, *ForgetOpenApiAuthorizationRequest) (*ForgetOpenApiAuthorizationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ForgetOpenApiAuthorization not implemented")
+}
+func (UnimplementedApiServer) InspectGraphql(context.Context, *InspectGraphqlRequest) (*InspectGraphqlResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method InspectGraphql not implemented")
+}
+func (UnimplementedApiServer) AuthorizeGraphql(*AuthorizeGraphqlRequest, grpc.ServerStreamingServer[AuthorizeGraphqlResponse]) error {
+	return status.Error(codes.Unimplemented, "method AuthorizeGraphql not implemented")
+}
+func (UnimplementedApiServer) ForgetGraphqlAuthorization(context.Context, *ForgetGraphqlAuthorizationRequest) (*ForgetGraphqlAuthorizationResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ForgetGraphqlAuthorization not implemented")
 }
 func (UnimplementedApiServer) GetWorkspace(context.Context, *GetWorkspaceRequest) (*GetWorkspaceResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetWorkspace not implemented")
@@ -747,6 +808,53 @@ func _Api_ForgetOpenApiAuthorization_Handler(srv interface{}, ctx context.Contex
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ApiServer).ForgetOpenApiAuthorization(ctx, req.(*ForgetOpenApiAuthorizationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Api_InspectGraphql_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(InspectGraphqlRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ApiServer).InspectGraphql(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Api_InspectGraphql_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ApiServer).InspectGraphql(ctx, req.(*InspectGraphqlRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Api_AuthorizeGraphql_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(AuthorizeGraphqlRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(ApiServer).AuthorizeGraphql(m, &grpc.GenericServerStream[AuthorizeGraphqlRequest, AuthorizeGraphqlResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Api_AuthorizeGraphqlServer = grpc.ServerStreamingServer[AuthorizeGraphqlResponse]
+
+func _Api_ForgetGraphqlAuthorization_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ForgetGraphqlAuthorizationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ApiServer).ForgetGraphqlAuthorization(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Api_ForgetGraphqlAuthorization_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ApiServer).ForgetGraphqlAuthorization(ctx, req.(*ForgetGraphqlAuthorizationRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1122,6 +1230,14 @@ var Api_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _Api_ForgetOpenApiAuthorization_Handler,
 		},
 		{
+			MethodName: "InspectGraphql",
+			Handler:    _Api_InspectGraphql_Handler,
+		},
+		{
+			MethodName: "ForgetGraphqlAuthorization",
+			Handler:    _Api_ForgetGraphqlAuthorization_Handler,
+		},
+		{
 			MethodName: "GetWorkspace",
 			Handler:    _Api_GetWorkspace_Handler,
 		},
@@ -1208,6 +1324,11 @@ var Api_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "AuthorizeOpenApi",
 			Handler:       _Api_AuthorizeOpenApi_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "AuthorizeGraphql",
+			Handler:       _Api_AuthorizeGraphql_Handler,
 			ServerStreams: true,
 		},
 		{

@@ -143,6 +143,46 @@ export type Input<T> = T extends Uint8Array
       ? { [K in keyof T]?: Input<T[K]> }
       : T;
 
+type SelectionOf<T> = T extends readonly (infer Element)[]
+  ? SelectionOf<Element>
+  : T extends object
+    ? true | ({ [K in keyof T]?: SelectionOf<NonNullable<T[K]>> } & { $args?: { [name: string]: unknown } })
+    : true | { $args: { [name: string]: unknown } };
+
+/**
+ * What a GraphQL call reads off its result, passed beside its arguments:
+ *
+ *   const { repository } = await Query.Repository(
+ *     { owner: "kaja-tools", name: "kaja" },
+ *     { name: true, issues: { $args: { first: 10 }, nodes: { title: true } } },
+ *   );
+ *
+ * A field is \`true\`, or the selection of what it holds. \`true\` on a field
+ * that holds an object reads that object's plain values. \`$args\` is the
+ * arguments a field takes, which its declaration lists; they travel as
+ * variables, so an enum is written as the string it is. A field an interface
+ * or a union has only through one of its types is selected like any other,
+ * and \`typename\` says which type came back.
+ */
+export type Selection<Response> = { [K in Exclude<keyof Response, "errors">]: SelectionOf<NonNullable<Response[K]>> }[Exclude<keyof Response, "errors">];
+
+type SelectedOf<T, S> = T extends readonly (infer Element)[]
+  ? SelectedOf<Element, S>[]
+  : S extends true
+    ? T
+    : keyof S extends "$args"
+      ? T
+      : T extends object
+        ? { [K in keyof T as K extends keyof S ? K : never]: SelectedOf<T[K], S[K & keyof S]> }
+        : T;
+
+/**
+ * What a GraphQL call hands back: the response with the fields the selection
+ * named and no others. \`errors\` is what the server reported beside the data;
+ * a call answered with any is reported as failed and still handed back.
+ */
+export type Selected<Response, S> = { [K in keyof Response]: K extends "errors" ? Response[K] : SelectedOf<Response[K], S> };
+
 /** A plain JSON value, as accepted by kaja.value and friends. */
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 

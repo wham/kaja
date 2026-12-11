@@ -24,7 +24,22 @@ export function envelopeField(messageType?: IMessageType<any>): FieldInfo | unde
 // The wire shape is untouched — a script still reads `response.items`, which is
 // what the generated types say — so this is a matter of what gets displayed.
 export function unwrapEnvelope(messageType: IMessageType<any> | undefined, value: unknown): unknown {
+  const quiet = withoutEmptyErrors(messageType, value);
+  if (quiet !== undefined) return quiet;
   const field = envelopeField(messageType);
   if (!field || value === null || typeof value !== "object") return value;
   return (value as Record<string, unknown>)[field.localName];
+}
+
+// A GraphQL response carries the errors the server reported beside its data, and on
+// nearly every call there are none. An empty list there is the encoding's, a repeated
+// field having no way to be absent, so it is left out of what is shown.
+function withoutEmptyErrors(messageType: IMessageType<any> | undefined, value: unknown): unknown {
+  if (value === null || typeof value !== "object") return undefined;
+  const errors = messageType?.fields.find((field) => field.kind === "message" && field.T().typeName === "graphql.GraphQLError");
+  if (!errors) return undefined;
+  const reported = (value as Record<string, unknown>)[errors.localName];
+  if (!Array.isArray(reported) || reported.length > 0) return undefined;
+  const { [errors.localName]: _, ...rest } = value as Record<string, unknown>;
+  return rest;
 }
