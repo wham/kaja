@@ -13,6 +13,7 @@ const HEADER_HEIGHT = 32;
 
 interface ScriptPaneProps {
   buffer: TextBuffer;
+  fileId?: string;
   apps: App[];
   readOnly: boolean;
   phone: boolean;
@@ -32,7 +33,7 @@ function readMode(buffer: TextBuffer): Mode {
  * under the steps, since it is what holds the undo history and what a refused run
  * takes the caret into.
  */
-export function ScriptPane({ buffer, apps, readOnly, phone, viewState, onMount, onUserEdit, onContentHeight, onGoToDefinition }: ScriptPaneProps) {
+export function ScriptPane({ buffer, fileId, apps, readOnly, phone, viewState, onMount, onUserEdit, onContentHeight, onGoToDefinition }: ScriptPaneProps) {
   const [mode, setMode] = useState<Mode>(() => readMode(buffer));
   // Until somebody picks, the pane follows the text: a blank script or a lone call is code,
   // and a script written into it from outside is steps to read.
@@ -109,6 +110,7 @@ export function ScriptPane({ buffer, apps, readOnly, phone, viewState, onMount, 
       <div className={cn("flex min-h-0 flex-1 flex-col", mode !== "steps" && "hidden")}>
         <Steps
           buffer={buffer}
+          fileId={fileId}
           apps={apps}
           readOnly={readOnly}
           active={mode === "steps"}

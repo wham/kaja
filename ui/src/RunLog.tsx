@@ -22,6 +22,7 @@ import { PHONE_QUERY } from "./phone";
 import { useMediaQuery } from "./useMediaQuery";
 import { LogLevel } from "./server/api";
 import { copyText } from "./clipboard";
+import { freshReveal, Reveal } from "./consoles";
 import { unwrapFailure, upstreamRequestLine } from "./upstream";
 import { MissingVariable, missingVariableSentence } from "./variableUsage";
 
@@ -49,6 +50,8 @@ const payloadTabActiveClass = "font-medium text-foreground";
 const utilityButtonClass = "h-6 w-6 rounded-md hover:bg-accent hover:text-foreground max-sm:h-9 max-sm:w-9";
 
 interface RunLogProps {
+  // What a step asked to be shown.
+  revealed?: Reveal;
   group: RunGroup;
   rows: ConsoleItem[];
   selectedItemId?: string;
@@ -107,6 +110,7 @@ export const RunLog = memo(function RunLog({
   onShowLogs,
   onGoToCanvas,
   onRevealVariable,
+  revealed,
 }: RunLogProps) {
   void version;
   const phone = useMediaQuery(PHONE_QUERY);
@@ -127,6 +131,18 @@ export const RunLog = memo(function RunLog({
   );
   const scrollRef = useRef<HTMLDivElement>(null);
   const [window, setWindow] = useState({ top: 0, height: 0 });
+  // After the effect that closes the level for a new run, so a call asked for stays open.
+  useEffect(() => {
+    const itemId = freshReveal(revealed);
+    if (itemId === undefined) return;
+    setOpened(true);
+    const element = scrollRef.current;
+    const index = rows.findIndex((row) => row.id === itemId);
+    if (!element || index === -1) return;
+    const top = index * rowHeight;
+    if (top < element.scrollTop || top + rowHeight > element.scrollTop + element.clientHeight) element.scrollTop = Math.max(0, top - element.clientHeight / 2);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealed?.seq]);
   const onTailingRef = useRef(onTailingChange);
   onTailingRef.current = onTailingChange;
 

@@ -1,5 +1,5 @@
 import { abandoned, Block, isAwaitingUser } from "./blocks";
-import { callKey, isCallInFlight, MethodCall } from "./kaja";
+import { callKey, isCallInFlight, MethodCall, StepRef, StepTrace } from "./kaja";
 import { archivePayload, dropRunPayloads } from "./payloadArchive";
 import {
   callStatus,
@@ -175,6 +175,21 @@ class Group implements RunGroup {
   }
 }
 
+export interface Reveal {
+  itemId: string;
+  seq: number;
+  at: number;
+}
+
+// How long a view arriving has to act on what was asked for. A view mounted later is
+// one somebody switched to, and it opens where it was left.
+const REVEAL_FRESH_MS = 1500;
+
+/** The item to show, for a view drawn because it was asked for. */
+export function freshReveal(revealed: Reveal | undefined, now = Date.now()): string | undefined {
+  return revealed !== undefined && now - revealed.at < REVEAL_FRESH_MS ? revealed.itemId : undefined;
+}
+
 export class FileConsole {
   runs: Run[] = [];
   selection: RunSelection | null = null;
@@ -189,6 +204,8 @@ export class FileConsole {
   view?: ConsoleView;
   // Off by default, so the list is a clean audit of calls until asked otherwise.
   logFloor: LogFloor = "off";
+  // The item a step asked to be shown, counted so the same one can be asked for twice.
+  revealed?: Reveal;
   // So the store is read once rather than on every visit.
   loaded = false;
   touchedAt = 0;
@@ -318,7 +335,7 @@ export class FileConsole {
       if (isCallInFlight(call)) group.dropped++;
       return;
     }
-    const item: ConsoleItem = { id: newItemId(), runId, timestamp: call.timestamp, call, key: callKey(call) };
+    const item: ConsoleItem = { id: newItemId(), runId, timestamp: call.timestamp, call, key: callKey(call), at: call.at };
     if (this.#append(runId, item)) {
       this.#byCall.set(call.id, item);
       this.#hold(item);
@@ -335,14 +352,24 @@ export class FileConsole {
    * question and again as an answer — so one already in the run is replaced in place,
    * which keeps it where it was emitted instead of jumping to the end.
    */
-  recordBlock(runId: string, blockId: string, block: Block, now: number): void {
+  recordBlock(runId: string, blockId: string, block: Block, now: number, at?: StepRef): void {
     const known = this.#byItem.get(blockId);
     if (known) {
       known.item.block = block;
       known.group.patched(known.item);
       return;
     }
-    this.#append(runId, { id: blockId, runId, timestamp: now, block });
+    this.#append(runId, { id: blockId, runId, timestamp: now, block, at });
+  }
+
+  recordSteps(runId: string, steps: StepTrace): boolean {
+    const index = this.runs.findIndex((run) => run.id === runId);
+    if (index === -1) return false;
+    this.runs[index] = { ...this.runs[index], steps };
+    const group = this.#groups.get(runId);
+    if (group) group.run = this.runs[index];
+    this.#ordered = null;
+    return true;
   }
 
   recordLogs(runId: string, logs: Log[], now: number): void {
@@ -563,11 +590,16 @@ export class Consoles {
     this.#maybeQuiet(fileId, runId);
   }
 
-  recordBlock(fileId: string | undefined, runId: string, blockId: string, block: Block, now: number): void {
+  recordSteps(fileId: string | undefined, runId: string, steps: StepTrace, now: number): void {
+    if (!fileId) return;
+    if (this.#ensure(fileId, now).recordSteps(runId, steps)) this.#touch(fileId);
+  }
+
+  recordBlock(fileId: string | undefined, runId: string, blockId: string, block: Block, now: number, at?: StepRef): void {
     if (!fileId) return;
     const file = this.#ensure(fileId, now);
     const wasWaiting = file.waiting;
-    file.recordBlock(runId, blockId, block, now);
+    file.recordBlock(runId, blockId, block, now, at);
     // A question drawn or answered is a gesture's worth of news, not a frame's: the
     // sidebar has to say so at once.
     this.#touch(fileId, file.waiting !== wasWaiting);
@@ -657,6 +689,20 @@ export class Consoles {
     const opened = new Set(file.openedStrings);
     if (!opened.delete(key)) opened.add(key);
     file.openedStrings = opened;
+    this.#touch(fileId, true);
+  }
+
+  /**
+   * Show what a step made: a call in the log with its payload, anything drawn where it
+   * is on the canvas. It is a change of view, the way a call opened from the canvas is.
+   */
+  reveal(fileId: string | undefined, item: ConsoleItem, now: number): void {
+    if (!fileId) return;
+    const file = this.#ensure(fileId, now);
+    if (item.call) file.selection = { runId: item.runId, itemId: item.id };
+    else if (file.selection?.runId !== item.runId) file.selection = { runId: item.runId };
+    file.view = item.call ? "calls" : "canvas";
+    file.revealed = { itemId: item.id, seq: (file.revealed?.seq ?? 0) + 1, at: now };
     this.#touch(fileId, true);
   }
 

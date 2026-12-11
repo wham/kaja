@@ -1,16 +1,28 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { App, Method } from "./apps";
+import { callErrorCode, dotClass, formatDuration } from "./callFormat";
 import { cn } from "./cn";
 import { PLAIN_TEXT } from "./components/input";
+import { Spinner } from "./components/spinner";
+import { consoles } from "./consoles";
+import { callDurationMs } from "./kaja";
 import { methodTag } from "./phone";
 import { controlFor, RequestValue, requestValues, TextControl, ValueControl } from "./requestValues";
-import { hasSteps, readSteps, Step, StepKind, StepPart } from "./scriptSteps";
+import { ConsoleItem, itemStatus, RunGroup, worstStatus } from "./runs";
+import { hasSteps, Marks, readMarks, readSteps, Step, StepKind, StepPart } from "./scriptSteps";
+import { leadItem, LoopPass, loopRun, Picks, readsOnto, sentValue, stepItems, tickPasses } from "./stepRuns";
 import { TextBuffer } from "./textBuffer";
 
 const READ_DELAY_MS = 150;
+// How often a run in flight redraws its steps. A step's verdict is read off every item
+// it made, which a frame is too often for at a thousand calls.
+const RUN_BEAT_MS = 150;
+const STRIP_TICKS = 60;
 
 interface StepsProps {
   buffer: TextBuffer;
+  // Whose runs the steps report, where the script has a console.
+  fileId?: string;
   apps: App[];
   readOnly: boolean;
   // Whether the steps are what the pane is showing: a hidden reading follows nothing.
@@ -42,7 +54,7 @@ const TOKEN = "inline-flex h-5 max-w-full items-center rounded px-1.5 font-mono 
  * A script as the steps it takes. It is read off the buffer and writes back only the
  * literal a value was changed in, so the file stays the one thing that is true.
  */
-export function Steps({ buffer, apps, readOnly, active, origin, onEdit, onShowCode, onContentHeight }: StepsProps) {
+export function Steps({ buffer, fileId, apps, readOnly, active, origin, onEdit, onShowCode, onContentHeight }: StepsProps) {
   const [reading, setReading] = useState<Reading>(() => ({ code: buffer.getValue(), steps: readSteps(buffer.getValue()) ?? [] }));
   const [opened, setOpened] = useState<Set<string>>(() => new Set());
 
@@ -107,7 +119,44 @@ export function Steps({ buffer, apps, readOnly, active, origin, onEdit, onShowCo
     });
   }, []);
 
-  const context: Context = { code: reading.code, apps, values, opened, toggle, write, onShowCode };
+  useRunBeat(fileId, active);
+  const file = consoles.file(fileId);
+  const group = file.selectedGroup;
+  const marks = useMemo(() => readMarks(reading.code), [reading.code]);
+  const [picks, setPicks] = useState<Map<number, number>>(() => new Map());
+  const runId = group?.run.id;
+  useEffect(() => setPicks(new Map()), [runId]);
+
+  const pick = useCallback(
+    (loop: number, pass: number | undefined) => {
+      setPicks((current) => {
+        const next = new Map(current);
+        // A pass picked inside this loop was one of the pass being left.
+        marks?.list.forEach((mark, index) => {
+          if (mark.loops.includes(loop)) next.delete(index);
+        });
+        if (pass === undefined) next.delete(loop);
+        else next.set(loop, pass);
+        return next;
+      });
+    },
+    [marks],
+  );
+  const reveal = useCallback((item: ConsoleItem) => consoles.reveal(fileId, item, Date.now()), [fileId]);
+
+  const ran: Ran | undefined =
+    readsOnto(group, marks) && marks
+      ? {
+          group,
+          marks,
+          picks,
+          pick,
+          reveal,
+          shown: file.activeView === "calls" ? file.selection?.itemId : file.activeView === "canvas" ? file.revealed?.itemId : undefined,
+        }
+      : undefined;
+
+  const context: Context = { code: reading.code, apps, values, opened, toggle, write, onShowCode, ran };
 
   return (
     <div className="min-h-0 flex-1 overflow-auto bg-background" data-testid="script-steps">
@@ -127,6 +176,17 @@ export function Steps({ buffer, apps, readOnly, active, origin, onEdit, onShowCo
   );
 }
 
+// The run the steps are reporting, where it was made on a script of this shape.
+interface Ran {
+  group: RunGroup;
+  marks: Marks;
+  picks: Picks;
+  pick: (loop: number, pass: number | undefined) => void;
+  reveal: (item: ConsoleItem) => void;
+  // The item the console is showing.
+  shown?: string;
+}
+
 interface Context {
   code: string;
   apps: App[];
@@ -135,6 +195,32 @@ interface Context {
   toggle: (key: string) => void;
   write: (value: RequestValue, written: string) => void;
   onShowCode: (offset?: number) => void;
+  ran?: Ran;
+}
+
+function useRunBeat(fileId: string | undefined, active: boolean): void {
+  const [, setBeat] = useState(0);
+  useEffect(() => {
+    if (!active || fileId === undefined) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let last = 0;
+    const beat = () => {
+      timer = undefined;
+      last = performance.now();
+      setBeat((count) => count + 1);
+    };
+    beat();
+    const unsubscribe = consoles.subscribeFile(fileId, () => {
+      if (timer !== undefined) return;
+      const wait = RUN_BEAT_MS - (performance.now() - last);
+      if (wait <= 0) beat();
+      else timer = setTimeout(beat, wait);
+    });
+    return () => {
+      unsubscribe();
+      if (timer !== undefined) clearTimeout(timer);
+    };
+  }, [fileId, active]);
 }
 
 function StepList({ steps, context }: { steps: Step[]; context: Context }) {
@@ -156,12 +242,38 @@ function StepRow({ step, context }: { step: Step; context: Context }) {
   const color = KIND_COLOR[step.kind];
   const hollow = step.kind === "group" || step.kind === "code";
 
+  const ran = context.ran;
+  const mark = ran && step.at !== undefined ? ran.marks.byOffset.get(step.at) : undefined;
+  const loop = ran && mark !== undefined && ran.marks.list[mark].kind === "loop" ? loopRun(ran.group, ran.marks, mark, ran.picks) : undefined;
+  const items = ran && mark !== undefined && !loop ? stepItems(ran.group, ran.marks, mark, ran.picks) : [];
+  const lead = leadItem(items);
+  const shown = ran?.shown !== undefined && items.some((item) => item.id === ran.shown);
+  const asked = step.kind === "input" && step.parts[0]?.role === "value" ? ran?.group.run.input?.[step.parts[0].text] : undefined;
+  // A step the run never came to, once there is nothing left that could reach it. An
+  // input that was handed over is one whose question was never needed.
+  const unreached = ran !== undefined && mark !== undefined && !loop && items.length === 0 && !asked && !ran.group.running;
+  // What a computed name was sent as, where the step made one call to read it off.
+  const sent = items.length === 1 && items[0].call && !items[0].call.http ? items[0].call.input : undefined;
+
   return (
     <div data-step={step.kind}>
-      <div className="relative flex items-start gap-2.5 py-1.5">
+      <div
+        data-shown={shown || undefined}
+        className={cn(
+          "relative -mx-2 flex items-start gap-2.5 rounded-md px-2 py-1.5",
+          lead && "cursor-pointer hover:bg-muted/60",
+          shown && "bg-muted/60",
+          unreached && "opacity-50",
+        )}
+        onClick={(event) => {
+          // A value being edited, a row of code being opened and a pass being picked are their own gestures.
+          if (lead && !(event.target as HTMLElement).closest("button, select, input")) ran?.reveal(lead);
+        }}
+      >
         <span
           className={cn(
             "relative z-10 mt-[5px] size-2.5 shrink-0 rounded-[3px] ring-2 ring-background max-sm:mt-[9px]",
+            shown && "ring-transparent",
             hollow && "border border-muted-foreground/60 bg-background",
             step.kind === "code" && "border-dashed",
           )}
@@ -203,15 +315,36 @@ function StepRow({ step, context }: { step: Step; context: Context }) {
             </span>
           )}
           {step.parts.map((part, index) => (
-            <Part key={index} part={part} context={context} />
+            <Part key={index} part={part} context={context} sent={sent} />
           ))}
         </div>
         {step.result && (
-          <span className="mt-0.5 max-w-[38%] shrink-0 truncate font-mono text-xs leading-4 text-muted-foreground max-sm:mt-1.5" title={step.result}>
+          <span
+            className={cn(
+              "mt-0.5 max-w-[38%] shrink-0 truncate font-mono text-xs leading-4 text-muted-foreground max-sm:mt-1.5",
+              (lead || loop) && "max-sm:hidden",
+            )}
+            title={step.result}
+          >
             → {step.result}
           </span>
         )}
+        {lead ? (
+          <Verdict items={items} onOpen={() => ran?.reveal(lead)} />
+        ) : loop && loop.passes.length > 0 ? (
+          <span className={cn(VERDICT, "text-muted-foreground")}>
+            {loop.passes.length === 1 ? "1 pass" : `${loop.passes.length.toLocaleString()} passes`}
+            {loop.failed > 0 && <span className="text-destructive">{loop.failed.toLocaleString()} failed</span>}
+          </span>
+        ) : asked !== undefined ? (
+          <span className={cn(VERDICT, "max-w-[45%] text-foreground")} title={asked}>
+            <span className="truncate">{asked === "" ? "empty" : asked}</span>
+          </span>
+        ) : null}
       </div>
+      {ran && mark !== undefined && loop && loop.passes.length > 1 && (
+        <PassStrip passes={loop.passes} picked={ran.picks.get(mark)} onPick={(pass) => ran.pick(mark, pass)} />
+      )}
       {open && (
         <div className="relative z-10 mb-1 ml-5 overflow-hidden rounded-md border border-border bg-card">
           <pre className="overflow-x-auto px-3 py-2 font-mono text-xs leading-[18px] text-[var(--code-text)]">{source}</pre>
@@ -233,12 +366,132 @@ function StepRow({ step, context }: { step: Step; context: Context }) {
   );
 }
 
-function Part({ part, context }: { part: StepPart; context: Context }) {
+const VERDICT = "mt-0.5 flex shrink-0 items-center gap-2 font-mono text-xs leading-4 tabular-nums max-sm:mt-1.5";
+
+/** What the run made of a step, and the way to it in the console. */
+function Verdict({ items, onOpen }: { items: ConsoleItem[]; onOpen: () => void }) {
+  const status = worstStatus(items);
+  const only = items.length === 1 ? items[0] : undefined;
+  const failed = items.length > 1 ? items.filter((item) => itemStatus(item) === "error").length : 0;
+  const block = only?.block;
+  const said =
+    only?.call !== undefined
+      ? [only.call.error !== undefined ? callErrorCode(only.call) : undefined, formatDuration(callDurationMs(only.call))].filter(Boolean).join(" ")
+      : block?.kind === "table"
+        ? `${block.rows.length.toLocaleString()} ${block.rows.length === 1 ? "row" : "rows"}`
+        : block?.kind === "ask"
+          ? block.cancelled
+            ? "cancelled"
+            : (block.answers?.join(", ") ?? "waiting")
+          : block?.kind === "approve"
+            ? (block.decision ?? "waiting")
+            : only === undefined
+              ? `${items.length.toLocaleString()} ${items[0].call ? "calls" : "times"}`
+              : "";
+  const waiting = block !== undefined && (block.kind === "ask" || block.kind === "approve") && status === "pending";
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label="Show in the console"
+      data-testid="step-verdict"
+      className={cn(VERDICT, "max-w-[45%] rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring")}
+    >
+      {status === "pending" && !waiting ? (
+        <Spinner className="size-3 shrink-0" />
+      ) : (
+        <span className={cn("size-1.5 shrink-0 rounded-full", waiting ? "bg-amber-500" : dotClass(status))} />
+      )}
+      {said !== "" && (
+        <span className={cn("truncate", block?.kind === "ask" && block.answers !== undefined && "text-foreground")} title={said}>
+          {said}
+        </span>
+      )}
+      {failed > 0 && <span className="text-destructive">{failed.toLocaleString()} failed</span>}
+    </button>
+  );
+}
+
+/**
+ * A loop's passes, one tick each: how long it took, and whether anything in it failed.
+ * Picking one is what the steps under it then report, and a loop too long for a tick a
+ * pass draws them in runs.
+ */
+function PassStrip({ passes, picked, onPick }: { passes: LoopPass[]; picked: number | undefined; onPick: (pass: number | undefined) => void }) {
+  const ticks = useMemo(() => tickPasses(passes, STRIP_TICKS), [passes]);
+  const slowest = Math.max(1, ...passes.map((pass) => pass.durationMs));
+  const at = picked === undefined ? -1 : passes.findIndex((pass) => pass.pass === picked);
+  const step = (by: number) => {
+    const next = passes[Math.max(0, Math.min(passes.length - 1, at + by))];
+    if (next) onPick(next.pass);
+  };
+  return (
+    <div className="relative z-10 mb-1 ml-5 flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="step-passes">
+      <div className="flex h-5 items-end gap-[3px] max-sm:h-7 max-sm:w-full">
+        {ticks.map((tick) => {
+          const held = at !== -1 && tick.includes(passes[at]);
+          const failed = tick.some((pass) => pass.failed);
+          const empty = tick.every((pass) => pass.calls === 0 && !pass.failed && !pass.running);
+          const height = empty ? 2 : 4 + Math.round((Math.max(...tick.map((pass) => pass.durationMs)) / slowest) * 14);
+          const first = (tick.find((pass) => pass.failed) ?? tick[0]).pass;
+          return (
+            <button
+              key={tick[0].pass}
+              type="button"
+              aria-label={tick.length === 1 ? `Pass ${tick[0].pass}` : `Passes ${tick[0].pass} to ${tick[tick.length - 1].pass}`}
+              aria-pressed={held}
+              onClick={() => onPick(held ? undefined : first)}
+              className="group flex h-full w-1.5 items-end outline-none max-sm:w-auto max-sm:flex-1"
+            >
+              <span
+                className={cn(
+                  "w-full rounded-[1.5px] group-hover:bg-foreground group-focus-visible:ring-2 group-focus-visible:ring-ring",
+                  held ? "bg-foreground" : failed ? "bg-destructive" : empty ? "bg-muted-foreground/30" : "bg-muted-foreground/60",
+                  tick.some((pass) => pass.running) && "animate-pulse",
+                )}
+                style={{ height }}
+              />
+            </button>
+          );
+        })}
+      </div>
+      {at !== -1 && (
+        <div className="flex items-center gap-1.5 font-mono text-xs text-foreground">
+          <button type="button" aria-label="Previous pass" disabled={at === 0} onClick={() => step(-1)} className={PASS_BUTTON}>
+            ‹
+          </button>
+          <span className="tabular-nums">
+            {(at + 1).toLocaleString()} of {passes.length.toLocaleString()}
+          </span>
+          <button type="button" aria-label="Next pass" disabled={at === passes.length - 1} onClick={() => step(1)} className={PASS_BUTTON}>
+            ›
+          </button>
+          <button
+            type="button"
+            onClick={() => onPick(undefined)}
+            className="ml-1 font-sans text-muted-foreground outline-none hover:text-foreground focus-visible:underline"
+          >
+            All passes
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const PASS_BUTTON =
+  "flex size-5 items-center justify-center rounded border border-border text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 max-sm:size-7";
+
+function Part({ part, context, sent }: { part: StepPart; context: Context; sent?: unknown }) {
   if (part.role === "label") return <span className="text-xs leading-5 text-muted-foreground max-sm:text-[13px] max-sm:leading-7">{part.text}</span>;
   if (part.role === "name") {
+    const was = part.key !== undefined && sent !== undefined ? sentValue(sent, part.key) : undefined;
     return (
-      <span className={cn(TOKEN, "border border-border text-muted-foreground")} title={part.text}>
-        <span className="truncate">{part.text}</span>
+      <span className={cn(TOKEN, "border border-border text-muted-foreground")} title={was === undefined ? part.text : `${part.text}: ${was}`}>
+        <span className={cn("truncate", was !== undefined && "max-w-[16ch]")}>{part.text}</span>
+        {was !== undefined && (
+          <span className="ml-1.5 max-w-[24ch] shrink-0 truncate border-l border-border pl-1.5 text-foreground">{was === "" ? "empty" : was}</span>
+        )}
       </span>
     );
   }

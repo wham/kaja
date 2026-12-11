@@ -2,7 +2,7 @@ import { Method, Service } from "./apps";
 import { abandoned, Block } from "./blocks";
 import { consoles } from "./consoles";
 import { unwrapEnvelope } from "./httpEnvelope";
-import { MethodCall } from "./kaja";
+import { MethodCall, StepRef } from "./kaja";
 import { ConsoleItem, Run, RunStatus } from "./runs";
 import { Log } from "./server/api";
 import { getPersistedValue, setPersistedValue } from "./storage";
@@ -53,6 +53,7 @@ interface StoredItem {
   logs?: Log[];
   printed?: boolean;
   block?: Block;
+  at?: StepRef;
   // A row whose payload was shelved keeps its verdict; the shelf itself is emptied when
   // a window opens, so the ref is not kept.
   payloadsDropped?: boolean;
@@ -199,6 +200,7 @@ function toStoredItem(item: ConsoleItem): StoredItem {
     logs: item.logs,
     printed: item.printed,
     block: storedBlock(item.block),
+    at: item.at,
     payloadsDropped: item.payloadsDropped,
     status: item.status,
   };
@@ -241,6 +243,7 @@ export function deserializeFile(stored: StoredFile): LoadedRuns {
         logs: item.logs,
         printed: item.printed,
         block: item.block && abandoned(item.block),
+        at: item.at,
         payloadsDropped: item.payloadsDropped,
         status: item.status,
       });

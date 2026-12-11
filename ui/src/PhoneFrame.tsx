@@ -104,6 +104,15 @@ export function PhoneFrame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newestRunId]);
 
+  // A step asking for what it made is a request to see the run.
+  const revealSeq = file.revealed?.seq;
+  const seenReveal = useRef({ fileId, seq: revealSeq });
+  useLayoutEffect(() => {
+    const fresh = seenReveal.current.fileId === fileId && seenReveal.current.seq !== revealSeq;
+    seenReveal.current = { fileId, seq: revealSeq };
+    if (fresh) showRun();
+  }, [fileId, revealSeq, showRun]);
+
   const seenRequest = useRef(codeRequest);
   useLayoutEffect(() => {
     if (seenRequest.current === codeRequest) return;
