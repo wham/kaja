@@ -95,8 +95,7 @@ export function Stats({ group }: StatsProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       <Stats.Tiles group={group} stats={stats} single={single} />
-      {/* Clears the magnifier and the code sheet floating over a phone's foot. */}
-      <div ref={body} className="min-h-0 flex-1 overflow-y-auto max-sm:pb-24">
+      <div ref={body} className="min-h-0 flex-1 overflow-y-auto">
         {!single && (
           <>
             <Stats.Latency stats={stats} bands={bands} height={heights.latency} />

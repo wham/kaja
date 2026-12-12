@@ -1,10 +1,10 @@
 import { Block, isAwaitingUser } from "./blocks";
 import { callDurationMs, callLabel, isCallInFlight, MethodCall, StepRef, StepTrace } from "./kaja";
-// Type only: the strip is maintained in runStrip, which reads its items from here.
+// Type only: the tally is maintained in callTally, which reads its items from here.
 // Importing the value would close the circle.
 import type { PerfSchedule } from "./perfTest";
 import type { RunMetrics } from "./runStats";
-import type { RunStrip } from "./runStrip";
+import type { CallTally } from "./callTally";
 import { Log, LogLevel } from "./server/api";
 
 /**
@@ -80,11 +80,14 @@ export type RunStatus = "pending" | "streaming" | "success" | "error";
 export type ConsoleTab = "request" | "response" | "headers";
 
 /**
- * The three readings of one run: every call in wall order, what the script drew, and
- * what the calls add up to. Stats is always there — a run has statistics whether or
- * not it was shaped as a test.
+ * What a run's output is drawn as. A run that drew and called is a `stream` of both in
+ * the order they happened; the log is what is left with the drawing taken out, and the
+ * canvas what is left without the calls.
  */
-export type ConsoleView = "calls" | "canvas" | "stats";
+export type OutputBody = "stream" | "log" | "canvas";
+
+// The one kind of thing the output leaves out, where the run has both to choose between.
+export type OutputHide = "drawn" | "calls";
 
 /**
  * How much of what the script printed the calls view mixes in. A floor rather than
@@ -121,11 +124,11 @@ export interface RunGroup {
   // Kept beside the calls rather than among them: the mix is a view's decision, so
   // the floor can change without the run being re-read.
   printed: ConsoleItem[];
-  // A call is not a block and is not in here — the strip is where the run's calls are.
+  // A call is not a block and is not in here.
   drawn: ConsoleItem[];
-  strip: RunStrip;
+  tally: CallTally;
   // What the Stats view reads. Accumulated as the run happens for the same reason the
-  // strip is: a perf test's twenty thousand calls are not re-walked per repaint.
+  // tally is: a perf test's twenty thousand calls are not re-walked per repaint.
   metrics: RunMetrics;
   // The only kind of failure the canvas interrupts itself for.
   unreported: FailureNotice[];
@@ -238,8 +241,8 @@ export function itemStatus(item: ConsoleItem): RunStatus {
 
 // With one call the run's pill already names it and its status. `stats` is not the count
 // to read: it also counts the script's own crash, which is not one of the calls.
-export function failedCallsLabel(group: Pick<RunGroup, "calls" | "strip" | "running">): string | undefined {
-  const failed = group.strip.failures;
+export function failedCallsLabel(group: Pick<RunGroup, "calls" | "tally" | "running">): string | undefined {
+  const failed = group.tally.failures;
   if (failed === 0 || group.calls.length < 2) return undefined;
   return group.running ? `${failed} failed` : `${failed} of ${group.calls.length} failed`;
 }
@@ -363,15 +366,51 @@ export function printedCounts(group: RunGroup): { lines: number; errors: number 
   return { lines: group.printed.length, errors };
 }
 
+// Only a run with both has anything to leave out, so only there does the choice hold.
+export function choosesOutput(group: RunGroup | undefined): boolean {
+  return group !== undefined && group.drew && group.calls.length > 0;
+}
+
+export function outputBody(group: RunGroup | undefined, hide: OutputHide | undefined): OutputBody {
+  if (!group?.drew) return "log";
+  if (!choosesOutput(group)) return "canvas";
+  return hide === "drawn" ? "log" : hide === "calls" ? "canvas" : "stream";
+}
+
 /**
- * Which view a run opens in when nothing has been chosen. An explicit choice
- * outranks this and sticks per file.
+ * How many calls in a row the stream draws before it folds the rest into one line that
+ * opens the log. The log is where a thousand calls are read; the stream is where they
+ * are placed among what was drawn.
  */
-export function defaultView(group: RunGroup | undefined): ConsoleView {
-  // A perf test is a run whose point is the numbers, and it draws a block on the way
-  // past — so it outranks the canvas it drew on.
-  if (group?.run.perf !== undefined) return "stats";
-  return group?.drew ? "canvas" : "calls";
+export const STREAM_CALLS = 5;
+
+export type StreamEntry = { item: ConsoleItem } | { folded: number; first: ConsoleItem };
+
+/** What the stream draws: everything in emission order, a long stretch of calls folded. */
+export function streamEntries(group: RunGroup, floor: LogFloor): StreamEntry[] {
+  const least = logFloorLevel(floor);
+  const entries: StreamEntry[] = [];
+  let stretch = 0;
+  for (const item of group.items) {
+    if (item.call) {
+      stretch++;
+      if (stretch <= STREAM_CALLS) {
+        entries.push({ item });
+        continue;
+      }
+      const last = entries[entries.length - 1];
+      if ("folded" in last) last.folded++;
+      else entries.push({ folded: 1, first: item });
+      continue;
+    }
+    if (item.printed) {
+      if (least !== undefined && printedLevel(item) >= least && stretch <= STREAM_CALLS) entries.push({ item });
+      continue;
+    }
+    stretch = 0;
+    entries.push({ item });
+  }
+  return entries;
 }
 
 /**

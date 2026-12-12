@@ -356,6 +356,13 @@ const ShelvedPayloadPane = function ({ item, ...pane }: { item: ConsoleItem } & 
   return <PayloadPane methodCall={{ ...item.call!, ...payload }} {...pane} />;
 };
 
+/** A call's payload wherever it is kept: in the heap, on the shelf, or no longer. */
+export function CallPayload({ item, expired, ...pane }: { item: ConsoleItem; expired: boolean } & Omit<PayloadPaneProps, "methodCall">) {
+  if (expired) return <NoPayload>Response no longer kept. Run to see it live</NoPayload>;
+  if (item.payloadsDropped) return <ShelvedPayloadPane key={item.id} item={item} {...pane} />;
+  return <PayloadPane methodCall={item.call!} {...pane} />;
+}
+
 // A payload that is not there any more, and why. Expiry is only bearable when it is
 // a stated state rather than a silent hole.
 const NoPayload = function ({ children }: { children: React.ReactNode }) {
@@ -385,7 +392,7 @@ interface LogRowProps {
  * arithmetic only because every row is that height. The full line is one click away
  * in the pane below.
  */
-const LogRow = memo(function LogRow({ id, timestamp, level, message, selected, stale, onSelect, tall }: LogRowProps) {
+export const LogRow = memo(function LogRow({ id, timestamp, level, message, selected, stale, onSelect, tall }: LogRowProps) {
   return (
     <div
       data-testid="console-log-row"
@@ -586,7 +593,7 @@ interface CallRowProps {
  * settled row is handed the same twelve values on every repaint and doesn't render
  * again. `now` is the exception and is passed as zero unless the row is counting up.
  */
-const CallRow = memo(function CallRow({
+export const CallRow = memo(function CallRow({
   id,
   name,
   timestamp,

@@ -1,15 +1,13 @@
+import { Code, List, LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { App } from "./apps";
 import { cn } from "./cn";
-import { SegmentedControl } from "./components/segmented-control";
 import { Editor, EditorHandle, EditorViewState, onGoToDefinition } from "./Editor";
 import { opensOnSteps, readSteps } from "./scriptSteps";
 import { Steps } from "./Steps";
 import { TextBuffer } from "./textBuffer";
 
 type Mode = "steps" | "code";
-
-const HEADER_HEIGHT = 32;
 
 interface ScriptPaneProps {
   buffer: TextBuffer;
@@ -64,11 +62,11 @@ export function ScriptPane({ buffer, fileId, apps, readOnly, phone, viewState, o
   reportHeight.current = onContentHeight;
   const report = useCallback((of: Mode, height: number) => {
     heights.current[of] = height;
-    if (modeRef.current === of) reportHeight.current(height + HEADER_HEIGHT);
+    if (modeRef.current === of) reportHeight.current(height);
   }, []);
   useEffect(() => {
     const height = heights.current[mode];
-    if (height !== undefined) reportHeight.current(height + HEADER_HEIGHT);
+    if (height !== undefined) reportHeight.current(height);
   }, [mode]);
 
   // The editor measures itself once it is drawn, so the caret is placed a frame after
@@ -93,19 +91,17 @@ export function ScriptPane({ buffer, fileId, apps, readOnly, phone, viewState, o
     [onMount, inCode],
   );
 
-  const segment = "h-[20px] px-2.5 py-0 text-xs max-sm:h-[26px] max-sm:min-h-0 max-sm:px-3.5";
-
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-background">
-      <div className="flex shrink-0 items-center justify-end px-3 max-sm:h-10" style={phone ? undefined : { height: HEADER_HEIGHT }}>
-        <SegmentedControl className="h-[26px] shrink-0 p-[2px] max-sm:h-[32px]" aria-label="Script view">
-          <SegmentedControl.Button selected={mode === "steps"} className={segment} onClick={() => choose("steps")} data-testid="script-view-steps">
-            Steps
-          </SegmentedControl.Button>
-          <SegmentedControl.Button selected={mode === "code"} className={segment} onClick={() => choose("code")} data-testid="script-view-code">
-            Code
-          </SegmentedControl.Button>
-        </SegmentedControl>
+    <div className="relative flex min-h-0 flex-1 flex-col bg-background">
+      {/* Floating over the corner rather than a row of its own, which the script would
+          otherwise give up a line to on every screen. */}
+      <div
+        role="group"
+        aria-label="Script view"
+        className="absolute right-3 bottom-3 z-10 flex gap-0.5 rounded-lg border border-border bg-card p-[3px] shadow-lg max-sm:right-4 max-sm:bottom-[calc(16px+env(safe-area-inset-bottom))] max-sm:rounded-xl max-sm:p-1"
+      >
+        <ModeButton icon={List} label="Steps" selected={mode === "steps"} onClick={() => choose("steps")} testId="script-view-steps" />
+        <ModeButton icon={Code} label="Code" selected={mode === "code"} onClick={() => choose("code")} testId="script-view-code" />
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col", mode !== "steps" && "hidden")}>
         <Steps
@@ -133,5 +129,36 @@ export function ScriptPane({ buffer, fileId, apps, readOnly, phone, viewState, o
         />
       </div>
     </div>
+  );
+}
+
+function ModeButton({
+  icon: Icon,
+  label,
+  selected,
+  onClick,
+  testId,
+}: {
+  icon: LucideIcon;
+  label: string;
+  selected: boolean;
+  onClick: () => void;
+  testId: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={selected}
+      data-testid={testId}
+      onClick={onClick}
+      className={cn(
+        "flex h-[26px] w-[30px] items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11 max-sm:rounded-lg",
+        selected ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      <Icon className="size-[15px] max-sm:size-5" />
+    </button>
   );
 }
