@@ -276,6 +276,10 @@ export function pruneArchive(archive: RunArchive, now: number): RunArchive {
   return pruned;
 }
 
+export function storedRuns(now = Date.now()): RunArchive {
+  return pruneArchive(readArchive(), now);
+}
+
 // When each file still held was last run, keyed like the archive.
 export function lastRunTimes(now = Date.now()): Map<string, number> {
   return new Map(Object.entries(pruneArchive(readArchive(), now)).map(([fileId, stored]) => [fileId, lastRunAt(stored)]));
