@@ -149,6 +149,8 @@ export interface SidebarProps {
   reserveTrafficLights?: boolean;
   workspace?: WorkspaceControl;
   onEditApp: (appName: string) => void;
+  // The app's own page, which is what its row opens; the settings are a step behind it.
+  onOpenApp: (appName: string) => void;
   onDeleteApp: (appName: string) => void;
   pendingApps?: PendingApp[];
   // What is on screen, so its row is the one lit: a pending app's view, or an app's settings.
@@ -180,6 +182,7 @@ export const Sidebar = memo(function Sidebar({
   reserveTrafficLights = false,
   workspace,
   onEditApp,
+  onOpenApp,
   onDeleteApp,
   pendingApps = [],
   currentViewId,
@@ -379,11 +382,11 @@ export const Sidebar = memo(function Sidebar({
                   className={cn(SECTION_ROW, current ? "bg-accent/60 text-accent-foreground" : active ? "bg-accent/40" : "hover:bg-accent/40")}
                   onMouseEnter={() => setHoveredApp(appName)}
                   onMouseLeave={() => setHoveredApp((prev) => (prev === appName ? null : prev))}
-                  // The row is the app, so it opens the app's settings the way a file's row
+                  // The row is the app, so it opens the app's page the way a file's row
                   // opens the file; the chevron is what folds it.
                   onClick={(e: React.MouseEvent) => {
                     if (!isExpanded) setFold(treeApp, appId, "open", e.altKey);
-                    onEditApp(appName);
+                    onOpenApp(appName);
                   }}
                   onContextMenu={(e: React.MouseEvent) => {
                     e.preventDefault();

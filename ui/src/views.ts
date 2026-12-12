@@ -72,12 +72,21 @@ export interface McpView extends ViewBase {
   type: "mcp";
 }
 
+// An app's own page: what it answers to, read as a reference. The settings are a
+// form of their own, one step back from it. The type is the app's from creation on,
+// so it is held here for the icon rather than looked up.
+export interface AppView extends ViewBase {
+  type: "app";
+  appName: string;
+  appType: string;
+}
+
 // The keys the window states. It saves as you go like the variables do.
 export interface ShortcutsView extends ViewBase {
   type: "shortcuts";
 }
 
-export type View = DraftView | DefinitionView | AppFormView | ScriptView | VariablesView | McpView | ShortcutsView | StartView;
+export type View = DraftView | DefinitionView | AppFormView | AppView | ScriptView | VariablesView | McpView | ShortcutsView | StartView;
 
 let sequence = 0;
 
@@ -189,6 +198,29 @@ export function setAppFormType(views: View[], id: string, type: string): View[] 
   });
 }
 
+export function showApp(views: View[], appName: string, type: string): View[] {
+  const existing = views.find((view) => view.type === "app" && view.appName === appName);
+  if (existing) return visit(views, existing.id);
+  return show(views, { ...nextView("app"), type: "app", appName, appType: type });
+}
+
+// An app's page follows a rename and goes with an app that is gone.
+export function followApps(views: View[], renames: Map<string, string>, names: Set<string>): View[] {
+  let changed = false;
+  const next = views.flatMap((view): View[] => {
+    if (view.type !== "app") return [view];
+    const appName = renames.get(view.appName) ?? view.appName;
+    if (!names.has(appName)) {
+      changed = true;
+      return [];
+    }
+    if (appName === view.appName) return [view];
+    changed = true;
+    return [{ ...view, appName }];
+  });
+  return changed ? next : views;
+}
+
 export function showVariables(views: View[]): View[] {
   const existing = views.find((view) => view.type === "variables");
   if (existing) return visit(views, existing.id);
@@ -251,6 +283,8 @@ export function viewIdentity(view: View, drafts: Draft[] = []): ViewIdentity {
       return { name: fileName(view.buffer.path), path: "Definition", origin: "", icon: FileCode };
     case "appForm":
       return { name: appFormName(view), path: "Apps", origin: "", icon: appFormIcon(view) };
+    case "app":
+      return { name: view.appName, path: "Apps", origin: "", icon: getAppType(view.appType)?.icon ?? Plug };
     case "variables":
       return { name: "Variables", path: "Workspace", origin: "", icon: Braces };
     case "mcp":
