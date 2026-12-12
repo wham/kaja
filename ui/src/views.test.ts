@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
   dropView,
+  followApps,
+  showApp,
   restoreViews,
   serializeViews,
   showAppForm,
@@ -109,6 +111,23 @@ describe("the MCP view", () => {
     let views = once;
     for (let i = 0; i < 15; i++) views = showAppForm(views, "edit", buildApp(`app-${i}`, "grpc", { url: "example.com:443" }, {}));
     expect(views.some((v) => v.type === "mcp")).toBe(false);
+  });
+});
+
+describe("an app's page", () => {
+  it("is one page per app, named for it", () => {
+    const once = showApp([], "github", "openapi");
+    expect(showApp(once, "github", "openapi")).toHaveLength(1);
+    expect(showApp(once, "linear", "mcp")).toHaveLength(2);
+    expect(viewIdentity(once[0]).name).toBe("github");
+    expect(viewIdentity(once[0]).path).toBe("Apps");
+  });
+
+  it("follows a rename and goes with an app that is gone", () => {
+    const views = showApp(showApp([], "github", "openapi"), "linear", "mcp");
+    const renamed = followApps(views, new Map([["github", "gh"]]), new Set(["gh"]));
+    expect(renamed.map((v) => (v.type === "app" ? v.appName : v.type))).toEqual(["gh"]);
+    expect(followApps(views, new Map(), new Set(["github", "linear"]))).toBe(views);
   });
 });
 

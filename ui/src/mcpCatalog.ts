@@ -113,7 +113,7 @@ function describeMethod(app: App, service: Service, method: Method): McpMethod {
 
 // importSpecifierFor is what a script writes to import the service — the app's
 // name, or the module's path where the app declares that name twice.
-function importSpecifierFor(app: App, service: Service): string {
+export function importSpecifierFor(app: App, service: Service): string {
   const source = app.sources.find((s) => s.importPath === service.sourcePath);
   return source ? moduleSpecifier(app, source, service.name) : service.sourcePath;
 }

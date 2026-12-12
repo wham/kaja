@@ -12,7 +12,22 @@ import { SimpleTooltip } from "./components/tooltip";
 import { Checkbox } from "./components/checkbox";
 import { Input } from "./components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/select";
-import { Braces, Columns2, FileCode, Folder, FolderOpen, Keyboard, PenLine, Plug, Plus, Rows2, Save as SaveIcon, TriangleAlert, X } from "lucide-react";
+import {
+  Braces,
+  Columns2,
+  FileCode,
+  Folder,
+  FolderOpen,
+  Keyboard,
+  PenLine,
+  Plug,
+  Plus,
+  Rows2,
+  Save as SaveIcon,
+  Settings2,
+  TriangleAlert,
+  X,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "./cn";
 import { CommandRow } from "./CommandRow";
@@ -88,6 +103,8 @@ import {
   showDefinition,
   showDraft,
   showMcp,
+  showApp,
+  followApps,
   showScript,
   showShortcuts,
   showVariables,
@@ -109,6 +126,7 @@ import { onBrowserValuesChanged, storedValues } from "./browserValues";
 import { appVariableUses, missingByApp, missingVariables } from "./variableUsage";
 import { flushPersistedWrites, getPersistedValue, setPersistedValue } from "./storage";
 import { Start } from "./Start";
+import { AppReference } from "./AppReference";
 import { desktop, emitWailsEvent, isIOSApp, isWailsEnvironment, onWailsEvent, setWindowBackground, setWindowTitle } from "./wails";
 import {
   canWriteScripts,
@@ -950,8 +968,9 @@ export function App() {
       // Handed to an effect rather than done here: following a rename writes files, and
       // this runs inside the watch stream's callback.
       if (renames.size > 0) setAppsMoved(renames);
+      applyViews((views) => followApps(views, renames, new Set(newApps.map((app) => app.name))));
     },
-    [syncAppsFromWorkspace],
+    [syncAppsFromWorkspace, applyViews],
   );
 
   useEffect(() => {
@@ -2404,6 +2423,14 @@ export function App() {
   const onNewAppClickRef = useRef(onNewAppClick);
   onNewAppClickRef.current = onNewAppClick;
 
+  const onOpenApp = useCallback(
+    (appName: string) => {
+      const app = appStore.app(appName);
+      if (app) applyViews((views) => showApp(views, appName, appType(app.configuration)));
+    },
+    [applyViews],
+  );
+
   const onEditApp = useCallback(
     (appName: string) => {
       const app = appStore.app(appName);
@@ -2455,6 +2482,12 @@ export function App() {
     if (response.workspace) {
       applyWorkspace(response.workspace);
     }
+
+    // A new app lands on its own page rather than wherever the form was opened from,
+    // so the first thing met is what it answers to.
+    if (isNewApp) applyViews((views) => showApp(views, app.name, appType(app)));
+    else if (originalName !== app.name)
+      applyViews((views) => followApps(views, new Map([[originalName, app.name]]), new Set(updatedWorkspace.apps.map((a) => a.name))));
 
     if (isNewApp) {
       setAutoExpandApp({ name: app.name });
@@ -2683,6 +2716,20 @@ export function App() {
       });
     }
 
+    const shownApps = new Set(views.flatMap((view) => (view.type === "app" ? [view.appName] : [])));
+    for (const app of apps) {
+      const name = app.configuration.name;
+      if (shownApps.has(name)) continue;
+      destinations.push({
+        key: `app:${name}`,
+        name,
+        path: "Apps",
+        origin: "",
+        icon: getAppType(appType(app.configuration))?.icon ?? FileCode,
+        go: () => onOpenApp(name),
+      });
+    }
+
     for (const app of apps) {
       const packages = hasMultiplePackages(app.services);
       // The mark is the only thing in a finder row that says what kind of app the
@@ -2722,6 +2769,7 @@ export function App() {
     onVariablesClick,
     onMcpClick,
     onShortcutsClick,
+    onOpenApp,
     workspaces,
     onOpenWorkspace,
   ]);
@@ -2802,7 +2850,25 @@ export function App() {
         <Plus size={22} />
       </button>
     ) : undefined;
-  const action = runButton ?? resetAllButton ?? appFormSaveButton ?? addVariableButton;
+  const appSettingsButton =
+    currentView?.type === "app" ? (
+      isPhone ? (
+        <button
+          type="button"
+          aria-label="Settings"
+          onClick={() => onEditApp(currentView.appName)}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full text-foreground outline-none active:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <Settings2 size={20} />
+        </button>
+      ) : (
+        <Button variant="outline" size="sm" onClick={() => onEditApp(currentView.appName)}>
+          <Settings2 size={15} />
+          Settings
+        </Button>
+      )
+    ) : undefined;
+  const action = runButton ?? resetAllButton ?? appFormSaveButton ?? addVariableButton ?? appSettingsButton;
 
   // Bodies render in creation order, so bringing a file to the front never moves a
   // live editor in the DOM.
@@ -2866,6 +2932,16 @@ export function App() {
           kaja={kajaMcp}
           appsPreviewEnabled={previewApps}
           onTypeChange={view.mode === "create" && !view.agentRequest ? (type) => applyViews((views) => setAppFormType(views, view.id, type)) : undefined}
+        />
+      )}
+      {view.type === "app" && (
+        <AppReference
+          appName={view.appName}
+          app={apps.find((app) => app.configuration.name === view.appName)}
+          agentReady={mcpBandState === "running" || mcpBandState === "active"}
+          onDraft={(method, service, app) => void onMethodSelect(method, service, app)}
+          onRecompile={onRecompile}
+          phone={isPhone}
         />
       )}
       {view.type === "start" && (
@@ -3042,10 +3118,17 @@ export function App() {
         reserveTrafficLights={isDesktopMac}
         workspace={workspaceControl}
         onEditApp={phoneClosing(onEditApp)}
+        onOpenApp={phoneClosing(onOpenApp)}
         onDeleteApp={onDeleteApp}
         pendingApps={pendingApps}
         currentViewId={currentView?.id}
-        selectedApp={currentView?.type === "appForm" && currentView.mode === "edit" ? currentView.editingAppName : undefined}
+        selectedApp={
+          currentView?.type === "appForm" && currentView.mode === "edit"
+            ? currentView.editingAppName
+            : currentView?.type === "app"
+              ? currentView.appName
+              : undefined
+        }
         onPendingAppSelect={phoneClosing((viewId: string) => applyViews((views) => visit(views, viewId)))}
         onPendingAppDiscard={onAppFormCancel}
         scriptsRegion={scriptsRegion}

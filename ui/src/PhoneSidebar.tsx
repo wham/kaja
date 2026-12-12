@@ -65,6 +65,7 @@ export const PhoneSidebar = memo(function PhoneSidebar({
   autoExpandApp,
   workspace,
   onEditApp,
+  onOpenApp,
   onDeleteApp,
   pendingApps = [],
   currentViewId,
@@ -176,7 +177,7 @@ export const PhoneSidebar = memo(function PhoneSidebar({
             level={level}
             onLevel={setLevel}
             onSelect={onSelect}
-            onEditApp={onEditApp}
+            onOpenApp={onOpenApp}
             settingsCurrent={selectedApp === app.configuration.name}
             onRecompileApp={onRecompileApp}
             missingVariables={missingVariables}
@@ -247,7 +248,7 @@ function AppLevel({
   level,
   onLevel,
   onSelect,
-  onEditApp,
+  onOpenApp,
   settingsCurrent,
   onRecompileApp,
   missingVariables,
@@ -257,7 +258,7 @@ function AppLevel({
   level: AppsLevel;
   onLevel: (level: AppsLevel | undefined) => void;
   onSelect: SidebarProps["onSelect"];
-  onEditApp: (appName: string) => void;
+  onOpenApp: (appName: string) => void;
   settingsCurrent: boolean;
   onRecompileApp: (appName: string) => void;
   missingVariables?: SidebarProps["missingVariables"];
@@ -290,7 +291,7 @@ function AppLevel({
       icon={!level.pkg ? <AppTypeIcon type={appType(app.configuration)} size={22} /> : undefined}
       title={level.pkg ?? appName}
       subtitle={!level.pkg && [appTypeLabel(appType(app.configuration)), appAddress(app.configuration)].filter(Boolean).join(" · ")}
-      onOpen={level.pkg ? undefined : () => onEditApp(appName)}
+      onOpen={level.pkg ? undefined : () => onOpenApp(appName)}
       current={!level.pkg && settingsCurrent}
       trailing={
         !level.pkg && (
