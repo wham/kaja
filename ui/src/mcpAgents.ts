@@ -163,9 +163,8 @@ export const mcpAgents: McpAgent[] = [
       `extensions:\n  kaja:\n    type: streamable_http\n    uri: ${url}\n    headers:\n      Authorization: "Bearer ${token}"\n    enabled: true`,
   },
   {
-    name: "Gemini CLI",
+    name: "Antigravity CLI",
     kind: "terminal command",
-    note: "Leave out --scope user to add it to this project only.",
-    snippet: ({ url, token }) => `gemini mcp add --scope user --transport http \\\n  --header "Authorization: Bearer ${token}" \\\n  kaja ${url}`,
+    snippet: ({ url, token }) => `agy mcp add --type http \\\n  --header "Authorization: Bearer ${token}" \\\n  kaja ${url}`,
   },
 ];
