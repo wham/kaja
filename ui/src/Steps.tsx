@@ -152,7 +152,7 @@ export function Steps({ buffer, fileId, apps, readOnly, active, origin, onEdit, 
           picks,
           pick,
           reveal,
-          shown: file.activeView === "calls" ? file.selection?.itemId : file.activeView === "canvas" ? file.revealed?.itemId : undefined,
+          shown: file.body === "log" ? file.selection?.itemId : file.revealed?.itemId,
         }
       : undefined;
 
@@ -160,7 +160,7 @@ export function Steps({ buffer, fileId, apps, readOnly, active, origin, onEdit, 
 
   return (
     <div className="min-h-0 flex-1 overflow-auto bg-background" data-testid="script-steps">
-      <div ref={contentRef} className="px-4 pb-4 pt-1 max-sm:pb-[calc(16px+env(safe-area-inset-bottom))]">
+      <div ref={contentRef} className="px-4 pb-14 pt-3 max-sm:pb-[calc(80px+env(safe-area-inset-bottom))]">
         {hasSteps(reading.steps) ? (
           <StepList steps={reading.steps} context={context} />
         ) : (

@@ -290,7 +290,7 @@ describe("presentRun", () => {
 
 describe("failedCallsLabel", () => {
   const run = (failures: number, calls: number, running = false) =>
-    ({ calls: Array.from({ length: calls }, (_, index) => call(`c${index}`, "r")), strip: { failures }, running }) as unknown as RunGroup;
+    ({ calls: Array.from({ length: calls }, (_, index) => call(`c${index}`, "r")), tally: { failures }, running }) as unknown as RunGroup;
 
   it("says nothing the run's pill already names, or when nothing failed", () => {
     expect(failedCallsLabel(run(1, 1))).toBeUndefined();

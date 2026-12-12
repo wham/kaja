@@ -3,7 +3,7 @@ import { Block } from "./blocks";
 import { Consoles } from "./consoles";
 import { MethodCall } from "./kaja";
 import { shelf } from "./payloadArchive";
-import { defaultView, followSelection, itemStatus, Run, RunSelection, slowestOf, worstStatus } from "./runs";
+import { followSelection, itemStatus, Run, RunSelection, outputBody, slowestOf, streamEntries, STREAM_CALLS, worstStatus } from "./runs";
 import { LogLevel } from "./server/api";
 
 const NOW = 1_700_000_000_000;
@@ -238,7 +238,7 @@ describe("a run of a thousand calls", () => {
     expect(notified).toBe(1);
   });
 
-  it("keeps calls off the canvas and states them on the strip", () => {
+  it("keeps calls out of what was drawn and counts them", () => {
     const created = start("a.ts");
     for (let i = 0; i < 200; i++) store.recordCall("a.ts", created.id, call("Get", { input: { id: `repo-${i}` } }), NOW);
     store.recordBlock("a.ts", created.id, "block-1", { kind: "text", text: "done" }, NOW);
@@ -246,8 +246,8 @@ describe("a run of a thousand calls", () => {
 
     const group = store.file("a.ts").groups[0];
     expect(group.drawn).toHaveLength(1);
-    expect(group.strip.calls).toBe(200);
-    expect(group.strip.methodLabel).toBe("Repos.Get ×200");
+    expect(group.tally.calls).toBe(200);
+    expect(group.tally.methodLabel).toBe("Repos.Get ×200");
   });
 });
 
@@ -645,19 +645,19 @@ describe("adoptStoredRuns", () => {
   });
 });
 
-describe("selection, tab and view", () => {
+describe("selection, tab and what the output leaves out", () => {
   it("are kept per file, so coming back finds the console as it was left", () => {
     start("a.ts");
     start("b.ts");
     store.setSelection("a.ts", { runId: "run-a.ts", itemId: "i1" }, NOW);
     store.setTab("a.ts", "request", NOW);
-    store.setView("a.ts", "canvas", NOW);
+    store.setHide("a.ts", "calls", NOW);
 
     expect(store.file("a.ts").selection).toEqual({ runId: "run-a.ts", itemId: "i1" });
     expect(store.file("a.ts").tab).toBe("request");
-    expect(store.file("a.ts").view).toBe("canvas");
+    expect(store.file("a.ts").hide).toBe("calls");
     expect(store.file("b.ts").tab).toBe("response");
-    expect(store.file("b.ts").view).toBeUndefined();
+    expect(store.file("b.ts").hide).toBeUndefined();
   });
 
   it("start on the response tab with nothing selected", () => {
@@ -669,10 +669,10 @@ describe("selection, tab and view", () => {
 
   it("sticks to the file across later runs", () => {
     start("a.ts", "run-1");
-    store.setView("a.ts", "calls", NOW);
+    store.setHide("a.ts", "drawn", NOW);
     start("a.ts", "run-2");
 
-    expect(store.file("a.ts").view).toBe("calls");
+    expect(store.file("a.ts").hide).toBe("drawn");
   });
 });
 
@@ -725,25 +725,61 @@ describe("renaming, taking and dropping a file", () => {
   });
 });
 
-describe("the view a run opens in", () => {
-  it("opens a run that drew something on its canvas", () => {
+describe("what a run's output is drawn as", () => {
+  function drewAndCalled(calls = 1) {
+    const created = start("a.ts");
+    for (let i = 0; i < calls; i++) store.recordCall("a.ts", created.id, call("Get"), NOW);
+    store.recordBlock("a.ts", created.id, "b1", { kind: "text", text: "hello" }, NOW);
+    paint();
+    return store.file("a.ts").groups[0];
+  }
+
+  it("is a stream of both for a run that drew and called", () => {
+    expect(outputBody(drewAndCalled(), undefined)).toBe("stream");
+  });
+
+  it("is the log or the canvas once one of the two is left out", () => {
+    const group = drewAndCalled();
+
+    expect(outputBody(group, "drawn")).toBe("log");
+    expect(outputBody(group, "calls")).toBe("canvas");
+  });
+
+  it("is the canvas for a run that only drew, whatever is left out", () => {
     const created = start("a.ts");
     store.recordBlock("a.ts", created.id, "b1", { kind: "text", text: "hello" }, NOW);
     paint();
 
-    expect(defaultView(store.file("a.ts").groups[0])).toBe("canvas");
+    expect(outputBody(store.file("a.ts").groups[0], "drawn")).toBe("canvas");
   });
 
-  it("opens a run that only made calls on its log", () => {
+  it("is the log for a run that only made calls, whatever is left out", () => {
     const created = start("a.ts");
     store.recordCall("a.ts", created.id, call("Get"), NOW);
     paint();
 
-    expect(defaultView(store.file("a.ts").groups[0])).toBe("calls");
+    expect(outputBody(store.file("a.ts").groups[0], "calls")).toBe("log");
   });
 
-  it("opens on the log when there is no run at all", () => {
-    expect(defaultView(undefined)).toBe("calls");
+  it("is the log when there is no run at all", () => {
+    expect(outputBody(undefined, undefined)).toBe("log");
+  });
+
+  it("folds a long stretch of calls into one entry naming the first it left out", () => {
+    const group = drewAndCalled(STREAM_CALLS + 3);
+    const entries = streamEntries(group, "off");
+
+    expect(entries).toHaveLength(STREAM_CALLS + 2);
+    expect(entries[STREAM_CALLS]).toEqual({ folded: 3, first: group.calls[STREAM_CALLS] });
+    expect(entries[STREAM_CALLS + 1]).toEqual({ item: group.drawn[0] });
+  });
+
+  it("shows a step's call again when calls were being left out", () => {
+    const group = drewAndCalled();
+    store.setHide("a.ts", "calls", NOW);
+    store.reveal("a.ts", group.calls[0], NOW);
+
+    expect(store.file("a.ts").hide).toBeUndefined();
   });
 });
 
@@ -845,7 +881,7 @@ describe("what a script printed", () => {
     paint();
 
     expect(store.file("a.ts").groups[0].drew).toBe(false);
-    expect(defaultView(store.file("a.ts").groups[0])).toBe("calls");
+    expect(outputBody(store.file("a.ts").groups[0], undefined)).toBe("log");
   });
 
   it("does not fail a run, even at error level", () => {

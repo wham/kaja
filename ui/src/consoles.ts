@@ -5,13 +5,14 @@ import {
   callStatus,
   ConsoleItem,
   ConsoleTab,
-  ConsoleView,
-  defaultView,
   FailureNotice,
   failureNotices,
   isScriptError,
   ItemStats,
   LogFloor,
+  OutputBody,
+  outputBody,
+  OutputHide,
   newItemId,
   Run,
   RunGroup,
@@ -20,7 +21,7 @@ import {
 } from "./runs";
 import { PerfSchedule } from "./perfTest";
 import { RunMetrics } from "./runStats";
-import { RunStrip } from "./runStrip";
+import { CallTally } from "./callTally";
 import { Log, LogLevel } from "./server/api";
 
 /**
@@ -60,7 +61,7 @@ class Group implements RunGroup {
   // A call is not one of these, and neither is a line the script printed.
   readonly drawn: ConsoleItem[] = [];
   readonly stats = new ItemStats();
-  readonly strip = new RunStrip();
+  readonly tally = new CallTally();
   readonly metrics: RunMetrics;
   drew = false;
   scriptFailed = false;
@@ -147,7 +148,7 @@ class Group implements RunGroup {
     if (item.block !== undefined && isAwaitingUser(item.block)) this.#asked.push(item);
     if (item.block?.kind === "limit") this.#limits.push(item);
     this.stats.add(item);
-    this.strip.add(item);
+    this.tally.add(item);
     this.metrics.add(item);
     this.#mark(item);
     return true;
@@ -158,7 +159,7 @@ class Group implements RunGroup {
   patched(item: ConsoleItem): void {
     if (item.block !== undefined && isAwaitingUser(item.block) && !this.#asked.includes(item)) this.#asked.push(item);
     this.stats.add(item);
-    this.strip.add(item);
+    this.tally.add(item);
     this.metrics.add(item);
     this.#mark(item);
   }
@@ -199,9 +200,9 @@ export class FileConsole {
   // the same string open. Empty by default: a string an API sent is a string until
   // somebody asks for it to be read.
   openedStrings: ReadonlySet<string> = new Set();
-  // Undefined until a view has been chosen, which is what lets a run that drew
-  // something open on its canvas while an explicit choice still outranks it.
-  view?: ConsoleView;
+  hide?: OutputHide;
+  // Undefined until somebody opens or shuts them, so a perf test opens on its numbers.
+  stats?: boolean;
   // Off by default, so the list is a clean audit of calls until asked otherwise.
   logFloor: LogFloor = "off";
   // The item a step asked to be shown, counted so the same one can be asked for twice.
@@ -230,8 +231,12 @@ export class FileConsole {
     return runId === undefined ? undefined : this.#groups.get(runId);
   }
 
-  get activeView(): ConsoleView {
-    return this.view ?? defaultView(this.selectedGroup);
+  get body(): OutputBody {
+    return outputBody(this.selectedGroup, this.hide);
+  }
+
+  get statsOpen(): boolean {
+    return this.stats ?? this.selectedGroup?.run.perf !== undefined;
   }
 
   get groups(): RunGroup[] {
@@ -693,26 +698,34 @@ export class Consoles {
   }
 
   /**
-   * Show what a step made: a call in the log with its payload, anything drawn where it
-   * is on the canvas. It is a change of view, the way a call opened from the canvas is.
+   * Show what a step made, where the output has it. Whatever was leaving its kind out
+   * stops doing so.
    */
   reveal(fileId: string | undefined, item: ConsoleItem, now: number): void {
     if (!fileId) return;
     const file = this.#ensure(fileId, now);
     if (item.call) file.selection = { runId: item.runId, itemId: item.id };
     else if (file.selection?.runId !== item.runId) file.selection = { runId: item.runId };
-    file.view = item.call ? "calls" : "canvas";
+    if (file.hide === (item.call ? "calls" : "drawn")) file.hide = undefined;
     file.revealed = { itemId: item.id, seq: (file.revealed?.seq ?? 0) + 1, at: now };
     this.#touch(fileId, true);
   }
 
-  // Choosing a view is a decision about how this script is being read, so it sticks
-  // until it is changed — a later run does not put it back.
-  setView(fileId: string | undefined, view: ConsoleView, now: number): void {
+  // What the output leaves out is a decision about how this script is being read, so
+  // it sticks until it is changed — a later run does not put it back.
+  setHide(fileId: string | undefined, hide: OutputHide | undefined, now: number): void {
     if (!fileId) return;
     const file = this.#ensure(fileId, now);
-    if (file.view === view) return;
-    file.view = view;
+    if (file.hide === hide) return;
+    file.hide = hide;
+    this.#touch(fileId, true);
+  }
+
+  setStats(fileId: string | undefined, open: boolean, now: number): void {
+    if (!fileId) return;
+    const file = this.#ensure(fileId, now);
+    if (file.statsOpen === open) return;
+    file.stats = open;
     this.#touch(fileId, true);
   }
 

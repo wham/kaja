@@ -1,4 +1,4 @@
-import { Bot, Check, ChevronsUpDown, Logs, Maximize2, Minimize2, Trash2 } from "lucide-react";
+import { Activity, Bot, Check, ChevronsUpDown, Logs, Maximize2, Minimize2, Trash2 } from "lucide-react";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ApproveGesture, CellRun } from "./blocks";
 import { callErrorCode, dotClass, formatDuration } from "./callFormat";
@@ -7,7 +7,6 @@ import { Canvas } from "./Canvas";
 import { cn } from "./cn";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/dropdown-menu";
 import { IconButton } from "./components/icon-button";
-import { SegmentedControl } from "./components/segmented-control";
 import { Spinner } from "./components/spinner";
 import { consoles, freshReveal } from "./consoles";
 import { callLabel } from "./kaja";
@@ -18,16 +17,18 @@ import { TRAFFIC_LIGHTS_INSET } from "./Sidebar";
 import { scheduleNote, Stats } from "./Stats";
 import {
   callRows,
+  choosesOutput,
   ConsoleTab,
-  ConsoleView,
-  defaultView,
   failedCallsLabel,
   followSelection,
   LogFloor,
+  OutputBody,
+  OutputHide,
   presentRun,
   printedCounts,
   RunGroup,
   RunSelection,
+  streamEntries,
 } from "./runs";
 import { matchesShortcut, useShortcutLabel } from "./shortcuts";
 import { CellRef, TableView } from "./tableView";
@@ -86,14 +87,14 @@ interface ConsoleProps {
   // So a run can be started again from full screen rather than only from the command
   // row the canvas covers.
   runControl?: React.ReactNode;
-  // On a phone the console is the screen: the frame draws the segmented control, the
-  // code's segment in front, and full screen is nothing more than leaving the code.
+  // On a phone the console is the screen, beside the script's own: full screen is
+  // nothing more than leaving the script for it.
   phone?: PhoneConsole;
 }
 
 /**
- * A console belongs to a script and holds its runs; a run has two views. What it
- * reads is not React state — a run is a buffer the store appends to, and this is the
+ * A console belongs to a script and holds its runs, and a run is read as one output.
+ * What it reads is not React state — a run is a buffer the store appends to, and this is the
  * only thing in the window that subscribes to it, so a thousand calls repaint the
  * console and nothing else.
  */
@@ -147,8 +148,8 @@ export function Console({
   /**
    * Whether the console has the whole window. A size rather than a mode — the run keeps
    * running, the log keeps recording — so it belongs to the run being read and nothing
-   * about it survives a restart. All three views are shown at it: the room is worth as
-   * much to a thousand-row log or a page of charts as it is to the canvas.
+   * about it survives a restart. Whatever the output is showing is shown at it: the
+   * room is worth as much to a thousand-row log as it is to the canvas.
    */
   const [fullScreen, setFullScreen] = useState(false);
   // Carried across entering and leaving, so the way back lands where you left.
@@ -174,26 +175,18 @@ export function Console({
   const onSelect = useCallback((next: RunSelection | null) => consoles.setSelection(fileId, next, Date.now()), [fileId]);
   const onTabChange = useCallback((tab: ConsoleTab) => consoles.setTab(fileId, tab, Date.now()), [fileId]);
   const onToggleString = useCallback((key: string) => consoles.toggleOpenedString(fileId, key, Date.now()), [fileId]);
-  const onViewChange = useCallback((view: ConsoleView) => consoles.setView(fileId, view, Date.now()), [fileId]);
+  const onHide = useCallback((hide: OutputHide | undefined) => consoles.setHide(fileId, hide, Date.now()), [fileId]);
+  const onStats = useCallback((open: boolean) => consoles.setStats(fileId, open, Date.now()), [fileId]);
 
-  /**
-   * Taking the screen settles the view as well as the size. Without that the view is
-   * still whatever `defaultView` derives, so the next run — pressed from the bar this
-   * screen now carries — swaps the tab under you the moment it draws or doesn't.
-   */
-  const enterFullScreen = useCallback(
-    (view: ConsoleView) => {
-      onViewChange(view);
-      // The canvas already has the phone's whole screen; taking it means leaving the
-      // code for the run.
-      if (phone) {
-        phone.onShowRun();
-        return;
-      }
-      setFullScreen(true);
-    },
-    [onViewChange, phone],
-  );
+  const enterFullScreen = useCallback(() => {
+    // The output already has the phone's whole screen; taking it means leaving the
+    // script for the run.
+    if (phone) {
+      phone.onShowRun();
+      return;
+    }
+    setFullScreen(true);
+  }, [phone]);
 
   // What tells a run arriving apart from a call arriving inside the one already on
   // screen, and both apart from the console being handed a different file.
@@ -223,17 +216,24 @@ export function Console({
     [selectedGroup, selectedGroup?.calls.length, selectedGroup?.printed.length, logFloor],
   );
   const printed = useMemo(() => (selectedGroup ? printedCounts(selectedGroup) : { lines: 0, errors: 0 }), [selectedGroup, selectedGroup?.printed.length]);
-  const activeView = file.activeView;
+  const body = file.body;
+  const statsOpen = file.statsOpen;
+  const streamed = body === "stream" ? selectedGroup : undefined;
+  const entries = useMemo(
+    () => (streamed ? streamEntries(streamed, logFloor) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [streamed, streamed?.items.length, logFloor],
+  );
   // A log of one call has nothing to choose between, so the run names the call and the
   // log draws no row. It comes back the moment a second row lands, and at full screen,
   // whose bar names the run without a pill.
-  const soleCall = !fullScreen && activeView === "calls" && rows.length === 1 && rows[0].call ? rows[0] : undefined;
+  const soleCall = !fullScreen && body === "log" && rows.length === 1 && rows[0].call ? rows[0] : undefined;
   const selectedItem = (selection?.itemId !== undefined ? rows.find((item) => item.id === selection.itemId) : undefined) ?? soleCall;
   const runCall = soleCall?.call && { name: callLabel(soleCall.call), errorCode: callErrorCode(soleCall.call) };
   const waiting = selectedGroup?.awaiting;
   const onLogFloorChange = useCallback((floor: LogFloor) => consoles.setLogFloor(fileId, floor, Date.now()), [fileId]);
   const onShowLogs = useCallback(() => onLogFloorChange("all"), [onLogFloorChange]);
-  const onGoToCanvas = useCallback(() => onViewChange("canvas"), [onViewChange]);
+  const onGoToCanvas = useCallback(() => onHide(undefined), [onHide]);
 
   const selectRun = useCallback(
     (group: RunGroup) => {
@@ -260,16 +260,17 @@ export function Console({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [groups, selection?.runId, selectRun]);
 
-  // A request for that call's complete record, which only the log has. It is a change
-  // of view and nothing else — the log is shown at whatever size the canvas was.
+  // A request for that call's place in the complete record, which only the log has. It
+  // changes what the output shows and nothing else: the log is drawn at whatever size
+  // the canvas was.
   const selectFromCanvas = useCallback(
     (itemId: string) => {
-      if (!selectedGroup) return;
-      setTailing(false);
-      onViewChange("calls");
-      onSelect({ runId: selectedGroup.run.id, itemId });
+      const item = selectedGroup?.items.find((candidate) => candidate.id === itemId);
+      if (!item) return;
+      consoles.reveal(fileId, item, Date.now());
+      onHide("drawn");
     },
-    [selectedGroup, onSelect, onViewChange],
+    [selectedGroup, fileId, onHide],
   );
 
   // Full screen belongs to the run you were reading. Before the paint rather than
@@ -287,8 +288,7 @@ export function Console({
    * it draws, the canvas takes the window. It waits for that first block rather than
    * opening on an empty screen, and a run that ends without drawing is dropped. A run a
    * cell started asks for nothing of the sort — it keeps the screen it was clicked at,
-   * at once and whatever it goes on to draw, so the view is left to `defaultView` the
-   * way it is on a run you pressed Run for.
+   * at once and whatever it goes on to draw.
    *
    * Declared after the effect that clears full screen, so a fresh file's reset cannot
    * land on top of the presentation it was opened for.
@@ -300,10 +300,8 @@ export function Console({
     if (presentation === "wait") return;
     if (presentation === "present" && group) {
       if (selection?.runId !== group.run.id) onSelect({ runId: group.run.id, itemId: group.calls[group.calls.length - 1]?.id });
-      // A carried size settles nothing else: the view is derived, so the run lands on
-      // the one it would have landed on had you pressed Run.
       if (present.screen === "keep") setFullScreen(present.fullScreen === true);
-      else enterFullScreen(defaultView(group));
+      else enterFullScreen();
     }
     onPresented?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -315,7 +313,7 @@ export function Console({
         if (!selectedGroup || phone) return;
         event.preventDefault();
         if (fullScreen) setFullScreen(false);
-        else enterFullScreen(activeView);
+        else enterFullScreen();
         return;
       }
       // Esc is the screen's only when nothing else wanted it: a focused ask field cancels
@@ -327,7 +325,7 @@ export function Console({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeView, selectedGroup, fullScreen, enterFullScreen, phone]);
+  }, [selectedGroup, fullScreen, enterFullScreen, phone]);
 
   // Picking a row is a decision to read it, so the log stops moving under it.
   const selectRow = useCallback(
@@ -375,16 +373,22 @@ export function Console({
     />
   );
 
-  const body = !selectedGroup ? null : activeView === "canvas" ? (
+  const payload = { activeTab, openedStrings, onTabChange, onToggleString, onRevealVariable };
+  const output = !selectedGroup ? null : body === "log" ? (
+    runLog
+  ) : (
     <Canvas
       group={selectedGroup}
       fullScreen={fullScreen}
+      entries={entries}
+      now={now}
+      payload={payload}
       onAnswer={onAnswer}
       onCancelAsk={onCancelAsk}
       onDecide={onDecide}
       onSelectCall={selectFromCanvas}
-      onFullScreen={() => enterFullScreen("canvas")}
-      onOpenStats={() => onViewChange("stats")}
+      onFullScreen={enterFullScreen}
+      onOpenStats={() => onStats(true)}
       scrollRef={canvasScroll}
       revealed={revealed}
       tableViews={tableViews}
@@ -393,24 +397,46 @@ export function Console({
       onTablePull={onTablePull}
       onTableCells={onTableCells}
     />
-  ) : activeView === "stats" ? (
-    <Stats group={selectedGroup} />
-  ) : (
-    runLog
+  );
+  // The numbers are a band over the output rather than a page in place of it, so what
+  // they are about stays on screen under them.
+  const view = (
+    <>
+      {selectedGroup && statsOpen && selectedGroup.calls.length > 0 && (
+        <div
+          data-testid="console-stats"
+          // A perf test is run for its numbers; any other run keeps most of the room for what it made.
+          className={cn("flex shrink-0 flex-col border-b border-border", selectedGroup.run.perf ? "max-h-[70%]" : "max-h-[40%]")}
+        >
+          <Stats group={selectedGroup} />
+        </div>
+      )}
+      {output}
+    </>
+  );
+  const controls = selectedGroup && (
+    <Console.Show
+      group={selectedGroup}
+      body={body}
+      hide={file.hide}
+      statsOpen={statsOpen}
+      waiting={waiting !== undefined}
+      logFloor={logFloor}
+      printed={printed}
+      onHide={onHide}
+      onStats={onStats}
+      onLogFloorChange={onLogFloorChange}
+    />
   );
 
   if (phone) {
     return (
       <div className="flex min-h-0 flex-1 flex-col bg-background">
-        {/* What the console header and the strip say on the desktop: which run, and
-            its calls. */}
-        <div className="flex h-[28px] shrink-0 items-center gap-3 border-y border-border px-3">
+        <div className="flex h-10 shrink-0 items-center gap-3 border-y border-border px-3">
           <Console.RunSelect groups={groups} selectedGroup={selectedGroup} onSelect={selectRun} onClear={onClear} now={now} call={runCall} compact />
-          {selectedGroup && activeView === "canvas" && selectedGroup.strip.calls > 0 && (
-            <Canvas.RunStrip group={selectedGroup} onSelectCall={selectFromCanvas} inline />
-          )}
+          {controls}
         </div>
-        {body}
+        {view}
       </div>
     );
   }
@@ -421,12 +447,11 @@ export function Console({
         group={selectedGroup}
         reserveTrafficLights={reserveTrafficLights}
         now={now}
-        activeView={activeView}
-        onViewChange={onViewChange}
+        controls={controls}
         runControl={runControl}
         onLeave={() => setFullScreen(false)}
       >
-        {body}
+        {view}
       </Console.FullScreen>
     );
   }
@@ -434,32 +459,21 @@ export function Console({
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       {/* One row spanning the full console width, and it holds its shape: which
-          run, which view, and what to do with what is shown. Stepping through
+          run, what of it is shown, and the room it is shown in. Stepping through
           the runs is the picker's and the two run keys' — a pair of arrows beside a
           picker that already lists every run is the same verb twice, at the
-          cost of the room the pill truncates for. Nothing here rearranges as
-          the selection moves — that is the change the split pays for.
-          Everything leaves in order of what it is worth as the panel narrows,
-          and the run pill truncates through all of it. */}
+          cost of the room the pill truncates for. Everything leaves in order of
+          what it is worth as the panel narrows, and the run pill truncates
+          through all of it. */}
       <div className="@container flex h-[35px] shrink-0 items-center gap-3 overflow-hidden border-b border-border px-3">
         <Console.RunSelect groups={groups} selectedGroup={selectedGroup} onSelect={selectRun} onClear={onClear} now={now} call={runCall} />
-        <div className="h-4 w-px shrink-0 bg-border" />
-        <Console.ViewSelect activeView={activeView} waiting={waiting !== undefined} onChange={onViewChange} />
-        {/* Only there when the run printed something, on the same rule as
-            everything else in this header: a control over nothing is chrome. */}
-        {activeView === "calls" && printed.lines > 0 && (
-          <Console.LogFloorSelect floor={logFloor} lines={printed.lines} errors={printed.errors} onChange={onLogFloorChange} />
+        {/* What the run was told to do, beside the numbers it shaped. */}
+        {statsOpen && selectedGroup?.run.perf !== undefined && (
+          <span className="min-w-0 truncate font-mono text-xs text-muted-foreground @max-[620px]:hidden">{scheduleNote(selectedGroup.run.perf)}</span>
         )}
-        {/* What the run was told to do. It belongs to the page the schedule is
-            drawn on, and that page is the one with nothing in this slot. */}
-        {activeView === "stats" && selectedGroup?.run.perf !== undefined && (
-          <span className="ml-auto shrink-0 truncate font-mono text-xs text-muted-foreground @max-[520px]:hidden">{scheduleNote(selectedGroup.run.perf)}</span>
-        )}
-        {/* Full screen is about the room, which all three views can use. Fold,
-            unfold and copy are about a payload, so they live on the payload
-            pane itself. */}
+        {controls}
         {selectedGroup && (
-          <div className="ml-auto flex shrink-0 items-center @max-[430px]:hidden">
+          <div className="flex shrink-0 items-center @max-[430px]:hidden">
             <IconButton
               icon={Maximize2}
               aria-label="Full screen"
@@ -467,72 +481,86 @@ export function Console({
               size="sm"
               className={utilityButtonClass}
               data-testid="console-fullscreen"
-              onClick={() => enterFullScreen(activeView)}
+              onClick={enterFullScreen}
             />
           </div>
         )}
       </div>
-
-      {/* The only place the run's calls are stated, now that a call is not a
-          block. It is the canvas's row and lives under the header rather than in
-          it, so the header stops moving as the selection does — and a run that
-          only drew has no calls to state, so it has no row. */}
-      {selectedGroup && activeView === "canvas" && selectedGroup.strip.calls > 0 && <Canvas.RunStrip group={selectedGroup} onSelectCall={selectFromCanvas} />}
-      {body}
+      {view}
     </div>
   );
 }
 
-interface ViewSelectProps {
-  activeView: ConsoleView;
+const CHIP = "flex h-[26px] shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs max-sm:h-8 max-sm:px-2.5";
+const CHIP_ON = "border-border bg-muted text-foreground";
+const CHIP_OFF = "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground";
+
+interface ShowProps {
+  group: RunGroup;
+  body: OutputBody;
+  hide?: OutputHide;
+  statsOpen: boolean;
   waiting: boolean;
-  onChange: (view: ConsoleView) => void;
-  // The phone, where the control is the whole of the chrome's first row.
-  fullWidth?: boolean;
-  // The phone's script, a segment in front of the run's three; while it is selected
-  // none of theirs is.
-  code?: { selected: boolean; onSelect: () => void };
+  logFloor: LogFloor;
+  printed: { lines: number; errors: number };
+  onHide: (hide: OutputHide | undefined) => void;
+  onStats: (open: boolean) => void;
+  onLogFloorChange: (floor: LogFloor) => void;
 }
 
 /**
- * The one control that says which of a run's three views is on screen. It is here
- * rather than in the header because the full-screen bar carries it too — a size is
- * not a mode, so taking the screen may not take two thirds of the run with it.
+ * What of the run the output shows. Each control is there only where the run has
+ * what it is about, so a run that only made calls has nothing to choose between. It is
+ * a component because the full-screen bar carries it too: a size is not a mode.
  */
-Console.ViewSelect = function ({ activeView: runView, waiting, onChange, fullWidth, code }: ViewSelectProps) {
-  const segment = fullWidth ? "h-[26px] flex-1 justify-center px-2.5 py-0 text-xs max-sm:min-h-0" : "h-[20px] px-2.5 py-0 text-xs max-sm:min-h-0";
-  const activeView = code?.selected ? undefined : runView;
+Console.Show = function ({ group, body, hide, statsOpen, waiting, logFloor, printed, onHide, onStats, onLogFloorChange }: ShowProps) {
+  const calls = group.calls.length;
   return (
-    <SegmentedControl className={fullWidth ? "flex h-[32px] w-full p-[2px]" : "h-[26px] shrink-0 p-[2px]"} aria-label="Run view">
-      {code && (
-        <SegmentedControl.Button selected={code.selected} className={segment} onClick={code.onSelect} data-testid="console-view-code">
-          Script
-        </SegmentedControl.Button>
+    <div className="ml-auto flex shrink-0 items-center gap-1">
+      {calls > 0 && (
+        <button
+          type="button"
+          data-testid="console-stats-toggle"
+          aria-pressed={statsOpen}
+          aria-label={statsOpen ? "Hide stats" : "Show stats"}
+          title={group.tally.methodLabel}
+          className={cn(CHIP, "@max-[430px]:hidden", statsOpen ? CHIP_ON : CHIP_OFF)}
+          onClick={() => onStats(!statsOpen)}
+        >
+          <Activity size={15} />
+          <span className="font-mono tabular-nums">{calls.toLocaleString()}</span>
+        </button>
       )}
-      {/* "Calls" rather than "Log": a row here is a call and only a call, and
-          "log" is what anyone means by what a script printed — which is now a
-          thing this view can mix in. */}
-      <SegmentedControl.Button selected={activeView === "calls"} className={segment} onClick={() => onChange("calls")} data-testid="console-view-calls">
-        Calls
-      </SegmentedControl.Button>
-      <SegmentedControl.Button
-        selected={activeView === "canvas"}
-        className={cn(segment, "gap-1.5")}
-        onClick={() => onChange("canvas")}
-        data-testid="console-view-canvas"
-      >
-        Canvas
-        {/* One of three chances to notice a parked run before you leave the
-            script — the others are the tail of the log and the run pill. */}
-        {waiting && activeView !== "canvas" && <span data-testid="canvas-badge" className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
-      </SegmentedControl.Button>
-      {/* Always there, and never carrying a count: a run has statistics whether or
-          not anyone shaped it as a test, and a segment that appears once a run is
-          big enough would be a control you have to notice to know exists. */}
-      <SegmentedControl.Button selected={activeView === "stats"} className={segment} onClick={() => onChange("stats")} data-testid="console-view-stats">
-        Stats
-      </SegmentedControl.Button>
-    </SegmentedControl>
+      {choosesOutput(group) && (
+        <>
+          <button
+            type="button"
+            data-testid="console-show-drawn"
+            aria-pressed={hide !== "drawn"}
+            className={cn(CHIP, hide !== "drawn" ? CHIP_ON : CHIP_OFF)}
+            onClick={() => onHide(hide === "drawn" ? undefined : "drawn")}
+          >
+            Drawn
+            {/* A run parked on a question nothing on screen is asking. */}
+            {waiting && hide === "drawn" && <span data-testid="drawn-badge" className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
+          </button>
+          <button
+            type="button"
+            data-testid="console-show-calls"
+            aria-pressed={hide !== "calls"}
+            className={cn(CHIP, hide !== "calls" ? CHIP_ON : CHIP_OFF)}
+            onClick={() => onHide(hide === "calls" ? undefined : "calls")}
+          >
+            Calls
+          </button>
+        </>
+      )}
+      {/* Only there when the run printed something, on the same rule as
+          everything else here: a control over nothing is chrome. */}
+      {body !== "canvas" && printed.lines > 0 && (
+        <Console.LogFloorSelect floor={logFloor} lines={printed.lines} errors={printed.errors} onChange={onLogFloorChange} />
+      )}
+    </div>
   );
 };
 
@@ -568,10 +596,7 @@ Console.LogFloorSelect = function ({
           type="button"
           data-testid="console-log-floor"
           aria-label="Include what the script printed"
-          className={cn(
-            "ml-auto flex h-[26px] shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs @max-[430px]:hidden",
-            active ? "border-border bg-muted text-foreground" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
-          )}
+          className={cn(CHIP, "@max-[430px]:hidden", active ? CHIP_ON : CHIP_OFF)}
         >
           <Logs size={15} />
           <span className="font-mono tabular-nums">{lines}</span>
@@ -603,8 +628,8 @@ interface FullScreenProps {
   group: RunGroup;
   reserveTrafficLights?: boolean;
   now: number;
-  activeView: ConsoleView;
-  onViewChange: (view: ConsoleView) => void;
+  // The header's own, so taking the screen takes nothing of the run with it.
+  controls: React.ReactNode;
   // The command row's own button, rendered here rather than reimplemented, so the two
   // can never disagree about whether the file can run or why it can't.
   runControl?: React.ReactNode;
@@ -615,9 +640,9 @@ interface FullScreenProps {
 /**
  * The run with the whole window. A view state rather than a second window — the run
  * keeps running and the log keeps recording behind it — so the only chrome left is a
- * 40px bar: which script, which run, which view, Run, and the way out.
+ * 40px bar: which script, which run, what of it is shown, Run, and the way out.
  */
-Console.FullScreen = function ({ group, reserveTrafficLights, now, activeView, onViewChange, runControl, onLeave, children }: FullScreenProps) {
+Console.FullScreen = function ({ group, reserveTrafficLights, now, controls, runControl, onLeave, children }: FullScreenProps) {
   const waiting = group.awaiting !== undefined;
   const time = formatClockTime(group.run.startedAt);
   const input = runInputLabel(group.run.input);
@@ -659,7 +684,7 @@ Console.FullScreen = function ({ group, reserveTrafficLights, now, activeView, o
           </span>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-3">
-          <Console.ViewSelect activeView={activeView} waiting={waiting} onChange={onViewChange} />
+          {controls}
           <div className="h-4 w-px bg-border" />
           {/* Running a script again used to mean leaving full screen and coming
               back, which is two gestures around the one thing this screen is

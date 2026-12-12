@@ -1,10 +1,9 @@
 import { TextAlignStart } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "./cn";
-import { Console } from "./Console";
+import { SegmentedControl } from "./components/segmented-control";
 import { consoles } from "./consoles";
 import { snapDrawer } from "./phone";
-import { ConsoleView } from "./runs";
 
 // How far in from the left edge a swipe has to start to open the drawer.
 const EDGE = 24;
@@ -24,6 +23,8 @@ interface DrawerTrack {
   lastTime: number;
   velocity: number;
 }
+
+const SEGMENT = "h-[26px] flex-1 justify-center px-2.5 py-0 text-xs max-sm:min-h-0";
 
 /** What the console is handed on a phone: the one gesture it asks the frame for. */
 export interface PhoneConsole {
@@ -59,7 +60,7 @@ interface PhoneFrameProps {
 
 /**
  * The window under 640px: the sidebar as a drawer under the page, and a page that is
- * the sidebar toggle, where you are and the action, the view under them, and on a script, its code as one more view beside the run's three. The page slides right to show
+ * the sidebar toggle, where you are and the action, the view under them, and on a script, its script and its output as the two halves of one switch. The page slides right to show
  * the drawer, from the toggle or from a swipe at the left edge, and follows the
  * finger while it does.
  */
@@ -119,14 +120,6 @@ export function PhoneFrame({
     seenRequest.current = codeRequest;
     setCode(true);
   }, [codeRequest]);
-
-  const onRunView = useCallback(
-    (view: ConsoleView) => {
-      consoles.setView(fileId, view, Date.now());
-      showRun();
-    },
-    [fileId, showRun],
-  );
 
   const phone = useMemo<PhoneConsole>(() => ({ onShowRun: showRun }), [showRun]);
 
@@ -299,13 +292,16 @@ export function PhoneFrame({
         <div className="relative flex min-h-0 flex-1 flex-col">
           {onScript && (
             <div className="flex h-[44px] shrink-0 items-center px-3">
-              <Console.ViewSelect
-                activeView={file.activeView}
-                waiting={file.selectedGroup?.awaiting !== undefined}
-                onChange={onRunView}
-                fullWidth
-                code={{ selected: code, onSelect: () => setCode(true) }}
-              />
+              <SegmentedControl className="flex h-[32px] w-full p-[2px]" aria-label="Script or output">
+                <SegmentedControl.Button selected={code} className={SEGMENT} onClick={() => setCode(true)} data-testid="phone-script">
+                  Script
+                </SegmentedControl.Button>
+                <SegmentedControl.Button selected={!code} className={cn(SEGMENT, "gap-1.5")} onClick={showRun} data-testid="phone-output">
+                  Output
+                  {/* A run parked on a question the script's side of the switch can't show. */}
+                  {code && file.selectedGroup?.awaiting !== undefined && <span data-testid="output-badge" className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
+                </SegmentedControl.Button>
+              </SegmentedControl>
             </div>
           )}
           {onScript && (

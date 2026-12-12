@@ -42,7 +42,7 @@ import {
   TextBlock,
 } from "./blocks";
 import { RateLimitState } from "./rateLimit";
-import { formatBytes, formatDuration } from "./callFormat";
+import { barFraction, callErrorCode, formatBytes, formatDuration } from "./callFormat";
 import { copyText } from "./clipboard";
 import { readInstant, timeAgo } from "./cellTime";
 import { cn } from "./cn";
@@ -68,15 +68,16 @@ import {
   tableWindow,
   TableView,
 } from "./tableView";
-import { ConsoleItem, FailureNotice, isScriptError, RunGroup } from "./runs";
-import { barHeight, BAR_MAX_HEIGHT, slotsFor, SLOT_WIDTH, StripSlot, TICK_HEIGHT, TICK_WIDTH } from "./runStrip";
+import { ConsoleItem, ConsoleTab, FailureNotice, isScriptError, itemStatus, printedLevel, RunGroup, StreamEntry } from "./runs";
+import { CallPayload, CallRow, LogRow } from "./RunLog";
+import { callDurationMs, callLabel } from "./kaja";
 import { exclusionNote, StatTiles, TileCell } from "./Stats";
 import { formatErrorRate, formatMs, formatRps } from "./statsChart";
 import { Log, LogLevel } from "./server/api";
 
-// What the counts and the label at the end of the strip need before the marks get
-// any room. The strip is what is left of the row after them.
-const STRIP_RESERVE = 160;
+// A call opened where it sits in the stream is read in a box of its own, so the
+// document under it does not move as its payload is walked.
+const STREAM_PAYLOAD_HEIGHT = 320;
 // How long a block a step asked for stays outlined.
 const REVEAL_LIT_MS = 1200;
 
@@ -102,10 +103,14 @@ interface CanvasProps {
   onAnswer: (blockId: string, answers: string[]) => void;
   onCancelAsk: (blockId: string) => void;
   onDecide: (blockId: string, gesture: ApproveGesture) => void;
+  // The run's calls and printed lines among what it drew, where the output shows them.
+  entries?: StreamEntry[];
+  now: number;
+  payload: CallPayloadProps;
+  // Opens a call in the log, which is where one the stream folded away is.
   onSelectCall: (itemId: string) => void;
   onFullScreen?: () => void;
-  // Handed down to a perf block, which is a headline and the way to the page
-  // its charts are on.
+  // Handed down to a perf block, which is a headline and the way to its charts.
   onOpenStats?: () => void;
   // Carried across entering and leaving full-screen, so the way back lands where you
   // left rather than at the top.
@@ -123,13 +128,51 @@ interface CanvasProps {
   onRunScript: (run: CellRun) => void;
 }
 
+export interface CallPayloadProps {
+  activeTab: ConsoleTab;
+  openedStrings: ReadonlySet<string>;
+  onTabChange: (tab: ConsoleTab) => void;
+  onToggleString: (key: string) => void;
+  onRevealVariable: (name: string) => void;
+}
+
+type Piece = { item: ConsoleItem } | { rows: StreamEntry[] };
+
+// Calls in a row are one frame of rows; anything drawn stands on its own.
+function pieces(entries: StreamEntry[]): Piece[] {
+  const list: Piece[] = [];
+  for (const entry of entries) {
+    if (!("folded" in entry) && !entry.item.call && !entry.item.printed) {
+      list.push({ item: entry.item });
+      continue;
+    }
+    const last = list[list.length - 1];
+    if (last && "rows" in last) last.rows.push(entry);
+    else list.push({ rows: [entry] });
+  }
+  return list;
+}
+
+// The colour of the step that made it, so a row here and its step read as one thing.
+function markColor(item: ConsoleItem): string {
+  if (item.block?.kind === "ask" || item.block?.kind === "approve") return "var(--code-number)";
+  return item.block ? "var(--code-string)" : "var(--muted-foreground)";
+}
+
+function Mark({ color, className }: { color: string; className?: string }) {
+  return <span aria-hidden className={cn("size-2.5 shrink-0 rounded-[3px]", className)} style={{ backgroundColor: color }} />;
+}
+
 /**
- * What the run drew, in emission order, and nothing else. A call is not a block and
- * is not drawn as one — the strip above states every call the run made.
+ * What the run drew, in emission order, with its calls among it where the output
+ * shows them.
  */
 export function Canvas({
   group,
   fullScreen,
+  entries,
+  now,
+  payload,
   onAnswer,
   onCancelAsk,
   onDecide,
@@ -145,10 +188,16 @@ export function Canvas({
   onRunScript,
 }: CanvasProps) {
   const unreported = group.unreported;
+  const phone = useMediaQuery(PHONE_QUERY);
+  const all = entries ?? group.drawn.map((item) => ({ item }));
   // The calls a crash happened on are what explains it, so they are read first.
-  const drawn = unreported.length === 0 ? group.drawn : [...group.drawn.filter((item) => !isScriptError(item))];
+  const shown = unreported.length === 0 ? all : all.filter((entry) => "folded" in entry || !isScriptError(entry.item));
   const crashes = unreported.length === 0 ? [] : group.drawn.filter(isScriptError);
   const scroller = useRef<HTMLDivElement>(null);
+  const runId = group.run.id;
+  const [opened, setOpened] = useState<{ runId: string; itemId: string }>();
+  const open = opened?.runId === runId ? opened.itemId : undefined;
+  const toggle = (itemId: string) => setOpened(open === itemId ? undefined : { runId, itemId });
 
   // The same document in another container, so the offset is carried rather than the
   // element.
@@ -164,15 +213,25 @@ export function Canvas({
     };
   }, [scrollRef, fullScreen]);
 
-  // After the offset is restored, so a block asked for is where the canvas ends up.
+  // After the offset is restored, so what was asked for is where the canvas ends up.
   const [lit, setLit] = useState<string>();
   useLayoutEffect(() => {
     const itemId = freshReveal(revealed);
     if (itemId === undefined) return;
     const element = scroller.current;
-    const block = element && [...element.children].find((child) => (child as HTMLElement).dataset.item === itemId);
-    if (!element || !(block instanceof HTMLElement)) return;
-    element.scrollTop += block.getBoundingClientRect().top - element.getBoundingClientRect().top - 12;
+    const target = element?.querySelector(`[data-item="${CSS.escape(itemId)}"]`);
+    const call = group.calls.some((item) => item.id === itemId);
+    // A phone reads a call a level at a time, which is the log's to draw.
+    if (call && (phone || !(target instanceof HTMLElement))) {
+      onSelectCall(itemId);
+      return;
+    }
+    if (!element || !(target instanceof HTMLElement)) return;
+    element.scrollTop += target.getBoundingClientRect().top - element.getBoundingClientRect().top - 12;
+    if (call) {
+      setOpened({ runId, itemId });
+      return;
+    }
     setLit(itemId);
     const timer = setTimeout(() => setLit(undefined), REVEAL_LIT_MS);
     return () => clearTimeout(timer);
@@ -185,9 +244,28 @@ export function Canvas({
   if (group.items.length === 0) {
     return <Canvas.Notice>{group.running ? "Waiting for the first call…" : "This run drew nothing."}</Canvas.Notice>;
   }
-  if (drawn.length === 0 && unreported.length === 0) {
+  if (shown.length === 0 && unreported.length === 0) {
     return <Canvas.Notice>{group.running ? "Nothing drawn yet…" : "This run drew nothing."}</Canvas.Notice>;
   }
+
+  const entry = (item: ConsoleItem) => (
+    <Canvas.Entry
+      item={item}
+      fullScreen={fullScreen}
+      onAnswer={onAnswer}
+      onCancelAsk={onCancelAsk}
+      onDecide={onDecide}
+      onFullScreen={onFullScreen}
+      onOpenStats={onOpenStats}
+      tableViews={tableViews}
+      onTableView={onTableView}
+      onTablePull={onTablePull}
+      onTableCells={onTableCells}
+      onRunScript={onRunScript}
+    />
+  );
+  const slowest = group.stats.slowest;
+  const stale = group.run.stale === true;
 
   return (
     <div
@@ -199,33 +277,77 @@ export function Canvas({
         group.run.stale && "opacity-70",
       )}
     >
-      {drawn.map((item) => (
-        // Blocks keep their full height and the canvas scrolls. Without this a long table
-        // is squeezed to a couple of rows to make the run fit.
-        <div
-          key={item.id}
-          data-item={item.id}
-          className={cn(
-            "shrink-0 rounded-lg outline outline-1 outline-offset-4 transition-[outline-color] duration-500",
-            lit === item.id ? "outline-ring" : "outline-transparent",
-          )}
-        >
-          <Canvas.Entry
-            item={item}
-            fullScreen={fullScreen}
-            onAnswer={onAnswer}
-            onCancelAsk={onCancelAsk}
-            onDecide={onDecide}
-            onFullScreen={onFullScreen}
-            onOpenStats={onOpenStats}
-            tableViews={tableViews}
-            onTableView={onTableView}
-            onTablePull={onTablePull}
-            onTableCells={onTableCells}
-            onRunScript={onRunScript}
-          />
-        </div>
-      ))}
+      {pieces(shown).map((piece) =>
+        "rows" in piece ? (
+          <div key={"folded" in piece.rows[0] ? piece.rows[0].first.id : piece.rows[0].item.id} className="flex shrink-0 items-start gap-2.5">
+            {!fullScreen && <Mark color="var(--code-type)" className="mt-[7px] max-sm:mt-[23px]" />}
+            <div data-testid="canvas-calls" className="min-w-0 flex-1 overflow-hidden rounded-md border border-border bg-card">
+              {piece.rows.map((row) =>
+                "folded" in row ? (
+                  <button
+                    key={row.first.id}
+                    type="button"
+                    data-testid="canvas-calls-folded"
+                    className="flex h-6 w-full items-center px-3 text-left text-muted-foreground hover:bg-accent/50 hover:text-foreground max-sm:h-11 max-sm:pl-4"
+                    onClick={() => onSelectCall(row.first.id)}
+                  >
+                    {row.folded.toLocaleString()} more {row.folded === 1 ? "call" : "calls"}
+                  </button>
+                ) : row.item.call ? (
+                  <div key={row.item.id} data-item={row.item.id}>
+                    <CallRow
+                      id={row.item.id}
+                      name={callLabel(row.item.call)}
+                      timestamp={row.item.timestamp}
+                      loopKey={row.item.key}
+                      status={itemStatus(row.item)}
+                      now={row.item.call.durationMs === undefined ? now : 0}
+                      durationMs={callDurationMs(row.item.call)}
+                      errorCode={callErrorCode(row.item.call)}
+                      fraction={barFraction(callDurationMs(row.item.call), slowest)}
+                      selected={row.item.id === open}
+                      stale={stale}
+                      onSelect={phone ? onSelectCall : toggle}
+                      tall={phone}
+                    />
+                    {row.item.id === open && (
+                      <div className="flex flex-col border-y border-border bg-background" style={{ height: STREAM_PAYLOAD_HEIGHT }}>
+                        <CallPayload item={row.item} expired={false} {...payload} />
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <LogRow
+                    key={row.item.id}
+                    id={row.item.id}
+                    timestamp={row.item.timestamp}
+                    level={printedLevel(row.item)}
+                    message={row.item.logs?.[0]?.message ?? ""}
+                    selected={false}
+                    stale={stale}
+                    onSelect={onSelectCall}
+                    tall={phone}
+                  />
+                ),
+              )}
+            </div>
+          </div>
+        ) : (
+          // Blocks keep their full height and the canvas scrolls. Without this a long table
+          // is squeezed to a couple of rows to make the run fit.
+          <div key={piece.item.id} data-item={piece.item.id} className="flex shrink-0 items-start gap-2.5">
+            {!fullScreen && <Mark color={markColor(piece.item)} className="mt-1" />}
+            <div
+              className={cn(
+                "min-w-0 flex-1 rounded-lg outline outline-1 outline-offset-4 transition-[outline-color] duration-500",
+                lit === piece.item.id ? "outline-ring" : "outline-transparent",
+              )}
+            >
+              {entry(piece.item)}
+            </div>
+          </div>
+        ),
+      )}
       {unreported.map((failure) => (
         <div key={failure.itemId} className="shrink-0">
           <Canvas.Failure failure={failure} onOpen={() => onSelectCall(failure.itemId)} />
@@ -233,105 +355,11 @@ export function Canvas({
       ))}
       {crashes.map((item) => (
         <div key={item.id} className="shrink-0">
-          <Canvas.Entry
-            item={item}
-            fullScreen={fullScreen}
-            onAnswer={onAnswer}
-            onCancelAsk={onCancelAsk}
-            onDecide={onDecide}
-            onFullScreen={onFullScreen}
-            onOpenStats={onOpenStats}
-            tableViews={tableViews}
-            onTableView={onTableView}
-            onTablePull={onTablePull}
-            onTableCells={onTableCells}
-            onRunScript={onRunScript}
-          />
+          {entry(item)}
         </div>
       ))}
     </div>
   );
-}
-
-interface RunStripProps {
-  group: RunGroup;
-  onSelectCall: (itemId: string) => void;
-  // Inside a row something else owns, rather than a row of its own.
-  inline?: boolean;
-}
-
-/**
- * The run's calls as one 28px row under the console header. The mode is decided by
- * the room, not by a count: one tick per call for as long as a tick can still be a
- * tick, and buckets past that.
- */
-Canvas.RunStrip = function ({ group, onSelectCall, inline }: RunStripProps) {
-  const row = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-
-  useLayoutEffect(() => {
-    const element = row.current;
-    if (!element) return;
-    const measure = () => setWidth(element.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  const slots = slotsFor(width - STRIP_RESERVE);
-  const view = group.strip.view(slots);
-  const slowest = group.stats.slowest;
-  const calls = group.strip.calls;
-  const failures = group.strip.failures;
-  const label = group.strip.methodLabel;
-
-  return (
-    <div
-      ref={row}
-      data-testid="run-strip"
-      className={cn("@container flex items-center gap-2 font-mono text-xs", inline ? "min-w-0 flex-1" : "h-[28px] shrink-0 border-b border-border px-3")}
-    >
-      {view.slots.length > 0 && (
-        <span
-          className={cn("flex min-w-0 shrink overflow-hidden", view.mode === "bars" && "items-end")}
-          style={{ gap: SLOT_WIDTH - TICK_WIDTH, height: BAR_MAX_HEIGHT }}
-        >
-          {view.slots.map((slot) => (
-            <button
-              key={slot.itemId}
-              type="button"
-              data-testid="run-strip-slot"
-              className={cn(
-                "block shrink-0 rounded-sm hover:bg-foreground/60",
-                slot.failures > 0 ? "bg-destructive/70" : slot.calls === 0 ? "bg-muted-foreground/30" : "bg-muted-foreground/60",
-              )}
-              style={{ width: TICK_WIDTH, height: view.mode === "ticks" ? TICK_HEIGHT : barHeight(slot.slowest, slowest) }}
-              title={slotTitle(slot)}
-              aria-label={slotTitle(slot)}
-              onClick={() => onSelectCall(slot.itemId)}
-            />
-          ))}
-        </span>
-      )}
-      <span className="shrink-0 whitespace-nowrap text-muted-foreground">
-        {calls.toLocaleString()} {calls === 1 ? "call" : "calls"}
-      </span>
-      {failures > 0 && <span className="shrink-0 whitespace-nowrap text-destructive">{failures.toLocaleString()} failed</span>}
-      {label && <span className="ml-auto min-w-0 truncate text-muted-foreground @max-[420px]:hidden">{label}</span>}
-    </div>
-  );
-};
-
-// One call names itself; a bucket says how many it holds and how slow the slowest
-// of them was, which is the whole reason it has a height.
-function slotTitle(slot: StripSlot): string {
-  const duration = formatDuration(slot.slowest > 0 ? slot.slowest : undefined);
-  if (slot.method !== undefined) return [slot.method, duration].filter(Boolean).join(" · ");
-  const parts = [`${slot.calls.toLocaleString()} calls`];
-  if (duration) parts.push(`slowest ${duration}`);
-  if (slot.failures > 0) parts.push(`${slot.failures} failed`);
-  return parts.join(" · ");
 }
 
 Canvas.Notice = function ({ children }: { children: React.ReactNode }) {
