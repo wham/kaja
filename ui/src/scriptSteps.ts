@@ -21,6 +21,8 @@ export interface StepPart {
   end?: number;
   // The request field a computed name is sent as, which is where a run says what it was.
   key?: string;
+  // Where the property a request's field is written as starts, which is what removing it takes out.
+  property?: number;
 }
 
 export interface Step {
@@ -476,12 +478,12 @@ function requestParts(node: Node, reading: Reading, prefix: string): StepPart[] 
     if (key === undefined) continue;
     const value = unwrap(member.value);
     if (value.type === "Identifier" && value.name === key) {
-      parts.push({ role: "name", text: prefix + key, key: prefix + key });
+      parts.push({ role: "name", text: prefix + key, key: prefix + key, property: member.start! });
     } else if (value.type === "ObjectExpression") {
       parts.push(...requestParts(value, reading, `${prefix}${key}.`));
     } else {
       const part = valuePart(value, reading);
-      parts.push({ role: "label", text: prefix + key }, part.role === "name" ? { ...part, key: prefix + key } : part);
+      parts.push({ role: "label", text: prefix + key, property: member.start! }, part.role === "name" ? { ...part, key: prefix + key } : part);
     }
   }
   return parts;

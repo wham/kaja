@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { IMessageType, ScalarType } from "@protobuf-ts/runtime";
 import { App } from "./apps";
-import { addableFields, addField, callsTakingFields, removeField } from "./requestFields";
+import { addableFields, addField, callsTakingFields, removeField, writtenFields } from "./requestFields";
 
 function messageType(typeName: string, fields: any[]): IMessageType<any> {
   return {
@@ -110,11 +110,19 @@ describe("removeField", () => {
   const code = `${head}Issues.List({ owner: "wham", perPage: 30, filter: { milestone: "v1" } });\n`;
 
   it("takes the property and the comma that went with it", () => {
-    expect(removeField(code, code.indexOf('"wham"'))).toBe(`${head}Issues.List({ perPage: 30, filter: { milestone: "v1" } });\n`);
-    expect(removeField(`${head}Issues.List({ owner: "wham", perPage: 30 });\n`, code.indexOf("30"))).toBe(`${head}Issues.List({ owner: "wham" });\n`);
+    expect(removeField(code, code.indexOf("owner"))).toBe(`${head}Issues.List({ perPage: 30, filter: { milestone: "v1" } });\n`);
+    expect(removeField(`${head}Issues.List({ owner: "wham", perPage: 30 });\n`, code.indexOf("perPage"))).toBe(`${head}Issues.List({ owner: "wham" });\n`);
+  });
+
+  it("takes a field whose value is computed, and a whole object", () => {
+    const computed = `${head}Issues.List({ owner, perPage: pages * 2, filter: { milestone: "v1" } });\n`;
+    expect(writtenFields(computed, call).map((field) => field.name)).toEqual(["owner", "perPage", "filter"]);
+    const [owner, , whole] = writtenFields(computed, call);
+    expect(removeField(computed, owner.property)).toBe(`${head}Issues.List({ perPage: pages * 2, filter: { milestone: "v1" } });\n`);
+    expect(removeField(computed, whole.property)).toBe(`${head}Issues.List({ owner, perPage: pages * 2 });\n`);
   });
 
   it("leaves an object it emptied", () => {
-    expect(removeField(code, code.indexOf('"v1"'))).toBe(`${head}Issues.List({ owner: "wham", perPage: 30, filter: {} });\n`);
+    expect(removeField(code, code.indexOf("milestone"))).toBe(`${head}Issues.List({ owner: "wham", perPage: 30, filter: {} });\n`);
   });
 });

@@ -161,14 +161,32 @@ function startingValue(field: FieldInfo, app: App, imports: Imports): string {
   return defaultFieldValue(field, app.sources, imports);
 }
 
-/** The code without the property whose value is written at `value`. */
-export function removeField(code: string, value: number): string | undefined {
+/** The properties the call at `call` writes its request with, computed ones included. */
+export function writtenFields(code: string, call: number): { name: string; property: number }[] {
+  const file = parseScript(code);
+  if (!file) return [];
+  let written: { name: string; property: number }[] = [];
+  walk(file.program, (node) => {
+    if (!isCall(node) || node.start !== call) return;
+    const argument = node.arguments[0] as Node | undefined;
+    const object = argument && unwrap(argument);
+    if (object?.type !== "ObjectExpression") return;
+    written = object.properties.flatMap((member) => {
+      const name = member.type === "ObjectProperty" && !member.computed ? keyName(member.key) : undefined;
+      return name === undefined ? [] : [{ name, property: member.start! }];
+    });
+  });
+  return written;
+}
+
+/** The code without the property written at `property`. */
+export function removeField(code: string, property: number): string | undefined {
   const file = parseScript(code);
   if (!file) return undefined;
   let removed: string | undefined;
   walk(file.program, (node) => {
     if (removed !== undefined || node.type !== "ObjectExpression") return;
-    const index = node.properties.findIndex((member) => member.type === "ObjectProperty" && unwrap(member.value as Node).start === value);
+    const index = node.properties.findIndex((member) => member.type === "ObjectProperty" && member.start === property);
     if (index === -1) return;
     const member = node.properties[index];
     const next = node.properties[index + 1];
