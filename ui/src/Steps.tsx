@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { App, Method } from "./apps";
 import { callErrorCode, dotClass, formatDuration } from "./callFormat";
 import { cn } from "./cn";
 import { PLAIN_TEXT } from "./components/input";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./components/dropdown-menu";
 import { Spinner } from "./components/spinner";
 import { consoles } from "./consoles";
 import { callDurationMs } from "./kaja";
 import { methodTag } from "./phone";
+import { addableFields, addField, callsTakingFields, fieldKind, opens, removeField } from "./requestFields";
 import { controlFor, RequestValue, requestValues, TextControl, ValueControl } from "./requestValues";
 import { ConsoleItem, itemStatus, RunGroup, worstStatus } from "./runs";
 import { hasSteps, Marks, readMarks, readSteps, Step, StepKind, StepPart } from "./scriptSteps";
@@ -52,7 +55,8 @@ const TOKEN = "inline-flex h-5 max-w-full items-center rounded px-1.5 font-mono 
 
 /**
  * A script as the steps it takes. It is read off the buffer and writes back only the
- * literal a value was changed in, so the file stays the one thing that is true.
+ * literal a value was changed in and the property a field was added or removed as, so
+ * the file stays the one thing that is true.
  */
 export function Steps({ buffer, fileId, apps, readOnly, active, origin, onEdit, onShowCode, onContentHeight }: StepsProps) {
   const [reading, setReading] = useState<Reading>(() => ({ code: buffer.getValue(), steps: readSteps(buffer.getValue()) ?? [] }));
@@ -85,18 +89,34 @@ export function Steps({ buffer, fileId, apps, readOnly, active, origin, onEdit, 
     return byStart;
   }, [reading.code, apps, readOnly]);
 
-  const write = useCallback(
-    (value: RequestValue, written: string) => {
+  const takesFields = useMemo(() => (readOnly ? new Set<number>() : callsTakingFields(reading.code, apps)), [reading.code, apps, readOnly]);
+  // Where the value of a field just added is written, which is the one that opens to be typed.
+  const [fresh, setFresh] = useState<number>();
+
+  const rewrite = useCallback(
+    (next: string | undefined) => {
       // The steps are a reading of one text, and only that text has these offsets.
-      if (buffer.getValue() !== reading.code) return;
-      const next = reading.code.slice(0, value.start) + written + reading.code.slice(value.end);
-      if (next === reading.code) return;
+      if (next === undefined || buffer.getValue() !== reading.code || next === reading.code) return false;
       buffer.setValue(next, origin);
       read();
       onEdit();
+      return true;
     },
     [buffer, reading.code, origin, read, onEdit],
   );
+  const write = useCallback(
+    (value: RequestValue, written: string) => void rewrite(reading.code.slice(0, value.start) + written + reading.code.slice(value.end)),
+    [rewrite, reading.code],
+  );
+  const add = useCallback(
+    (call: number, path: string[]) => {
+      const added = addField(reading.code, apps, call, path);
+      if (added && rewrite(added.code)) setFresh(added.at);
+    },
+    [rewrite, reading.code, apps],
+  );
+  const remove = useCallback((value: RequestValue) => void rewrite(removeField(reading.code, value.start)), [rewrite, reading.code]);
+  const freshOpened = useCallback(() => setFresh(undefined), []);
 
   const contentRef = useRef<HTMLDivElement>(null);
   const reportHeight = useRef(onContentHeight);
@@ -156,7 +176,21 @@ export function Steps({ buffer, fileId, apps, readOnly, active, origin, onEdit, 
         }
       : undefined;
 
-  const context: Context = { code: reading.code, apps, values, opened, toggle, write, onShowCode, ran };
+  const context: Context = {
+    code: reading.code,
+    apps,
+    values,
+    takesFields,
+    fresh,
+    opened,
+    toggle,
+    write,
+    add,
+    remove,
+    onFreshOpened: freshOpened,
+    onShowCode,
+    ran,
+  };
 
   return (
     <div className="min-h-0 flex-1 overflow-auto bg-background" data-testid="script-steps">
@@ -191,9 +225,14 @@ interface Context {
   code: string;
   apps: App[];
   values: Map<number, RequestValue>;
+  takesFields: Set<number>;
+  fresh?: number;
   opened: Set<string>;
   toggle: (key: string) => void;
   write: (value: RequestValue, written: string) => void;
+  add: (call: number, path: string[]) => void;
+  remove: (value: RequestValue) => void;
+  onFreshOpened: () => void;
   onShowCode: (offset?: number) => void;
   ran?: Ran;
 }
@@ -259,16 +298,7 @@ function StepRow({ step, context }: { step: Step; context: Context }) {
     <div data-step={step.kind}>
       <div
         data-shown={shown || undefined}
-        className={cn(
-          "relative -mx-2 flex items-start gap-2.5 rounded-md px-2 py-1.5",
-          lead && "cursor-pointer hover:bg-muted/60",
-          shown && "bg-muted/60",
-          unreached && "opacity-50",
-        )}
-        onClick={(event) => {
-          // A value being edited, a row of code being opened and a pass being picked are their own gestures.
-          if (lead && !(event.target as HTMLElement).closest("button, select, input")) ran?.reveal(lead);
-        }}
+        className={cn("relative -mx-2 flex items-start gap-2.5 rounded-md px-2 py-1.5", shown && "bg-muted/60", unreached && "opacity-50")}
       >
         <span
           className={cn(
@@ -317,6 +347,9 @@ function StepRow({ step, context }: { step: Step; context: Context }) {
           {step.parts.map((part, index) => (
             <Part key={index} part={part} context={context} sent={sent} />
           ))}
+          {step.kind === "call" && step.at !== undefined && context.takesFields.has(step.at) && (
+            <AddField call={step.at} title={step.title} context={context} />
+          )}
         </div>
         {step.result && (
           <span
@@ -395,7 +428,10 @@ function Verdict({ items, onOpen }: { items: ConsoleItem[]; onOpen: () => void }
       onClick={onOpen}
       aria-label="Show in the console"
       data-testid="step-verdict"
-      className={cn(VERDICT, "max-w-[45%] rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring")}
+      className={cn(
+        VERDICT,
+        "-my-px max-w-[45%] rounded-md border border-border py-0.5 pl-2 pr-1.5 text-muted-foreground outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5",
+      )}
     >
       {status === "pending" && !waiting ? (
         <Spinner className="size-3 shrink-0" />
@@ -408,6 +444,7 @@ function Verdict({ items, onOpen }: { items: ConsoleItem[]; onOpen: () => void }
         </span>
       )}
       {failed > 0 && <span className="text-destructive">{failed.toLocaleString()} failed</span>}
+      <ChevronRight className="size-3 shrink-0" />
     </button>
   );
 }
@@ -504,14 +541,123 @@ function Part({ part, context, sent }: { part: StepPart; context: Context; sent?
       </span>
     );
   }
-  return <ValueToken text={part.text} label={value.key} control={control} onWrite={(written) => context.write(value, written)} />;
+  return (
+    <ValueToken
+      text={part.text}
+      label={value.key}
+      control={control}
+      fresh={context.fresh === value.start}
+      onFreshOpened={context.onFreshOpened}
+      onWrite={(written) => context.write(value, written)}
+    />
+  );
+}
+
+/**
+ * What the call could still send, a level at a time, and the way to take a value out
+ * again. A message is walked into rather than added, so only a field somebody picked is written.
+ */
+function AddField({ call, title, context }: { call: number; title: string; context: Context }) {
+  const [path, setPath] = useState<string[]>([]);
+  return (
+    <DropdownMenu onOpenChange={(open: boolean) => open && setPath([])}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Add a field to ${title}`}
+          data-testid="step-add-field"
+          className={cn(
+            TOKEN,
+            "border border-dashed border-muted-foreground/50 px-1 text-muted-foreground outline-none hover:border-solid hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:px-2",
+          )}
+        >
+          <Plus className="size-3 max-sm:size-3.5" />
+        </button>
+      </DropdownMenuTrigger>
+      {/* The field a pick adds takes the focus, which the trigger would otherwise take back. */}
+      <DropdownMenuContent align="start" finalFocus={false} className="max-h-[min(24rem,70vh)] min-w-[16rem] overflow-y-auto">
+        <AddFieldItems call={call} title={title} path={path} onPath={setPath} context={context} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const MENU_HEAD = "px-2 py-1.5 text-xs text-muted-foreground max-sm:px-4 max-sm:py-2 max-sm:text-[13px]";
+
+function AddFieldItems({
+  call,
+  title,
+  path,
+  onPath,
+  context,
+}: {
+  call: number;
+  title: string;
+  path: string[];
+  onPath: (path: string[]) => void;
+  context: Context;
+}) {
+  const fields = addableFields(context.code, context.apps, call, path);
+  const written = path.length === 0 ? [...context.values.values()].filter((value) => value.call === call) : [];
+  return (
+    <>
+      {path.length === 0 ? (
+        <div className={MENU_HEAD}>Add to {title}</div>
+      ) : (
+        <DropdownMenuItem closeOnClick={false} onSelect={() => onPath(path.slice(0, -1))} className="text-muted-foreground">
+          <ChevronLeft className="size-3.5" />
+          <span className="font-mono text-[13px] max-sm:text-[15px]">{path.join(".")}</span>
+        </DropdownMenuItem>
+      )}
+      {fields.length === 0 && <div className={MENU_HEAD}>Every field is written.</div>}
+      {fields.map((field) => {
+        const walked = opens(field);
+        return (
+          <DropdownMenuItem
+            key={field.localName}
+            closeOnClick={!walked}
+            onSelect={() => (walked ? onPath([...path, field.localName]) : context.add(call, [...path, field.localName]))}
+          >
+            <span className="flex-1 truncate font-mono text-[13px] max-sm:text-[15px]">{field.localName}</span>
+            <span className="text-xs text-muted-foreground max-sm:text-[13px]">{fieldKind(field)}</span>
+            {walked && <ChevronRight className="size-3.5 text-muted-foreground" />}
+          </DropdownMenuItem>
+        );
+      })}
+      {written.length > 0 && <DropdownMenuSeparator />}
+      {written.map((value) => (
+        <DropdownMenuItem key={value.start} variant="danger" onSelect={() => context.remove(value)}>
+          <span className="truncate">
+            Remove <span className="font-mono text-[13px] max-sm:text-[15px]">{value.key}</span>
+          </span>
+        </DropdownMenuItem>
+      ))}
+    </>
+  );
 }
 
 const OTHER = "\u0000other";
 
-function ValueToken({ text, label, control, onWrite }: { text: string; label: string; control: ValueControl; onWrite: (written: string) => void }) {
-  const [typing, setTyping] = useState(false);
+function ValueToken({
+  text,
+  label,
+  control,
+  fresh,
+  onFreshOpened,
+  onWrite,
+}: {
+  text: string;
+  label: string;
+  control: ValueControl;
+  fresh: boolean;
+  onFreshOpened: () => void;
+  onWrite: (written: string) => void;
+}) {
+  const [typing, setTyping] = useState(fresh && control.kind !== "choice");
   const field: TextControl | undefined = control.kind === "choice" ? control.other : control;
+  useEffect(() => {
+    if (fresh) onFreshOpened();
+  }, [fresh, onFreshOpened]);
 
   if (typing && field) {
     return (
