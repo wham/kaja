@@ -12,6 +12,7 @@
 - Don't commit changes to `kaja.json`.
 - Use past tense in pull request titles and commit messages ("Fix bug" → "Fixed bug").
 - **A pull request description is one paragraph, one or two sentences**, saying what changed and why. Nothing else goes in it: no heading, no bullet list, no test plan, no account of what was verified, and no second paragraph. The reasoning belongs in the commit message, which is the long-form one — a description that summarises it is the same text twice.
+- **A UI idea comes as rendered mocks, of both frames.** Anything proposed that touches what a screen looks like is shown as a picture of the desktop and a picture of the phone, never prose alone and never one frame: every view body is drawn in both, and an idea that only works in one is not finished.
 - Use capitalized "Kaja" for user-facing labels; lowercase "kaja" for code, commands and paths.
 - Don't reference specific example services (names of APIs used to reproduce a bug) in code, comments, or tests — they are just random examples.
 
