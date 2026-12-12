@@ -33,6 +33,13 @@ itself** — an OpenAPI document's URL, a gRPC server's address, an MCP endpoint
 hand it straight to `add_app`**, which probes it before writing anything. Reach
 for `inspect_api` first only when you found the address yourself and aren't sure
 what answers there — a guessed spec path, a host that may or may not reflect.
+**When the API publishes itself more than one way** — an MCP server beside a
+GraphQL endpoint, an OpenAPI document beside a gRPC server — **ask the user
+which one to add before you call `add_app`**, naming each with what it is good
+for: an MCP server's tools are a handful of coarse actions written for an agent,
+while a GraphQL schema, an OpenAPI document or a gRPC service is the whole API,
+every field and operation of it. Which one a person wants is theirs to say, and
+the form you open commits them to one.
 Either way Kaja fetches and reads the document itself and reports its servers,
 its security schemes and how many operations it has, so downloading or grepping
 a spec yourself is work Kaja is about to do, and once the

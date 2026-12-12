@@ -262,6 +262,8 @@ func allToolDefinitions() []map[string]interface{} {
 				"a credential sent somewhere unusual (an API key as the basic-auth username), where in its dashboard a key is made. Put what you learn in hints, " +
 				"one per field, which the form shows beside that field while the user fills it in. " +
 				"Ask the user for anything that is not a secret - which tenant or region, which server - before you call, so the form has less left in it. " +
+				"When the API publishes itself more than one way - an MCP server beside a GraphQL endpoint, an OpenAPI document beside a gRPC server - ask the user which to add before you call, " +
+				"saying what each is good for: an MCP server is a few coarse tools written for an agent, the others are the whole API. " +
 				"Never ask the user for a token or password yourself: name a `${VARIABLE}` in its place, or leave it out and let the form take it. " +
 				"When the user handed you the address or you are sure what it is, call add_app directly; use inspect_api first only for an address you found yourself and are not sure of. " + appDraftNote,
 			"inputSchema": obj(map[string]interface{}{
