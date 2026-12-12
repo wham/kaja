@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { App, Method } from "./apps";
 import { callErrorCode, dotClass, formatDuration } from "./callFormat";
 import { cn } from "./cn";
@@ -9,7 +9,7 @@ import { Spinner } from "./components/spinner";
 import { consoles } from "./consoles";
 import { callDurationMs } from "./kaja";
 import { methodTag } from "./phone";
-import { addableFields, addField, callsTakingFields, fieldKind, opens, removeField } from "./requestFields";
+import { addableFields, addField, callsTakingFields, fieldKind, opens, removeField, writtenFields } from "./requestFields";
 import { controlFor, RequestValue, requestValues, TextControl, ValueControl } from "./requestValues";
 import { ConsoleItem, itemStatus, RunGroup, worstStatus } from "./runs";
 import { hasSteps, Marks, readMarks, readSteps, Step, StepKind, StepPart } from "./scriptSteps";
@@ -115,7 +115,7 @@ export function Steps({ buffer, fileId, apps, readOnly, active, origin, onEdit, 
     },
     [rewrite, reading.code, apps],
   );
-  const remove = useCallback((value: RequestValue) => void rewrite(removeField(reading.code, value.start)), [rewrite, reading.code]);
+  const remove = useCallback((property: number) => void rewrite(removeField(reading.code, property)), [rewrite, reading.code]);
   const freshOpened = useCallback(() => setFresh(undefined), []);
 
   const contentRef = useRef<HTMLDivElement>(null);
@@ -182,6 +182,7 @@ export function Steps({ buffer, fileId, apps, readOnly, active, origin, onEdit, 
     values,
     takesFields,
     fresh,
+    editable: !readOnly,
     opened,
     toggle,
     write,
@@ -231,7 +232,8 @@ interface Context {
   toggle: (key: string) => void;
   write: (value: RequestValue, written: string) => void;
   add: (call: number, path: string[]) => void;
-  remove: (value: RequestValue) => void;
+  remove: (property: number) => void;
+  editable: boolean;
   onFreshOpened: () => void;
   onShowCode: (offset?: number) => void;
   ran?: Ran;
@@ -345,7 +347,7 @@ function StepRow({ step, context }: { step: Step; context: Context }) {
             </span>
           )}
           {step.parts.map((part, index) => (
-            <Part key={index} part={part} context={context} sent={sent} />
+            <Part key={index} part={part} context={context} sent={sent} removable={step.kind === "call" && context.editable} />
           ))}
           {step.kind === "call" && step.at !== undefined && context.takesFields.has(step.at) && (
             <AddField call={step.at} title={step.title} context={context} />
@@ -519,7 +521,8 @@ function PassStrip({ passes, picked, onPick }: { passes: LoopPass[]; picked: num
 const PASS_BUTTON =
   "flex size-5 items-center justify-center rounded border border-border text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 max-sm:size-7";
 
-function Part({ part, context, sent }: { part: StepPart; context: Context; sent?: unknown }) {
+function Part({ part, context, sent, removable }: { part: StepPart; context: Context; sent?: unknown; removable: boolean }) {
+  if (part.role === "label" && removable && part.property !== undefined) return <FieldName part={part} context={context} />;
   if (part.role === "label") return <span className="text-xs leading-5 text-muted-foreground max-sm:text-[13px] max-sm:leading-7">{part.text}</span>;
   if (part.role === "name") {
     const was = part.key !== undefined && sent !== undefined ? sentValue(sent, part.key) : undefined;
@@ -598,7 +601,7 @@ function AddFieldItems({
   context: Context;
 }) {
   const fields = addableFields(context.code, context.apps, call, path);
-  const written = path.length === 0 ? [...context.values.values()].filter((value) => value.call === call) : [];
+  const written = path.length === 0 ? writtenFields(context.code, call) : [];
   return (
     <>
       {path.length === 0 ? (
@@ -625,14 +628,39 @@ function AddFieldItems({
         );
       })}
       {written.length > 0 && <DropdownMenuSeparator />}
-      {written.map((value) => (
-        <DropdownMenuItem key={value.start} variant="danger" onSelect={() => context.remove(value)}>
+      {written.map((field) => (
+        <DropdownMenuItem key={field.property} variant="danger" onSelect={() => context.remove(field.property)}>
           <span className="truncate">
-            Remove <span className="font-mono text-[13px] max-sm:text-[15px]">{value.key}</span>
+            Remove <span className="font-mono text-[13px] max-sm:text-[15px]">{field.name}</span>
           </span>
         </DropdownMenuItem>
       ))}
     </>
+  );
+}
+
+/** A field's name is the way to take the field out, beside its value being the way to change it. */
+function FieldName({ part, context }: { part: StepPart; context: Context }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          data-testid="step-field-name"
+          className="rounded text-xs leading-5 text-muted-foreground underline decoration-muted-foreground/40 decoration-dotted underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[13px] max-sm:leading-7"
+        >
+          {part.text}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuItem variant="danger" onSelect={() => context.remove(part.property!)}>
+          <Trash2 className="size-3.5 max-sm:size-[18px]" />
+          <span className="truncate">
+            Remove <span className="font-mono text-[13px] max-sm:text-[15px]">{part.text}</span>
+          </span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
