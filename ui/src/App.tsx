@@ -126,7 +126,7 @@ import { onBrowserValuesChanged, storedValues } from "./browserValues";
 import { appVariableUses, missingByApp, missingVariables } from "./variableUsage";
 import { flushPersistedWrites, getPersistedValue, setPersistedValue } from "./storage";
 import { Start } from "./Start";
-import { AppReference } from "./AppReference";
+import { AppPage } from "./AppPage";
 import { desktop, emitWailsEvent, isIOSApp, isWailsEnvironment, onWailsEvent, setWindowBackground, setWindowTitle } from "./wails";
 import {
   canWriteScripts,
@@ -2935,11 +2935,18 @@ export function App() {
         />
       )}
       {view.type === "app" && (
-        <AppReference
+        <AppPage
           appName={view.appName}
           app={apps.find((app) => app.configuration.name === view.appName)}
+          apps={apps}
+          scripts={scripts}
+          drafts={drafts}
+          runningFiles={runningFiles}
+          active={view.id === currentView?.id}
           agentReady={mcpBandState === "running" || mcpBandState === "active"}
-          onDraft={(method, service, app) => void onMethodSelect(method, service, app)}
+          onConnectAgentClick={mcpControl ? onMcpClick : undefined}
+          onOpenScript={(script) => void onScriptSelect(script)}
+          onOpenDraft={onDraftSelect}
           onRecompile={onRecompile}
           phone={isPhone}
         />

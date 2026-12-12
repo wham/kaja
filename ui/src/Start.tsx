@@ -92,7 +92,7 @@ export function Start({
               <ScriptCard
                 key={script.path}
                 script={script}
-                shape={shapes.get(script.path)}
+                shape={shapes?.get(script.path)}
                 apps={apps}
                 running={runningFiles.has(script.path)}
                 onOpen={() => onOpenScript(script)}
@@ -105,11 +105,15 @@ export function Start({
   );
 }
 
-function useScriptShapes(scripts: Script[]): Map<string, ScriptShape> {
-  const [shapes, setShapes] = useState<Map<string, ScriptShape>>(new Map());
+// Undefined until the scripts have been read, which is not the same as none of them parsing.
+export function useScriptShapes(scripts: Script[]): Map<string, ScriptShape> | undefined {
+  const [shapes, setShapes] = useState<Map<string, ScriptShape>>();
   const key = scripts.map((script) => script.path).join("\n");
   useEffect(() => {
-    if (scripts.length === 0) return;
+    if (scripts.length === 0) {
+      setShapes(new Map());
+      return;
+    }
     let current = true;
     void Promise.all(
       scripts.map(async (script) => {
@@ -129,7 +133,19 @@ function useScriptShapes(scripts: Script[]): Map<string, ScriptShape> {
   return shapes;
 }
 
-function ScriptCard({ script, shape, apps, running, onOpen }: { script: Script; shape?: ScriptShape; apps: App[]; running: boolean; onOpen: () => void }) {
+export function ScriptCard({
+  script,
+  shape,
+  apps,
+  running,
+  onOpen,
+}: {
+  script: Script;
+  shape?: ScriptShape;
+  apps: App[];
+  running: boolean;
+  onOpen: () => void;
+}) {
   const kind = shape ? KINDS[shape.kind] : undefined;
   const Icon = kind?.icon;
   return (
