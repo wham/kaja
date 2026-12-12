@@ -8,10 +8,11 @@ import { Dialog } from "./components/dialog";
 import { Button } from "./components/button";
 import { FormControl } from "./components/form-control";
 import { IconButton } from "./components/icon-button";
+import { SimpleTooltip } from "./components/tooltip";
 import { Checkbox } from "./components/checkbox";
 import { Input } from "./components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/select";
-import { Braces, FileCode, Folder, FolderOpen, Keyboard, PenLine, Plug, Plus, Save as SaveIcon, TriangleAlert, X } from "lucide-react";
+import { Braces, Columns2, FileCode, Folder, FolderOpen, Keyboard, PenLine, Plug, Plus, Rows2, Save as SaveIcon, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "./cn";
 import { CommandRow } from "./CommandRow";
@@ -3154,8 +3155,6 @@ export function App() {
                 fileActions={fileActions}
                 action={action}
                 editorWidth={isHorizontalLayout ? editorWidth : undefined}
-                layout={editorLayout}
-                onToggleLayout={onToggleEditorLayout}
               />
               <div style={{ flex: 1, display: "flex", flexDirection: isHorizontalLayout ? "row" : "column", minHeight: 0 }}>
                 <div
@@ -3205,6 +3204,19 @@ export function App() {
                         present={present}
                         onPresented={() => setPresent(undefined)}
                         runControl={runButton}
+                        layoutControl={
+                          <SimpleTooltip text={editorLayout === "vertical" ? "Side-by-side layout" : "Top-bottom layout"}>
+                            <IconButton
+                              icon={editorLayout === "vertical" ? Columns2 : Rows2}
+                              aria-label={editorLayout === "vertical" ? "Switch to side-by-side layout" : "Switch to top-bottom layout"}
+                              onClick={onToggleEditorLayout}
+                              size="sm"
+                              variant="ghost"
+                              className="h-6 w-6 rounded-md hover:bg-accent hover:text-foreground"
+                              tooltip="none"
+                            />
+                          </SimpleTooltip>
+                        }
                       />
                     </div>
                   </>
