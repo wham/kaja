@@ -1,4 +1,4 @@
-import { Columns2, PanelLeftClose, PanelLeftOpen, Rows2 } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "./cn";
 import { IconButton } from "./components/icon-button";
 import { SimpleTooltip } from "./components/tooltip";
@@ -23,12 +23,10 @@ interface CommandRowProps {
   // same x, so the action lands at the editor's own corner rather than the
   // window's, which on a wide screen is a long way from the code it runs.
   editorWidth?: number;
-  layout: "vertical" | "horizontal";
-  onToggleLayout: () => void;
 }
 
 // One 40px row instead of a top bar and a tab strip: sidebar toggle · finder ·
-// the file's own save/discard · spacer · action · hairline · layout. Nothing
+// the file's own save/discard · spacer · action. Nothing
 // else may be added to it — new controls go on the band of the sidebar section
 // they are about, or in the console header.
 //
@@ -42,17 +40,7 @@ interface CommandRowProps {
 // console header's do: the keyboard hint on Run first, there being no keyboard
 // on the screen this narrows for. The finder truncates through all of it,
 // because with the sidebar collapsed it is the only thing saying where you are.
-export function CommandRow({
-  leftInset,
-  sidebarCollapsed,
-  onToggleSidebar,
-  finder,
-  fileActions,
-  action,
-  editorWidth,
-  layout,
-  onToggleLayout,
-}: CommandRowProps) {
+export function CommandRow({ leftInset, sidebarCollapsed, onToggleSidebar, finder, fileActions, action, editorWidth }: CommandRowProps) {
   const sidebarKey = useShortcutLabel("toggleSidebar");
   const sidebarHint = sidebarKey === "" ? "" : ` (${sidebarKey})`;
   const split = editorWidth !== undefined;
@@ -63,7 +51,7 @@ export function CommandRow({
       style={{ "--wails-draggable": "drag" } as React.CSSProperties}
     >
       <div
-        className={cn("flex min-w-0 items-center gap-2 pr-3", !split && "flex-1 pr-2")}
+        className={cn("flex min-w-0 items-center gap-2 pr-3", !split && "flex-1")}
         style={{ paddingLeft: leftInset, width: editorWidth } as React.CSSProperties}
       >
         {/* The left side is what may shrink, and the finder inside it is what
@@ -85,30 +73,11 @@ export function CommandRow({
           {fileActions}
         </div>
         {action && (
-          <div className="flex shrink-0 items-center gap-2" style={{ "--wails-draggable": "no-drag" } as React.CSSProperties}>
+          <div className="flex shrink-0 items-center" style={{ "--wails-draggable": "no-drag" } as React.CSSProperties}>
             {action}
-            {!split && <Hairline />}
           </div>
         )}
       </div>
-      <div className={cn("flex shrink-0 items-center pr-3", split && "flex-1 justify-end")}>
-        <SimpleTooltip text={layout === "vertical" ? "Side-by-side layout" : "Top-bottom layout"} side="bottom">
-          <IconButton
-            icon={layout === "vertical" ? Columns2 : Rows2}
-            aria-label={layout === "vertical" ? "Switch to side-by-side layout" : "Switch to top-bottom layout"}
-            onClick={onToggleLayout}
-            size="sm"
-            variant="ghost"
-            className="size-[26px]"
-            style={{ "--wails-draggable": "no-drag" } as React.CSSProperties}
-            tooltip="none"
-          />
-        </SimpleTooltip>
-      </div>
     </div>
   );
-}
-
-function Hairline({ className }: { className?: string }) {
-  return <div className={cn("h-[14px] w-px shrink-0 bg-border", className)} />;
 }

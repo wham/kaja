@@ -87,6 +87,9 @@ interface ConsoleProps {
   // So a run can be started again from full screen rather than only from the command
   // row the canvas covers.
   runControl?: React.ReactNode;
+  // Whether the console sits beside the editor or under it, beside the other
+  // control about the room the console is shown in.
+  layoutControl?: React.ReactNode;
   // On a phone the console is the screen, beside the script's own: full screen is
   // nothing more than leaving the script for it.
   phone?: PhoneConsole;
@@ -114,6 +117,7 @@ export function Console({
   present,
   onPresented,
   runControl,
+  layoutControl,
   phone,
 }: ConsoleProps) {
   useSyncExternalStore(
@@ -472,17 +476,20 @@ export function Console({
           <span className="min-w-0 truncate font-mono text-xs text-muted-foreground @max-[620px]:hidden">{scheduleNote(selectedGroup.run.perf)}</span>
         )}
         {controls}
-        {selectedGroup && (
-          <div className="flex shrink-0 items-center @max-[430px]:hidden">
-            <IconButton
-              icon={Maximize2}
-              aria-label="Full screen"
-              variant="ghost"
-              size="sm"
-              className={utilityButtonClass}
-              data-testid="console-fullscreen"
-              onClick={enterFullScreen}
-            />
+        {(layoutControl || selectedGroup) && (
+          <div className={cn("flex shrink-0 items-center gap-1 @max-[430px]:hidden", !controls && "ml-auto")}>
+            {layoutControl}
+            {selectedGroup && (
+              <IconButton
+                icon={Maximize2}
+                aria-label="Full screen"
+                variant="ghost"
+                size="sm"
+                className={utilityButtonClass}
+                data-testid="console-fullscreen"
+                onClick={enterFullScreen}
+              />
+            )}
           </div>
         )}
       </div>
