@@ -1,4 +1,4 @@
-import { Activity, Bot, Check, ChevronsUpDown, Logs, Maximize2, Minimize2, Trash2 } from "lucide-react";
+import { Bot, ChartColumn, Check, ChevronsUpDown, Logs, Maximize2, Minimize2, Trash2 } from "lucide-react";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ApproveGesture, CellRun } from "./blocks";
 import { callErrorCode, dotClass, formatDuration } from "./callFormat";
@@ -531,11 +531,10 @@ Console.Show = function ({ group, body, hide, statsOpen, waiting, logFloor, prin
           aria-pressed={statsOpen}
           aria-label={statsOpen ? "Hide stats" : "Show stats"}
           title={group.tally.methodLabel}
-          className={cn(CHIP, "@max-[430px]:hidden", statsOpen ? CHIP_ON : CHIP_OFF)}
+          className={cn(CHIP, "@max-[430px]:hidden", statsOpen ? CHIP_ON : cn(CHIP_OFF, "text-muted-foreground/60"))}
           onClick={() => onStats(!statsOpen)}
         >
-          <Activity size={15} />
-          <span className="font-mono tabular-nums">{calls.toLocaleString()}</span>
+          <ChartColumn size={15} />
         </button>
       )}
       {choosesOutput(group) && (
@@ -547,7 +546,7 @@ Console.Show = function ({ group, body, hide, statsOpen, waiting, logFloor, prin
             className={cn(CHIP, hide !== "drawn" ? CHIP_ON : CHIP_OFF)}
             onClick={() => onHide(hide === "drawn" ? undefined : "drawn")}
           >
-            Drawn
+            UI
             {/* A run parked on a question nothing on screen is asking. */}
             {waiting && hide === "drawn" && <span data-testid="drawn-badge" className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
           </button>
