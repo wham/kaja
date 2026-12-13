@@ -432,7 +432,7 @@ function Verdict({ items, onOpen }: { items: ConsoleItem[]; onOpen: () => void }
       data-testid="step-verdict"
       className={cn(
         VERDICT,
-        "-my-px max-w-[45%] rounded-md border border-border py-0.5 pl-2 pr-1.5 text-muted-foreground outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5",
+        "-my-px max-w-[45%] rounded-md border border-border py-0.5 pl-2 pr-1.5 text-muted-foreground outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:mt-0 max-sm:py-[5px]",
       )}
     >
       {status === "pending" && !waiting ? (
