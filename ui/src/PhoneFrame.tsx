@@ -123,6 +123,29 @@ export function PhoneFrame({
 
   const phone = useMemo<PhoneConsole>(() => ({ onShowRun: showRun }), [showRun]);
 
+  // The app gives the keyboard no bar of its own (keyboard_accessory_ios.m), so while
+  // the script has it the header's action is the way to put it away. A value edited
+  // in the code is left out, since it brings a bar with its own Done.
+  const editorRef = useRef<HTMLDivElement>(null);
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const host = editorRef.current;
+    if (!host) return;
+    const typesIn = (element: EventTarget | null) =>
+      element instanceof HTMLElement &&
+      host.contains(element) &&
+      (element.isContentEditable || ((element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) && !element.closest(".cm-editor")));
+    const onFocusIn = (event: FocusEvent) => setTyping(typesIn(event.target));
+    const onFocusOut = (event: FocusEvent) => setTyping(typesIn(event.relatedTarget));
+    host.addEventListener("focusin", onFocusIn);
+    host.addEventListener("focusout", onFocusOut);
+    return () => {
+      host.removeEventListener("focusin", onFocusIn);
+      host.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+  const doneTyping = typing && onScript && code;
+
   const rootRef = useRef<HTMLDivElement>(null);
   const drawerRef = useRef<HTMLElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -286,7 +309,23 @@ export function PhoneFrame({
             </button>
             {location}
             {/* Keeps the label centred when there is no action to balance the toggle. */}
-            {action ?? <div className="size-11 shrink-0" />}
+            {doneTyping ? (
+              <button
+                type="button"
+                data-testid="phone-done-typing"
+                // Keeps the focus where it is until the click, which is what puts it away.
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  (document.activeElement as HTMLElement | null)?.blur();
+                  setTyping(false);
+                }}
+                className="flex h-[36px] shrink-0 items-center rounded-md border border-border bg-secondary px-4 text-sm font-medium text-secondary-foreground outline-none active:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                Done
+              </button>
+            ) : (
+              (action ?? <div className="size-11 shrink-0" />)
+            )}
           </div>
         </div>
         <div className="relative flex min-h-0 flex-1 flex-col">
@@ -315,7 +354,9 @@ export function PhoneFrame({
           )}
           {/* Always in the document, because an editor unmounted is an editor disposed, and
               it is the one the window's view cache is holding. */}
-          <div className={cn("flex min-h-0 flex-1 flex-col", !(onScript && code) && "hidden")}>{editor}</div>
+          <div ref={editorRef} className={cn("flex min-h-0 flex-1 flex-col", !(onScript && code) && "hidden")}>
+            {editor}
+          </div>
           <div className={cn("flex min-h-0 flex-1 flex-col", onScript && "hidden")} style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
             {children}
           </div>
