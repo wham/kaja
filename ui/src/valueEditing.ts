@@ -5,7 +5,7 @@ import { Choice, controlFor, RequestValue, requestValues, TextControl, ValueCont
 
 /**
  * A phone edits a script's data in the code: the values its requests send stand out,
- * the code around them steps back, and a tap on one opens it in place, as a field with
+ * and a tap on one opens it in place, as a field with
  * the keyboard of its kind or as a menu where the API names the choices. What is
  * written is the literal, so the code stays the truth and a draft is saved as usual.
  */
@@ -31,7 +31,6 @@ const setEditing = StateEffect.define<Editing | null>();
 let tokens = 0;
 
 const valueMark = Decoration.mark({ class: "cm-value" });
-const quietLine = Decoration.line({ class: "cm-quiet" });
 
 interface Hooks {
   apps: () => App[];
@@ -40,16 +39,6 @@ interface Hooks {
 
 function decorate(state: EditorState, values: RequestValue[], editing: Editing | null, field: () => StateField<ValuesState>): DecorationSet {
   const ranges: Range<Decoration>[] = [];
-  const loud = new Set<number>();
-  for (const value of values) {
-    loud.add(state.doc.lineAt(value.start).number);
-    loud.add(state.doc.lineAt(value.call).number);
-  }
-  if (values.length > 0) {
-    for (let number = 1; number <= state.doc.lines; number++) {
-      if (!loud.has(number)) ranges.push(quietLine.range(state.doc.line(number).from));
-    }
-  }
   values.forEach((value, index) => {
     if (editing?.index === index) {
       ranges.push(
@@ -350,8 +339,6 @@ function chooser(field: StateField<ValuesState>): Extension {
 }
 
 const theme = EditorView.theme({
-  ".cm-quiet": { transition: "opacity 150ms" },
-  "&:not(.cm-focused) .cm-quiet": { opacity: "0.45" },
   "&:not(.cm-focused) .cm-value": {
     backgroundColor: "color-mix(in oklab, var(--code-type, currentColor) 14%, transparent)",
     boxShadow: "inset 0 0 0 1px color-mix(in oklab, var(--code-type, currentColor) 35%, transparent)",
