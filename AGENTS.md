@@ -12,6 +12,7 @@
 - Don't commit changes to `kaja.json`.
 - Use past tense in pull request titles and commit messages ("Fix bug" → "Fixed bug").
 - **A pull request description is one paragraph, one or two sentences**, saying what changed and why. Nothing else goes in it: no heading, no bullet list, no test plan, no account of what was verified, and no second paragraph. The reasoning belongs in the commit message, which is the long-form one — a description that summarises it is the same text twice.
+- **A pull request isn't done when it is opened, it is done when the preview is approved.** Wait for the `preview` workflow to deploy the latest commit, post `https://kaja-pr-<number>.fly.dev` in the session and ask whether it is good; on a yes, squash-merge it (`gh pr merge --squash --delete-branch`) and archive the session. Never merge without that yes, and a failed deploy is reported with its failing step rather than as a URL.
 - Use capitalized "Kaja" for user-facing labels; lowercase "kaja" for code, commands and paths.
 - Don't reference specific example services (names of APIs used to reproduce a bug) in code, comments, or tests — they are just random examples.
 
