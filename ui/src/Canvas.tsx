@@ -221,8 +221,7 @@ export function Canvas({
     const element = scroller.current;
     const target = element?.querySelector(`[data-item="${CSS.escape(itemId)}"]`);
     const call = group.calls.some((item) => item.id === itemId);
-    // A phone reads a call a level at a time, which is the log's to draw.
-    if (call && (phone || !(target instanceof HTMLElement))) {
+    if (call && !(target instanceof HTMLElement)) {
       onSelectCall(itemId);
       return;
     }
@@ -307,8 +306,9 @@ export function Canvas({
                       fraction={barFraction(callDurationMs(row.item.call), slowest)}
                       selected={row.item.id === open}
                       stale={stale}
-                      onSelect={phone ? onSelectCall : toggle}
+                      onSelect={toggle}
                       tall={phone}
+                      inPlace
                     />
                     {row.item.id === open && (
                       <div className="flex flex-col border-y border-border bg-background" style={{ height: STREAM_PAYLOAD_HEIGHT }}>

@@ -584,6 +584,8 @@ interface CallRowProps {
   now: number;
   // The phone's row: two lines at a height a thumb finds.
   tall?: boolean;
+  // Opened under the row rather than walked into.
+  inPlace?: boolean;
 }
 
 /**
@@ -607,6 +609,7 @@ export const CallRow = memo(function CallRow({
   onSelect,
   now,
   tall,
+  inPlace,
 }: CallRowProps) {
   const pending = status === "pending" || status === "streaming";
 
@@ -641,7 +644,7 @@ export const CallRow = memo(function CallRow({
             />
           )}
         </span>
-        <ChevronRight size={18} className="shrink-0 text-muted-foreground/60" />
+        <ChevronRight size={18} className={cn("shrink-0 text-muted-foreground/60 transition-transform", inPlace && selected && "rotate-90")} />
       </div>
     );
   }
