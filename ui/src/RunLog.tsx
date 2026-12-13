@@ -258,6 +258,7 @@ export const RunLog = memo(function RunLog({
           <span className="ml-3 min-w-0 flex-1 truncate text-right font-mono text-[13px] text-foreground">
             {selectedItem?.call ? callLabel(selectedItem.call) : selectedItem?.printed ? logLevelLabel(printedLevel(selectedItem)) : ""}
           </span>
+          {selectedItem?.call && <CallVerdict methodCall={selectedItem.call} className="ml-2 text-[13px]" />}
         </button>
       )}
       {!callOnly && (
@@ -808,11 +809,12 @@ const PayloadPane = function ({ methodCall, activeTab, openedStrings, onTabChang
       {/* The pane names itself: which part of the call on the left, and what
           came back of it on the right. Without the readout a successful call and
           an empty one look the same. */}
-      <div className="@container flex h-[28px] shrink-0 items-center gap-4 overflow-hidden px-3 max-sm:h-11 max-sm:px-4">
+      <div className="@container flex h-[28px] shrink-0 items-center gap-4 overflow-hidden px-3 max-sm:h-11 max-sm:gap-3 max-sm:pr-2 max-sm:pl-4">
         <PayloadTabs methodCall={methodCall} activeTab={activeTab} onTabChange={onTabChange} />
-        {activeTab !== "headers" && <ResponseSummary methodCall={methodCall} bytes={bytes} sizeOnly={activeTab === "request"} />}
+        {/* A phone's row has room for the tabs and the tools; the verdict is on the call's own row above. */}
+        {activeTab !== "headers" && !phone && <ResponseSummary methodCall={methodCall} bytes={bytes} sizeOnly={activeTab === "request"} />}
         {showsJson && (
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-1 max-sm:ml-auto">
             {/* First in the cluster, because it decides what the other three act
                 on. Absent where there is no document to read, so the button
                 appearing is how you find out there is one. */}
@@ -937,7 +939,7 @@ const PayloadTabs = function ({ methodCall, activeTab, onTabChange }: PayloadTab
   );
 
   return (
-    <div className="flex shrink-0 items-center gap-4">
+    <div className="flex shrink-0 items-center gap-4 max-sm:min-w-0 max-sm:shrink max-sm:gap-3 max-sm:overflow-hidden">
       {tab("request", "Request")}
       {tab("response", `Response${isStreaming && streamCount > 0 ? ` (${streamCount})` : ""}`)}
       {tab("headers", "Headers")}
@@ -955,9 +957,17 @@ interface ResponseSummaryProps {
 }
 
 // Status colour appears here and in the call's dot, and nowhere else.
-const ResponseSummary = function ({ methodCall, bytes, sizeOnly }: ResponseSummaryProps) {
+function CallVerdict({ methodCall, className }: { methodCall: MethodCall; className?: string }) {
   const status = callStatus(methodCall);
   const label = { pending: "Pending", streaming: "Streaming", success: "OK", error: callErrorCode(methodCall) ?? "Error" }[status];
+  return (
+    <span data-testid="console-status" className={cn("shrink-0 font-mono font-medium", statusClass(status), className)}>
+      {label}
+    </span>
+  );
+}
+
+const ResponseSummary = function ({ methodCall, bytes, sizeOnly }: ResponseSummaryProps) {
   const duration = formatDuration(callDurationMs(methodCall));
   // The stated time is the API's once Kaja measured it; the round trip stays a
   // hover away.
@@ -970,11 +980,7 @@ const ResponseSummary = function ({ methodCall, bytes, sizeOnly }: ResponseSumma
 
   return (
     <div className="ml-auto flex shrink-0 items-center gap-3 overflow-hidden whitespace-nowrap font-mono text-xs">
-      {!sizeOnly && (
-        <span data-testid="console-status" className={cn("shrink-0 font-medium", statusClass(status))}>
-          {label}
-        </span>
-      )}
+      {!sizeOnly && <CallVerdict methodCall={methodCall} />}
       {!sizeOnly && duration && (
         <span title={durationTitle} className="shrink-0 tabular-nums text-muted-foreground @max-[430px]:hidden">
           {duration}
