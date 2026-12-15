@@ -237,9 +237,6 @@ export function Canvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealed?.seq]);
 
-  if (group.run.payloadsExpired) {
-    return <Canvas.Notice>Canvas no longer kept. Run to see it live</Canvas.Notice>;
-  }
   if (group.items.length === 0) {
     return <Canvas.Notice>{group.running ? "Waiting for the first call…" : "This run drew nothing."}</Canvas.Notice>;
   }
@@ -312,7 +309,7 @@ export function Canvas({
                     />
                     {row.item.id === open && (
                       <div className="flex flex-col border-y border-border bg-background" style={{ height: STREAM_PAYLOAD_HEIGHT }}>
-                        <CallPayload item={row.item} expired={false} {...payload} />
+                        <CallPayload item={row.item} {...payload} />
                       </div>
                     )}
                   </div>

@@ -12,7 +12,7 @@ import { consoles, freshReveal } from "./consoles";
 import { callLabel } from "./kaja";
 import { PhoneConsole } from "./PhoneFrame";
 import { RunLog } from "./RunLog";
-import { runInputLabel } from "./runInput";
+import { lastRunInput, runInputLabel } from "./runInput";
 import { TRAFFIC_LIGHTS_INSET } from "./Sidebar";
 import { scheduleNote, Stats } from "./Stats";
 import {
@@ -343,9 +343,12 @@ export function Console({
 
   // A selected Response over an empty panel implies a state the console doesn't have.
   if (groups.length === 0) {
+    // Run repeats these, and with no run on screen nothing else says so.
+    const repeated = fileId === undefined ? undefined : runInputLabel(lastRunInput(fileId));
     return (
-      <div className="flex min-h-0 flex-1 items-center justify-center bg-background text-xs text-muted-foreground">
-        Run a script to see its calls here. {!phone && <span className="ml-1 font-mono">{runLabel}</span>}
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 bg-background px-4 text-xs text-muted-foreground">
+        <div>Run a script to see its calls here. {!phone && <span className="ml-1 font-mono">{runLabel}</span>}</div>
+        {repeated && <div className="max-w-full truncate">Last run with {repeated}</div>}
       </div>
     );
   }
