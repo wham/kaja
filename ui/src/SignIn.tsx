@@ -1,4 +1,4 @@
-import { CircleX, Copy } from "lucide-react";
+import { Check, CircleX, Copy } from "lucide-react";
 import { useState } from "react";
 import { Button } from "./components/button";
 import { IconButton } from "./components/icon-button";
@@ -111,9 +111,7 @@ interface SignInStatusProps {
   signedIn: boolean;
   onSignIn: () => void;
   onSignOut: () => void;
-  // Present where Kaja's own registration is what would be used, and where something
-  // typed over it could be given back. Never both.
-  onOwnClient?: () => void;
+  // Present where something typed over Kaja's own registration could be given back.
   onBundled?: () => void;
 }
 
@@ -123,9 +121,18 @@ function sentence(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+export function SignedInPill() {
+  return (
+    <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 py-px pl-1.5 pr-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+      <Check size={12} strokeWidth={2.5} />
+      Signed in
+    </span>
+  );
+}
+
 // One slot, like the source field's: the button, the browser it is waiting on, and
 // the way it can fail.
-export function SignInStatus({ state, signedIn, onSignIn, onSignOut, onOwnClient, onBundled }: SignInStatusProps) {
+export function SignInStatus({ state, signedIn, onSignIn, onSignOut, onBundled }: SignInStatusProps) {
   if (state.status === "waiting") {
     return (
       <div className="flex flex-col gap-1.5 text-xs text-muted-foreground">
@@ -151,19 +158,14 @@ export function SignInStatus({ state, signedIn, onSignIn, onSignOut, onOwnClient
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <Button variant={signedIn ? "ghost" : "default"} size="sm" onClick={onSignIn}>
-          {signedIn ? "Sign in again" : state.status === "problem" ? "Try again" : "Sign in…"}
-        </Button>
         {signedIn && (
-          <Button variant="ghost" size="sm" onClick={onSignOut}>
+          <Button variant="outline" size="sm" onClick={onSignOut}>
             Sign out
           </Button>
         )}
-        {onOwnClient && (
-          <Button variant="ghost" size="sm" onClick={onOwnClient}>
-            Use my own client ID
-          </Button>
-        )}
+        <Button variant={signedIn ? "ghost" : "default"} size="sm" onClick={onSignIn}>
+          {signedIn ? "Sign in again" : state.status === "problem" ? "Try again" : "Sign in…"}
+        </Button>
         {onBundled && (
           <Button variant="ghost" size="sm" onClick={onBundled}>
             Back to Kaja's

@@ -1,4 +1,17 @@
-import { Blocks, CircleAlert, CircleCheck, CircleX, Key, RefreshCw, ShieldCheck, TriangleAlert, Variable, type LucideIcon } from "lucide-react";
+import {
+  Blocks,
+  ChevronDown,
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  CircleX,
+  Key,
+  RefreshCw,
+  ShieldCheck,
+  TriangleAlert,
+  Variable,
+  type LucideIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "./components/button";
 import { IconButton } from "./components/icon-button";
@@ -19,9 +32,10 @@ import { ClearButton, KnownChip, KnownList, KnownMarks, knownMarksPadding } from
 import { InspectMcpResponse, McpApp, McpProblem, McpProblemKind, McpServer } from "./server/api";
 import { getApiClient } from "./server/connection";
 import { rpcErrorMessage } from "./rpcMessage";
-import { SignInState, SignInStatus, followSignIn } from "./SignIn";
+import { SignInState, SignInStatus, SignedInPill, followSignIn } from "./SignIn";
 
-type ReadState = { status: "idle" } | { status: "reading" } | { status: "read"; server: McpServer } | { status: "problem"; problem: McpProblem };
+type ReadState =
+  { status: "idle" } | { status: "reading" } | { status: "read"; server: McpServer; signedIn: boolean } | { status: "problem"; problem: McpProblem };
 
 // mcpApp is the app the form is describing right now, which is what both reading the
 // server and signing in to it are asked about.
@@ -136,9 +150,11 @@ export function McpForm({
     const key = inspectionKey(parameters);
     const readId = ++readIdRef.current;
 
-    const cached = options?.fresh ? undefined : inspected.get(key);
+    // A sign-in can go from the Variables view, so one is never vouched for from the cache.
+    const signsIn = parameters.auth === AUTH_OAUTH;
+    const cached = options?.fresh || signsIn ? undefined : inspected.get(key);
     if (cached) {
-      setState({ status: "read", server: cached });
+      setState({ status: "read", server: cached, signedIn: false });
       return;
     }
 
@@ -148,7 +164,7 @@ export function McpForm({
       if (readId !== readIdRef.current) return;
       if (response.server && !response.problem) {
         remember(inspected, key, response.server);
-        setState({ status: "read", server: response.server });
+        setState({ status: "read", server: response.server, signedIn: signsIn });
       } else {
         setState({
           status: "problem",
@@ -387,7 +403,7 @@ export function McpForm({
                 onParameterChange={setParameter}
                 variables={variables}
                 readOnly={readOnly}
-                signedIn={Boolean(server) && auth === AUTH_OAUTH}
+                signedIn={state.status === "read" && state.signedIn}
                 signIn={signIn}
                 onSignIn={authorize}
                 onSignOut={forget}
@@ -487,8 +503,8 @@ interface AuthenticationSectionProps {
   onParameterChange: (key: string, value: string) => void;
   variables: { [key: string]: string };
   readOnly: boolean;
-  // Whether the server answered with the token Kaja holds, which is the only honest
-  // proof that a sign-in is still good.
+  // Whether the server answered a read made with the token Kaja holds, which is the
+  // only honest proof that a sign-in is still good.
   signedIn: boolean;
   signIn: SignInState;
   onSignIn: () => void;
@@ -517,16 +533,16 @@ export function AuthenticationSection({
   clientNote = "Left empty, Kaja registers itself and takes the scopes the server names.",
   ownClientOnly = false,
 }: AuthenticationSectionProps) {
+  const phone = useMediaQuery(PHONE_QUERY);
   const oauth = selected === AUTH_OAUTH;
-  // A prefill is a starting point, never a lock: the bundled registration is what the
-  // card opens on, and asking for the fields is one click either way. A client id or a
-  // scope already in the app is that ask having been made before.
-  const [ownClient, setOwnClient] = useState(false);
-  const own = ownClient || ownClientOnly || (parameters.clientId ?? "") !== "" || (parameters.scope ?? "") !== "";
-  // The registration the card would sign in with, where that is Kaja's own.
-  const bundled = own ? undefined : known;
+  // The client fields are optional, and an empty one in view reads as a sign-in still
+  // waiting for something. One already filled in is the ask having been made before.
+  const filled = (parameters.clientId ?? "") !== "" || (parameters.scope ?? "") !== "";
+  const [unfolded, setUnfolded] = useState(filled);
+  const showClient = ownClientOnly || unfolded;
+  const waiting = signIn.status === "waiting";
   const backToKaja = () => {
-    setOwnClient(false);
+    setUnfolded(false);
     onParameterChange("clientId", "");
     onParameterChange("scope", "");
   };
@@ -538,7 +554,11 @@ export function AuthenticationSection({
           <ChoiceRow selected={oauth} disabled={readOnly} onSelect={() => onSelect(AUTH_OAUTH)} icon={ShieldCheck}>
             <span className={cn("shrink-0", choiceLabel(oauth))}>Sign in</span>
             <span className="truncate text-xs text-muted-foreground">Kaja gets the token and keeps it renewed</span>
-            {known && !ownClientOnly && <span className="ml-auto shrink-0 text-xs text-muted-foreground">nothing to paste</span>}
+            {signedIn && !waiting ? (
+              <SignedInPill />
+            ) : (
+              known && !ownClientOnly && <span className="ml-auto shrink-0 text-xs text-muted-foreground">nothing to paste</span>
+            )}
           </ChoiceRow>
           {oauth && (
             <ChoiceBody>
@@ -550,11 +570,21 @@ export function AuthenticationSection({
                   signedIn={signedIn}
                   onSignIn={onSignIn}
                   onSignOut={onSignOut}
-                  onOwnClient={bundled ? () => setOwnClient(true) : undefined}
-                  onBundled={known && !ownClientOnly && own ? backToKaja : undefined}
+                  onBundled={known && !ownClientOnly && filled ? backToKaja : undefined}
                 />
               )}
-              {!bundled && (
+              {!ownClientOnly && !waiting && (!readOnly || filled) && (
+                <button
+                  type="button"
+                  aria-expanded={unfolded}
+                  onClick={() => setUnfolded(!unfolded)}
+                  className={cn("flex items-center gap-1.5 self-start text-xs text-muted-foreground hover:text-foreground", phone && "min-h-11")}
+                >
+                  {unfolded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                  {filled ? "Using my own client ID" : "Use my own client ID"}
+                </button>
+              )}
+              {showClient && !waiting && (
                 <>
                   <VariableSuggestInput
                     value={parameters.clientId ?? ""}
@@ -573,7 +603,6 @@ export function AuthenticationSection({
                   <p className="text-xs text-muted-foreground">{clientNote}</p>
                 </>
               )}
-              {bundled && <p className="text-xs text-muted-foreground">Using Kaja's registration with {bundled.name}.</p>}
             </ChoiceBody>
           )}
         </ChoiceCard>
