@@ -22,7 +22,8 @@ import { SignInState, followSignIn } from "./SignIn";
 import { AuthenticationSection, withEndpoint } from "./McpForm";
 import { isWailsEnvironment } from "./wails";
 
-type ReadState = { status: "idle" } | { status: "reading" } | { status: "read"; server: GraphqlServer } | { status: "problem"; problem: GraphqlProblem };
+type ReadState =
+  { status: "idle" } | { status: "reading" } | { status: "read"; server: GraphqlServer; signedIn: boolean } | { status: "problem"; problem: GraphqlProblem };
 
 function graphqlApp(parameters: Record<string, string>): GraphqlApp | undefined {
   const app = buildApp("", "graphql", parameters, {});
@@ -97,9 +98,11 @@ export function GraphqlForm({
     const key = inspectionKey(parameters);
     const readId = ++readIdRef.current;
 
-    const cached = options?.fresh ? undefined : inspected.get(key);
+    // A sign-in can go from the Variables view, so one is never vouched for from the cache.
+    const signsIn = parameters.auth === AUTH_OAUTH;
+    const cached = options?.fresh || signsIn ? undefined : inspected.get(key);
     if (cached) {
-      setState({ status: "read", server: cached });
+      setState({ status: "read", server: cached, signedIn: false });
       return;
     }
 
@@ -110,7 +113,7 @@ export function GraphqlForm({
       if (readId !== readIdRef.current) return;
       if (response.server && !response.problem) {
         remember(inspected, key, response.server);
-        setState({ status: "read", server: response.server });
+        setState({ status: "read", server: response.server, signedIn: signsIn });
       } else {
         setState({ status: "problem", problem: response.problem ?? failed("") });
       }
@@ -312,7 +315,7 @@ export function GraphqlForm({
             onParameterChange={setParameter}
             variables={variables}
             readOnly={readOnly}
-            signedIn={Boolean(server) && auth === AUTH_OAUTH}
+            signedIn={state.status === "read" && state.signedIn}
             signIn={signIn}
             onSignIn={authorize}
             onSignOut={forget}

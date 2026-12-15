@@ -55,7 +55,7 @@ import { pluralCount } from "./plural";
 import { InspectOpenApiResponse, OpenApiApp, OpenApiDocument, OpenApiProblem, OpenApiProblemKind, OpenApiSecurityScheme } from "./server/api";
 import { getApiClient } from "./server/connection";
 import { rpcErrorMessage } from "./rpcMessage";
-import { SignInState, SignInStatus, followSignIn } from "./SignIn";
+import { SignInState, SignInStatus, SignedInPill, followSignIn } from "./SignIn";
 
 // The value itself lives in specUrl (URL) or specContent (file, paste); switching
 // mode clears it but keeps everything the document filled in, since people often
@@ -917,6 +917,8 @@ function AuthenticationSection({
         {document.securitySchemes.map((scheme) => {
           const supported = scheme.type !== "mutualTLS";
           const isSelected = supported && selected === scheme.key;
+          const signedIn = isSelected && scheme.signIn && scheme.signedIn && signIn.status !== "waiting";
+          const aside = signedIn ? "" : schemeAside(scheme, document);
           return (
             <ChoiceCard key={scheme.key} selected={isSelected} className={cn(!supported && "opacity-60")}>
               <ChoiceRow selected={isSelected} disabled={readOnly || !supported} onSelect={() => onSelect(scheme.key)} icon={schemeIcon(scheme)}>
@@ -925,18 +927,16 @@ function AuthenticationSection({
                   <span className={cn("shrink-0", choiceLabel(isSelected))}>{schemeLabel(scheme)}</span>
                   <span className={cn("truncate text-xs text-muted-foreground", !scheme.signIn && "font-mono")}>
                     {scheme.signIn ? "Kaja gets the token and keeps it renewed" : schemeIdentity(scheme)}
-                    {phone && schemeAside(scheme, document) && ` · ${schemeAside(scheme, document)}`}
+                    {phone && aside && ` · ${aside}`}
                   </span>
                 </span>
-                {!phone && schemeAside(scheme, document) && (
-                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">{schemeAside(scheme, document)}</span>
-                )}
+                {!phone && aside && <span className="ml-auto shrink-0 text-xs text-muted-foreground">{aside}</span>}
+                {signedIn && <SignedInPill />}
               </ChoiceRow>
               {isSelected && scheme.signIn && (
                 <ChoiceBody>
                   {/* The verbs go where the workspace can't be written, as in the MCP form. */}
                   {!readOnly && <SignInStatus state={signIn} signedIn={scheme.signedIn} onSignIn={onSignIn} onSignOut={onSignOut} />}
-                  {scheme.signedIn && <p className="text-xs text-muted-foreground">Signed in. Kaja sends the token with every call.</p>}
                 </ChoiceBody>
               )}
               {isSelected && isClientCredentialsScheme(scheme) && (
