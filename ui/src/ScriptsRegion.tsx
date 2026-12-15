@@ -849,7 +849,7 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
               props.onDeleteFolder && (
                 <DropdownMenuItem key="delete" variant="danger" onSelect={() => folderMenu && props.onDeleteFolder?.(folderMenu.path)}>
                   <Trash2 size={16} />
-                  Delete folder
+                  Delete
                 </DropdownMenuItem>
               ),
             ],
@@ -920,7 +920,7 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
               props.onDeleteScript && (
                 <DropdownMenuItem key="delete" variant="danger" onSelect={() => scriptMenu && props.onDeleteScript?.(scriptMenu.script)}>
                   <Trash2 size={16} />
-                  Delete file
+                  Delete
                 </DropdownMenuItem>
               ),
             ],
