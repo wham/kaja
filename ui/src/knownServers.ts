@@ -1,4 +1,4 @@
-import { AtlassianMark, GitHubMark, KajaMark, LinearMark, SentryMark, type BrandMark } from "./brandMarks";
+import { AtlassianMark, GitHubMark, KajaMark, LinearMark, NotionMark, SentryMark, type BrandMark } from "./brandMarks";
 
 // A server Kaja is set up for: a name, the endpoint it is reached at, and the mark it
 // is recognised by. An entry exists where signing in is something Kaja can carry
@@ -23,6 +23,8 @@ export interface KnownServer {
 export const knownServers: KnownServer[] = [
   { name: "Atlassian", endpoint: "https://mcp.atlassian.com/v2/mcp", mark: AtlassianMark },
   { name: "GitHub", endpoint: "https://api.githubcopilot.com/mcp/", mark: GitHubMark },
+  { name: "Linear", endpoint: "https://mcp.linear.app/mcp", mark: LinearMark },
+  { name: "Notion", endpoint: "https://mcp.notion.com/mcp", mark: NotionMark },
   { name: "Sentry", endpoint: "https://mcp.sentry.dev/mcp", mark: SentryMark },
 ];
 

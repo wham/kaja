@@ -6,6 +6,8 @@ describe("knownServerFor", () => {
     expect(knownServerFor("https://api.githubcopilot.com/mcp/")?.name).toBe("GitHub");
     expect(knownServerFor("https://mcp.sentry.dev/mcp")?.name).toBe("Sentry");
     expect(knownServerFor("https://mcp.atlassian.com/v2/mcp")?.name).toBe("Atlassian");
+    expect(knownServerFor("https://mcp.linear.app/mcp")?.name).toBe("Linear");
+    expect(knownServerFor("https://mcp.notion.com/mcp")?.name).toBe("Notion");
   });
 
   it("matches the same address written differently", () => {
@@ -50,7 +52,7 @@ describe("matchingServers", () => {
     expect(matchingServers("githubcopilot.com").map((server) => server.name)).toEqual(["GitHub"]);
     expect(matchingServers("sentry.dev").map((server) => server.name)).toEqual(["Sentry"]);
     expect(matchingServers("atlas").map((server) => server.name)).toEqual(["Atlassian"]);
-    expect(matchingServers("linear")).toEqual([]);
+    expect(matchingServers("no such server")).toEqual([]);
   });
 });
 
@@ -69,7 +71,7 @@ describe("withKaja", () => {
 
   it("offers this window's own server by its address", () => {
     const servers = withKaja({ endpoint: "http://127.0.0.1:41521/mcp", connect });
-    expect(servers.map((server) => server.name)).toEqual(["Atlassian", "GitHub", "Kaja", "Sentry"]);
+    expect(servers.map((server) => server.name)).toEqual(["Atlassian", "GitHub", "Kaja", "Linear", "Notion", "Sentry"]);
     expect(knownServerFor("http://127.0.0.1:41521/mcp/", servers)?.connect).toBe(connect);
     expect(matchingServers("kaja", servers).map((server) => server.name)).toEqual(["Kaja"]);
   });
