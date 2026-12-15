@@ -29,7 +29,8 @@ permissions:
 jobs:
   deploy:
     name: Upload ${{ matrix.platform }} to TestFlight
-    runs-on: macos-latest
+    # Not macos-latest, which reaches the Xcode App Store Connect requires months late.
+    runs-on: xcode-27
     timeout-minutes: 30
     strategy:
       fail-fast: false
