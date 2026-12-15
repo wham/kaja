@@ -8,10 +8,8 @@ import { Log } from "./server/api";
 import { getPersistedValue, setPersistedValue } from "./storage";
 import { MissingVariable } from "./variableUsage";
 
-// Storing code is free; storing responses is not. A file keeps its last few run
-// headers, the payloads under them are dropped after a week, and only the fifty most
-// recently run files are kept at all — expiry is bearable when it is a stated state
-// rather than a silent hole.
+// A run whose payloads are gone is never shown again. Its header stays only because
+// lastRunTimes reads when a file last ran off it.
 const MAX_STORED_FILES = 50;
 const MAX_STORED_RUNS_PER_FILE = 3;
 const PAYLOAD_DAYS = 7;
@@ -163,7 +161,7 @@ export function serializeFile(runs: Run[], items: ConsoleItem[], now: number): S
   // Newest first while spending, then flipped back to oldest first.
   for (let index = kept.length - 1; index >= 0; index--) {
     const run = kept[index];
-    const written = run.payloadsExpired ? undefined : storedWithin(byRun.get(run.id) ?? [], budget);
+    const written = storedWithin(byRun.get(run.id) ?? [], budget);
     if (written === undefined) {
       stored.unshift({ run: { ...run, stale: true, payloadsExpired: true }, items: [] });
       continue;
@@ -236,6 +234,7 @@ export function deserializeFile(stored: StoredFile): LoadedRuns {
   const runs: Run[] = [];
   const items: ConsoleItem[] = [];
   for (const entry of stored.runs) {
+    if (entry.run.payloadsExpired) continue;
     runs.push(entry.run);
     for (const item of entry.items) {
       items.push({

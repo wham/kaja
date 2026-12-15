@@ -34,7 +34,7 @@ export interface Run {
   durationMs?: number;
   // Read back from the store: it happened in an earlier session and must not look live.
   stale?: boolean;
-  // Set on a stale run whose payloads have aged out.
+  // Set only in the store, on a run whose payloads aged out or never fit.
   payloadsExpired?: boolean;
   // A run shaped by kaja.perfTest. The only thing the perf half tells the rest of the
   // console about itself, and the only perf-test-specific ink on the Stats page.

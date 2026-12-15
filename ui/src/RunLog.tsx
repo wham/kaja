@@ -285,9 +285,7 @@ export const RunLog = memo(function RunLog({
           through the log — which is why Request/Response/Headers live down here
           rather than in the header. */}
       <div className={cn("flex min-h-0 flex-1 flex-col border-t border-border", group.run.stale && "opacity-70", listOnly && "hidden")}>
-        {group.run.payloadsExpired ? (
-          <NoPayload>Response no longer kept. Run to see it live</NoPayload>
-        ) : selectedItem?.payloadsDropped && selectedItem.call ? (
+        {selectedItem?.payloadsDropped && selectedItem.call ? (
           <ShelvedPayloadPane
             key={selectedItem.id}
             item={selectedItem}
@@ -358,8 +356,7 @@ const ShelvedPayloadPane = function ({ item, ...pane }: { item: ConsoleItem } & 
 };
 
 /** A call's payload wherever it is kept: in the heap, on the shelf, or no longer. */
-export function CallPayload({ item, expired, ...pane }: { item: ConsoleItem; expired: boolean } & Omit<PayloadPaneProps, "methodCall">) {
-  if (expired) return <NoPayload>Response no longer kept. Run to see it live</NoPayload>;
+export function CallPayload({ item, ...pane }: { item: ConsoleItem } & Omit<PayloadPaneProps, "methodCall">) {
   if (item.payloadsDropped) return <ShelvedPayloadPane key={item.id} item={item} {...pane} />;
   return <PayloadPane methodCall={item.call!} {...pane} />;
 }

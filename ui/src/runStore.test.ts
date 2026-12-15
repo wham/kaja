@@ -36,6 +36,18 @@ describe("serializeFile", () => {
     expect(stored.runs[0].run.title).toBe("ListForUser");
   });
 
+  it("reads back only the runs whose payloads are still held", () => {
+    const big = { blob: "x".repeat(400 * 1024) };
+    const runs = [
+      { ...run, id: "old", startedAt: NOW },
+      { ...run, id: "new", startedAt: NOW + 1 },
+    ];
+    const stored = serializeFile(runs, [call(big, "old", "item-old"), call(big, "new", "item-new")], NOW);
+    expect(deserializeFile(stored).runs.map((entry) => entry.id)).toEqual(["new"]);
+    const aged = pruneArchive({ a: stored }, NOW + 8 * DAY);
+    expect(deserializeFile(aged.a)).toEqual({ runs: [], items: [] });
+  });
+
   it("keeps only the newest few runs of a file", () => {
     const runs = Array.from({ length: 5 }, (_, index) => ({ ...run, id: `r${index}`, startedAt: NOW + index }));
     const stored = serializeFile(runs, [], NOW);
@@ -89,7 +101,7 @@ function archiveEntry(fileId: string, startedAt: number, storedAt: number): [str
 }
 
 describe("pruneArchive", () => {
-  it("keeps a run's header past the payload cut-off, because expiry has to be a stated state", () => {
+  it("keeps a run's header past the payload cut-off, which is what says when the file last ran", () => {
     const archive: RunArchive = Object.fromEntries([archiveEntry("a", NOW - 10 * DAY, NOW - 10 * DAY)]);
     const pruned = pruneArchive(archive, NOW);
     expect(pruned.a.runs[0].run.payloadsExpired).toBe(true);
