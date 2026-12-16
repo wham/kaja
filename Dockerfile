@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-
 FROM alpine:latest AS builder
 ARG RUN_TESTS=false
 ARG GIT_REF=""
