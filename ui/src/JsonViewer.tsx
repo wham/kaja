@@ -1,7 +1,7 @@
 import { json } from "@codemirror/lang-json";
 import { foldable, foldedRanges, foldEffect, foldGutter, forceParsing, unfoldEffect } from "@codemirror/language";
 import { Compartment, EditorState, RangeSetBuilder, StateEffect, StateField } from "@codemirror/state";
-import { search, searchKeymap, searchPanelOpen } from "@codemirror/search";
+import { search, searchKeymap } from "@codemirror/search";
 import { BlockInfo, Decoration, DecorationSet, EditorView, keymap, ViewPlugin, ViewUpdate, WidgetType } from "@codemirror/view";
 import { useEffect, useRef } from "react";
 import { codeHighlighting, codeTheme, foldMarker } from "./codeTheme";
@@ -20,10 +20,6 @@ interface JsonViewerProps {
   // Where there is a keyboard, so a payload can be searched; a phone would raise its
   // keyboard over one.
   focusable: boolean;
-  // A search was opened, which reaches text the pane may be holding back.
-  onFind?: () => void;
-  // How much of the page's top is under what stays there as this scrolls by.
-  covered?: number;
 }
 
 const focus = new Compartment();
@@ -177,13 +173,11 @@ function foldInside(view: EditorView, line: BlockInfo): boolean {
  * A payload, read rather than edited. The text is the editor's own DOM, so a long press
  * on a phone selects it and offers Copy the way any text does.
  */
-export function JsonViewer({ rawText, marks = NO_MARKS, onToggleMark, payload, focusable, onFind, covered = 0 }: JsonViewerProps) {
+export function JsonViewer({ rawText, marks = NO_MARKS, onToggleMark, payload, focusable }: JsonViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const toggleRef = useRef(onToggleMark);
   toggleRef.current = onToggleMark;
-  const findRef = useRef(onFind);
-  findRef.current = onFind;
   const payloadRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
@@ -203,12 +197,7 @@ export function JsonViewer({ rawText, marks = NO_MARKS, onToggleMark, payload, f
             domEventHandlers: { click: (view, line, event) => (event as MouseEvent).altKey && foldInside(view, line) },
           }),
           EditorView.lineWrapping,
-          EditorView.scrollMargins.of(() => ({ top: covered })),
-          EditorView.theme({ ".cm-panels-top": { top: `calc(${covered}px - var(--page-inset, 0px)) !important` } }),
           hangingIndent,
-          EditorView.updateListener.of((update) => {
-            if (searchPanelOpen(update.state) && !searchPanelOpen(update.startState)) findRef.current?.();
-          }),
           // Ahead of the shared theme, which it overrides.
           viewerTheme,
           codeTheme,
@@ -250,5 +239,5 @@ export function JsonViewer({ rawText, marks = NO_MARKS, onToggleMark, payload, f
     view.scrollDOM.scrollTop = samePayload ? scrollTop : 0;
   }, [rawText, marks, payload]);
 
-  return <div ref={containerRef} className="h-full bg-background text-xs" />;
+  return <div ref={containerRef} className="min-h-0 flex-1 bg-background text-xs" />;
 }

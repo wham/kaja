@@ -11,21 +11,16 @@ interface PayloadFieldsProps {
   root: string;
   path: Path;
   onPathChange: (path: Path) => void;
-  // On a page that scrolls, rather than a scroller of its own.
-  inline?: boolean;
 }
 
 // A phone's reading of a payload: one level as a list of fields, the key over its
 // value at the whole width, and a nested object or list as a row that opens it.
-export function PayloadFields({ value, root, path: requested, onPathChange, inline = false }: PayloadFieldsProps) {
+export function PayloadFields({ value, root, path: requested, onPathChange }: PayloadFieldsProps) {
   const list = pageList(value);
   // The page's list is the top level, so a step to it is a step to the top.
   const lands = (path: Path) => (list !== undefined && path.length === 1 && path[0] === list ? [] : path);
   const path = lands(requested);
-  const go = (next: Path) => {
-    if (inline && scrollerRef.current) offsets.current.set(level, scrollerRef.current.getBoundingClientRect().top);
-    onPathChange(lands(next));
-  };
+  const go = (next: Path) => onPathChange(lands(next));
   const inPlace = list !== undefined && path.length === 0;
   const beside = inPlace ? fields(value).filter((field) => field.key !== list) : [];
   const node = nodeAt(value, inPlace ? [list] : path);
@@ -34,34 +29,21 @@ export function PayloadFields({ value, root, path: requested, onPathChange, inli
   const sent = inPlace ? undefined : sentAt(value, path);
   const level = path.join("\u0000");
   const scrollerRef = useRef<HTMLDivElement>(null);
-  // Where each level was left, so going back lands on the row that was opened: how far it
-  // was scrolled, or on a page where its top was.
+  // Where each level was left, so going back lands on the row that was opened.
   const offsets = useRef(new Map<string, number>());
 
-  const shownLevel = useRef(level);
   useLayoutEffect(() => {
-    const element = scrollerRef.current;
-    if (!element) return;
-    const left = offsets.current.get(level);
-    if (!inline) element.scrollTop = left ?? 0;
-    else if (shownLevel.current !== level) {
-      const bar = element.closest("[data-payload]")?.firstElementChild;
-      const top = element.getBoundingClientRect().top;
-      if (left !== undefined) scrollParent(element)?.scrollBy(0, top - left);
-      // The page stays where the last level was pressed, which is past the end of a shorter one.
-      else if (bar && bar.getBoundingClientRect().bottom > top + 1) element.scrollIntoView({ block: "start" });
-    }
-    shownLevel.current = level;
-  }, [level, inline]);
+    if (scrollerRef.current) scrollerRef.current.scrollTop = offsets.current.get(level) ?? 0;
+  }, [level]);
 
   return (
     <div
       ref={scrollerRef}
-      className={cn("bg-background", inline ? "scroll-mt-11" : "min-h-0 flex-1 overflow-auto")}
+      className="min-h-0 flex-1 overflow-auto bg-background"
       // Read as it moves rather than on the way out, by which time the next level has replaced the rows.
       onScroll={(event) => offsets.current.set(level, event.currentTarget.scrollTop)}
     >
-      {path.length > 0 && <Trail root={root} path={path} onPathChange={go} className={inline ? "top-[calc(44px-var(--page-inset,0px))]" : undefined} />}
+      {path.length > 0 && <Trail root={root} path={path} onPathChange={go} />}
       {/* Keyed by the level, so its long values open folded. */}
       <div key={level}>
         {inPlace && (
@@ -94,16 +76,10 @@ export function PayloadFields({ value, root, path: requested, onPathChange, inli
   );
 }
 
-function scrollParent(element: Element): Element | undefined {
-  let parent = element.parentElement;
-  while (parent && !/auto|scroll/.test(getComputedStyle(parent).overflowY)) parent = parent.parentElement;
-  return parent ?? undefined;
-}
-
-export function Trail({ root, path, onPathChange, className }: { root: string; path: Path; onPathChange: (path: Path) => void; className?: string }) {
+export function Trail({ root, path, onPathChange }: { root: string; path: Path; onPathChange: (path: Path) => void }) {
   const steps = [root, ...path.map(String)];
   return (
-    <div className={cn("sticky top-0 z-10 flex min-h-10 items-center gap-1 border-b border-border bg-background pr-4 pl-1 text-[15px]", className)}>
+    <div className="sticky top-0 z-10 flex min-h-10 items-center gap-1 border-b border-border bg-background pr-4 pl-1 text-[15px]">
       <button
         type="button"
         aria-label="Back"

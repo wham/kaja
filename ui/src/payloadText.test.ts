@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { drawnText, printJson } from "./payloadText";
+import { drawnText, printJson, runsPast } from "./payloadText";
 
 test("prints a payload the way the pane shows it", () => {
   expect(printJson({ id: "issue-1", labels: [1, 2] })).toEqual(`{\n  "id": "issue-1",\n  "labels": [\n    1,\n    2\n  ]\n}`);
@@ -23,4 +23,12 @@ test("a payload over the ceiling says how much of it is not drawn", () => {
   const drawn = drawnText(text);
   expect(drawn.length).toBeLessThan(text.length);
   expect(drawn).toContain("100 more characters not shown");
+});
+
+test("counts the lines a text takes, a long one wrapping", () => {
+  expect(runsPast("", 1, 10)).toBe(false);
+  expect(runsPast("a\nb\nc", 3, 10)).toBe(false);
+  expect(runsPast("a\nb\nc\nd", 3, 10)).toBe(true);
+  expect(runsPast("a".repeat(30), 3, 10)).toBe(false);
+  expect(runsPast("a".repeat(31), 3, 10)).toBe(true);
 });

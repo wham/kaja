@@ -14,7 +14,7 @@ import { callDurationMs, callLabel, MethodCall } from "./kaja";
 import { ArchivedPayload, readArchivedPayload } from "./payloadArchive";
 import { PayloadFields } from "./PayloadFields";
 import { documentPath, isContainer, nodeAt, Path } from "./payloadRows";
-import { drawnText, printJson } from "./payloadText";
+import { printJson, runsPast } from "./payloadText";
 import { callStatus, ConsoleItem, ConsoleTab, itemStatus, LogFloor, printedLevel, RunGroup, RunStatus } from "./runs";
 import { useShortcutLabel } from "./shortcuts";
 import { getPersistedValue, setPersistedValue } from "./storage";
@@ -361,6 +361,27 @@ export function CallPayload({ item, ...pane }: { item: ConsoleItem } & Omit<Payl
   return <PayloadPane methodCall={item.call!} {...pane} />;
 }
 
+const SHORT_BOX = 240;
+const TALL_BOX = 440;
+// What the short box shows of a payload without scrolling.
+const SHORT_BOX_LINES = 9;
+
+/**
+ * A call opened on a page. One of two heights, so a few lines don't stand in a box made
+ * for a page of them, and it only ever grows, so what is under it holds still while the
+ * tabs and the calls in it are gone through.
+ */
+export function CallPayloadBox({ header, ...payload }: { header?: React.ReactNode } & React.ComponentProps<typeof CallPayload>) {
+  const [tall, setTall] = useState(false);
+  const grow = useCallback(() => setTall(true), []);
+  return (
+    <div data-testid="call-box" className="flex flex-col" style={{ height: tall ? TALL_BOX : SHORT_BOX }}>
+      {header}
+      <CallPayload key={payload.item.id} {...payload} onLong={tall ? undefined : grow} />
+    </div>
+  );
+}
+
 // A payload that is not there any more, and why. Expiry is only bearable when it is
 // a stated state rather than a silent hole.
 const NoPayload = function ({ children }: { children: React.ReactNode }) {
@@ -679,9 +700,8 @@ interface PayloadPaneProps {
   onTabChange: (tab: ConsoleTab) => void;
   onToggleString: (key: string) => void;
   onRevealVariable: (name: string) => void;
-  // In a page that scrolls, so the pane is as tall as what it shows rather than a
-  // scroller of its own.
-  inline?: boolean;
+  // Told that the request or the response needs the taller box. Left out where nothing asks.
+  onLong?: () => void;
 }
 
 // What the pane draws, and the documents in it that can be drawn as they were sent.
@@ -749,13 +769,12 @@ function messagePayload(methodCall: MethodCall, closed: ReadonlySet<string>): Pa
   return readPayload(unwrapEnvelope(methodCall.outputType, methodCall.output), closed, "response");
 }
 
-const PayloadPane = function ({ methodCall, activeTab, closedStrings, onTabChange, onToggleString, onRevealVariable, inline = false }: PayloadPaneProps) {
+const PayloadPane = function ({ methodCall, activeTab, closedStrings, onTabChange, onToggleString, onRevealVariable, onLong }: PayloadPaneProps) {
   const [copied, setCopied] = useState(false);
   const phone = useMediaQuery(PHONE_QUERY);
   // A phone reads the payload as fields, a level at a time; the JSON is a tap away.
   const [rawJson, setRawJson] = useState(() => getPersistedValue<boolean>("payloadRawJson") ?? false);
   const [rendered, setRendered] = useState(false);
-  const [whole, setWhole] = useState(false);
   // Unset until somebody walks the fields, and read off the payload until then.
   const [path, setPath] = useState<Path>();
   const answered = hasResponse(methodCall);
@@ -790,7 +809,21 @@ const PayloadPane = function ({ methodCall, activeTab, closedStrings, onTabChang
     [methodCall, methodCall.input, methodCall.output, methodCall.error, methodCall.streamOutputs?.length, methodCall.streamComplete, activeTab, closedStrings],
   );
 
-  const lines = useMemo(() => drawnText(rawText).split("\n").length, [rawText]);
+  // Asked of the request and the response together, so moving between the tabs never
+  // changes it, and with every document open, so neither does a chip.
+  const asks = onLong !== undefined;
+  const long = useMemo(
+    () =>
+      asks &&
+      [readPayload(methodCall.input, NONE_CLOSED, "request"), responsePayload(methodCall, NONE_CLOSED)].some((payload) =>
+        runsPast(payload.rawText, SHORT_BOX_LINES, phone ? 40 : 100),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [asks, phone, methodCall, methodCall.input, methodCall.output, methodCall.error, methodCall.streamOutputs?.length, methodCall.streamComplete],
+  );
+  useLayoutEffect(() => {
+    if (long) onLong?.();
+  }, [long, onLong]);
 
   // A stream is printed as its messages one after another, which is text rather than
   // a payload to walk.
@@ -803,16 +836,11 @@ const PayloadPane = function ({ methodCall, activeTab, closedStrings, onTabChang
   while (levelPath.length > 0 && !isContainer(nodeAt(content, levelPath))) levelPath = levelPath.slice(0, -1);
 
   return (
-    <div data-payload className={cn("flex flex-col", !inline && "min-h-0 flex-1")}>
+    <div className="flex min-h-0 flex-1 flex-col">
       {/* The pane names itself: which part of the call on the left, and what
           came back of it on the right. Without the readout a successful call and
           an empty one look the same. */}
-      <div
-        className={cn(
-          "@container flex h-[28px] shrink-0 items-center gap-4 overflow-hidden px-3 max-sm:h-11 max-sm:gap-3 max-sm:pr-2 max-sm:pl-4",
-          inline && "sticky top-[calc(0px-var(--page-inset,0px))] z-20 border-b border-border bg-background",
-        )}
-      >
+      <div className="@container flex h-[28px] shrink-0 items-center gap-4 overflow-hidden px-3 max-sm:h-11 max-sm:gap-3 max-sm:pr-2 max-sm:pl-4">
         <PayloadTabs methodCall={methodCall} activeTab={activeTab} onTabChange={onTabChange} />
         {/* A phone's row has room for the tabs and the tools; the verdict is on the call's own row above. */}
         {activeTab !== "headers" && !phone && <ResponseSummary methodCall={methodCall} bytes={bytes} sizeOnly={activeTab === "request"} />}
@@ -849,11 +877,9 @@ const PayloadPane = function ({ methodCall, activeTab, closedStrings, onTabChang
         )}
       </div>
       {activeTab === "headers" ? (
-        <Fitted fit={inline} whole={whole} onWhole={() => setWhole(true)}>
-          <HeadersContent methodCall={methodCall} inline={inline} />
-        </Fitted>
+        <HeadersContent methodCall={methodCall} />
       ) : activeTab === "response" && !answered ? (
-        <div className={cn("flex items-center justify-center text-xs text-muted-foreground", inline ? "h-16" : "flex-1")}>Waiting for a response…</div>
+        <div className="flex flex-1 items-center justify-center text-xs text-muted-foreground">Waiting for a response…</div>
       ) : (
         <>
           {activeTab === "response" && hasError && requestLine && (
@@ -865,23 +891,11 @@ const PayloadPane = function ({ methodCall, activeTab, closedStrings, onTabChang
               <MissingVariableLine key={variable.name} variable={variable} onReveal={() => onRevealVariable(variable.name)} />
             ))}
           {page !== undefined ? (
-            <RenderedPage html={page} url={methodCall.http!.url} inline={inline} />
+            <RenderedPage html={page} url={methodCall.http!.url} />
           ) : readsFields ? (
-            <Fitted fit={inline} whole={whole} onWhole={() => setWhole(true)}>
-              <PayloadFields key={`${methodCall.id}:${activeTab}`} value={content} root={activeTab} path={levelPath} onPathChange={setPath} inline={inline} />
-            </Fitted>
+            <PayloadFields key={`${methodCall.id}:${activeTab}`} value={content} root={activeTab} path={levelPath} onPathChange={setPath} />
           ) : (
-            <Fitted fit={inline} whole={whole} onWhole={() => setWhole(true)} lines={lines}>
-              <JsonViewer
-                rawText={rawText}
-                marks={marks}
-                onToggleMark={onToggleString}
-                payload={`${methodCall.id}:${activeTab}`}
-                focusable={!phone}
-                onFind={() => setWhole(true)}
-                covered={inline ? (phone ? 44 : 28) : 0}
-              />
-            </Fitted>
+            <JsonViewer rawText={rawText} marks={marks} onToggleMark={onToggleString} payload={`${methodCall.id}:${activeTab}`} focusable={!phone} />
           )}
         </>
       )}
@@ -889,66 +903,12 @@ const PayloadPane = function ({ methodCall, activeTab, closedStrings, onTabChang
   );
 };
 
-const FITTED_HEIGHT = 420;
-// A cut that hides less than this costs a press to read a line or two.
-const FITTED_SLACK = 100;
-
-/**
- * What a call on a page shows: as tall as it is, and past a height its head and the way to
- * the rest, so the page is the only thing that scrolls. It clips rather than hides, because
- * a hidden overflow is a scroller to everything inside it that sticks.
- */
-function Fitted({ fit, whole, onWhole, lines, children }: { fit: boolean; whole: boolean; onWhole: () => void; lines?: number; children: React.ReactNode }) {
-  const content = useRef<HTMLDivElement>(null);
-  const [over, setOver] = useState(false);
-  useLayoutEffect(() => {
-    const element = content.current;
-    if (!element) return;
-    const measure = () => setOver(element.offsetHeight > FITTED_HEIGHT + FITTED_SLACK);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [fit]);
-
-  if (!fit) return children;
-  const cut = over && !whole;
-  return (
-    <>
-      {/* Held from the first paint, since the viewer fills itself in after it. */}
-      <div className={cn(!whole && "overflow-clip")} style={whole ? undefined : { maxHeight: cut ? FITTED_HEIGHT : FITTED_HEIGHT + FITTED_SLACK }}>
-        <div ref={content} className="isolate">
-          {children}
-        </div>
-      </div>
-      {cut && (
-        <button
-          type="button"
-          data-testid="payload-show-all"
-          onClick={onWhole}
-          className="flex h-8 shrink-0 items-center justify-center border-t border-border text-xs text-muted-foreground outline-none hover:bg-accent/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:h-11 max-sm:text-[14px]"
-        >
-          {lines !== undefined && lines > 1 ? `Show all ${lines.toLocaleString()} lines` : "Show all"}
-        </button>
-      )}
-    </>
-  );
-}
-
 // Sandboxed with nothing allowed: the page is drawn and its scripts, forms and
 // navigation of the window are not. Its own canvas is white whatever Kaja's theme is,
 // which is what the page was written against.
-function RenderedPage({ html, url, inline }: { html: string; url: string; inline: boolean }) {
+function RenderedPage({ html, url }: { html: string; url: string }) {
   const srcDoc = useMemo(() => renderableHtml(html, url), [html, url]);
-  return (
-    <iframe
-      title="Rendered response"
-      sandbox=""
-      srcDoc={srcDoc}
-      className={cn("w-full border-0 bg-white", inline ? "h-[480px]" : "min-h-0 flex-1")}
-      style={{ colorScheme: "light" }}
-    />
-  );
+  return <iframe title="Rendered response" sandbox="" srcDoc={srcDoc} className="min-h-0 w-full flex-1 border-0 bg-white" style={{ colorScheme: "light" }} />;
 }
 
 // The response says the API refused the call; this says what it was sent, which is
@@ -1040,14 +1000,13 @@ const ResponseSummary = function ({ methodCall, bytes, sizeOnly }: ResponseSumma
 
 interface HeadersContentProps {
   methodCall: MethodCall;
-  inline: boolean;
 }
 
 // The column the key and the verb are set against: enough for "GET" and the two
 // spaces after it, which is what a wrapped request line hangs to.
 const HANGING_INDENT = 30;
 
-const HeadersContent = function ({ methodCall, inline }: HeadersContentProps) {
+const HeadersContent = function ({ methodCall }: HeadersContentProps) {
   // One panel, and it is always the API's own headers: where Kaja carried the call it
   // reports what it exchanged upstream, and where the browser called the API directly
   // the transport headers are that exchange. The hop between the browser and Kaja is
@@ -1079,7 +1038,7 @@ const HeadersContent = function ({ methodCall, inline }: HeadersContentProps) {
   const stacked = useMediaQuery(PHONE_QUERY);
 
   return (
-    <div className={cn("px-4 py-3 font-mono text-xs", !inline && "min-h-0 flex-1 overflow-auto")}>
+    <div className="min-h-0 flex-1 overflow-auto px-4 py-3 font-mono text-xs">
       <div className="grid" style={{ gridTemplateColumns: stacked ? "minmax(0,1fr)" : "max-content minmax(0,1fr)", columnGap: 28, rowGap: 3 }}>
         <HeaderGroupBar label="Request" headers={requestHeaders} size={payloadBytes(methodCall.input)} />
         {requestLine && <RequestLine line={requestLine} />}

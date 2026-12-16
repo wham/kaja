@@ -70,14 +70,12 @@ import {
   TableView,
 } from "./tableView";
 import { ConsoleItem, ConsoleTab, FailureNotice, isScriptError, itemStatus, printedLevel, RunGroup, StreamEntry } from "./runs";
-import { CallPayload, CallRow, LogRow } from "./RunLog";
+import { CallPayloadBox, CallRow, LogRow } from "./RunLog";
 import { callDurationMs, callLabel } from "./kaja";
 import { exclusionNote, StatTiles, TileCell } from "./Stats";
 import { formatErrorRate, formatMs, formatRps } from "./statsChart";
 import { Log, LogLevel } from "./server/api";
 
-// A call opened where it sits in the stream is read in a box of its own, so the
-// document under it does not move as its payload is walked.
 // How long a block a step asked for stays outlined.
 export const REVEAL_LIT_MS = 1200;
 
@@ -290,8 +288,7 @@ export function Canvas({
       onPointerDown={() => (followRef.current = undefined)}
       className={cn(
         "@container flex min-h-0 flex-1 flex-col gap-4 overflow-auto font-mono text-xs",
-        // What sticks in a padded scroller sticks under its padding, so a call's tabs take it back.
-        fullScreen ? "px-8 py-6 [--page-inset:24px]" : "p-3 [--page-inset:12px]",
+        fullScreen ? "px-8 py-6" : "p-3",
         group.run.stale && "opacity-70",
       )}
     >
@@ -299,7 +296,7 @@ export function Canvas({
         "rows" in piece ? (
           <div key={"folded" in piece.rows[0] ? piece.rows[0].first.id : piece.rows[0].item.id} className="flex shrink-0 items-start gap-2.5">
             {!fullScreen && <Mark color="var(--code-type)" className="mt-[7px] max-sm:mt-[23px]" />}
-            <div data-testid="canvas-calls" className="min-w-0 flex-1 overflow-clip rounded-md border border-border bg-card">
+            <div data-testid="canvas-calls" className="min-w-0 flex-1 overflow-hidden rounded-md border border-border bg-card">
               {piece.rows.map((row) =>
                 "folded" in row ? (
                   <button
@@ -330,8 +327,8 @@ export function Canvas({
                       inPlace
                     />
                     {row.item.id === open && (
-                      <div className="flex flex-col border-y border-border bg-background">
-                        <CallPayload item={row.item} {...payload} inline />
+                      <div className="border-y border-border bg-background">
+                        <CallPayloadBox item={row.item} {...payload} />
                       </div>
                     )}
                   </div>

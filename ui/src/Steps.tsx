@@ -31,7 +31,7 @@ import { callDurationMs } from "./kaja";
 import { methodTag } from "./phone";
 import { addableFields, addField, callsTakingFields, fieldKind, opens, removeField, writtenFields } from "./requestFields";
 import { controlFor, RequestValue, requestValues, TextControl, ValueControl } from "./requestValues";
-import { CallPayload } from "./RunLog";
+import { CallPayloadBox } from "./RunLog";
 import { ConsoleItem, isScriptError, itemStatus, RunGroup, worstStatus } from "./runs";
 import { hasSteps, Marks, placedMarks, readMarks, readSteps, Step, stepHint, StepPart } from "./scriptSteps";
 import { STEPS_ORIGIN } from "./scriptView";
@@ -43,7 +43,6 @@ const READ_DELAY_MS = 150;
 const STRIP_TICKS = 60;
 // How many passes of a loop that draws are on the page before the earlier ones are asked for.
 const DRAWN_PASSES = 20;
-// A refusal is a few lines, and it opens itself over the steps after it.
 
 /** The script a console's runs are of, where its steps are what is being read. */
 export interface StepsScript {
@@ -719,9 +718,12 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
         {shown && <Verdict items={calls} shown={shown} open={open} onToggle={toggle!} />}
       </div>
       {shown && open && (
-        <div className="@container flex flex-col overflow-clip rounded-lg border border-border bg-background">
-          {calls.length > 1 && <CallStepper calls={calls} shown={shown} onShow={(item) => context.showCall(place, item.id)} />}
-          <CallPayload key={shown.id} item={shown} {...context.payload} inline />
+        <div className="@container overflow-hidden rounded-lg border border-border bg-background">
+          <CallPayloadBox
+            item={shown}
+            {...context.payload}
+            header={calls.length > 1 && <CallStepper calls={calls} shown={shown} onShow={(item) => context.showCall(place, item.id)} />}
+          />
         </div>
       )}
     </>

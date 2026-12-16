@@ -30,3 +30,16 @@ export function drawnText(text: string): string {
   const dropped = text.length - MAX_DRAWN_CHARS;
   return `${text.slice(0, MAX_DRAWN_CHARS)}\n\n… ${dropped.toLocaleString()} more characters not shown. Copy to get all of it.`;
 }
+
+/** Whether a text takes more than so many lines, a long one wrapping at so many columns. */
+export function runsPast(text: string, lines: number, columns: number): boolean {
+  let taken = 0;
+  for (let at = 0; at <= text.length;) {
+    const newline = text.indexOf("\n", at);
+    const end = newline === -1 ? text.length : newline;
+    taken += Math.max(1, Math.ceil((end - at) / columns));
+    if (taken > lines) return true;
+    at = end + 1;
+  }
+  return false;
+}
