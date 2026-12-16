@@ -1047,11 +1047,10 @@ function SourceItem({ selected, label, description, onSelect }: { selected: bool
   );
 }
 
-function SectionHeading({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+function SectionHeading({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-7 shrink-0 items-baseline justify-between gap-4 px-1 pt-1">
+    <div className="flex h-7 shrink-0 items-baseline px-1 pt-1">
       <span className="text-xs font-medium text-foreground">{children}</span>
-      {aside && <span className="truncate text-xs text-muted-foreground max-sm:hidden">{aside}</span>}
     </div>
   );
 }
@@ -1079,7 +1078,7 @@ function SignIns({
   const types = new Map(apps.map((app) => [app.name, appType(app)]));
   return (
     <div className="flex shrink-0 flex-col pb-6">
-      <SectionHeading aside={`Kept ${storedWhere()}. Nothing is written to kaja.json.`}>Sign-ins</SectionHeading>
+      <SectionHeading>Sign-ins</SectionHeading>
       {signIns.map((signIn) => (
         <SignInRow
           key={`${signIn.app} ${signIn.resource}`}
