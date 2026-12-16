@@ -94,7 +94,7 @@ const TABLE_LOADING_DELAY_MS = 150;
 
 // Fixed rather than random: widths that re-roll on every render look like activity
 // that isn't there.
-export const SKELETON_WIDTHS = ["58%", "76%", "44%", "66%", "52%", "70%"];
+const SKELETON_WIDTHS = ["58%", "76%", "44%", "66%", "52%", "70%"];
 
 interface CanvasProps {
   group: RunGroup;

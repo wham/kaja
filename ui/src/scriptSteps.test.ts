@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { hasSteps, opensOnSteps, readSteps, Step } from "./scriptSteps";
+import { hasSteps, opensOnSteps, readSteps, Step, stepHint } from "./scriptSteps";
 
 const HEAD = `import { kaja } from "kaja";\nimport { Things, Others } from "example";\n`;
 
@@ -109,5 +109,22 @@ describe("opensOnSteps", () => {
   it("is true from the second step, wherever it is written", () => {
     expect(opensOnSteps(readSteps(`${HEAD}const [a, b] = await Promise.all([Things.Get({}), Others.List({})]);\n`))).toBe(true);
     expect(opensOnSteps(readSteps(`${HEAD}kaja.table(await Things.List({}), ["name"]);\n`))).toBe(true);
+  });
+});
+
+describe("stepHint", () => {
+  const hint = (statement: string) => stepHint(readSteps(`${HEAD}${statement}\n`)![0]);
+
+  it("says how a question is answered", () => {
+    expect(hint(`await kaja.askStr("Name?");`)).toBe("type an answer");
+    expect(hint(`await kaja.askInt("How many?");`)).toBe("type a number");
+    expect(hint(`await kaja.askSelect("Which?", teams, (team) => team.name);`)).toBe("pick one of teams");
+    expect(hint(`await kaja.askSelectMany("Which?", ["a", "b", "c", "d", "e", "f", "g", "h"]);`)).toBe("pick any of a, b, c, d, e, f and 2 more");
+  });
+
+  it("names a table's columns, and its rows where the columns are not written", () => {
+    expect(hint(`kaja.table(found.items, (item) => ({ id: item.id, name: item.name }));`)).toBe("id, name");
+    expect(hint(`kaja.table(found.items);`)).toBe("found.items");
+    expect(hint(`kaja.table();`)).toBe("");
   });
 });

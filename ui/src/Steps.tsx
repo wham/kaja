@@ -1,8 +1,27 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import {
+  Braces,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CircleDot,
+  Files,
+  Gauge,
+  Hand,
+  Hash,
+  Link,
+  ListChecks,
+  LogIn,
+  LucideIcon,
+  Plus,
+  Table2,
+  TextCursorInput,
+  Timer,
+  Trash2,
+} from "lucide-react";
 import { App, Method } from "./apps";
 import { callErrorCode, dotClass, formatDuration } from "./callFormat";
-import { BlockProps, CallPayloadProps, Canvas, REVEAL_LIT_MS, SKELETON_WIDTHS, STREAM_PAYLOAD_HEIGHT } from "./Canvas";
+import { BlockProps, CallPayloadProps, Canvas, REVEAL_LIT_MS, STREAM_PAYLOAD_HEIGHT } from "./Canvas";
 import { cn } from "./cn";
 import { PLAIN_TEXT } from "./components/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./components/dropdown-menu";
@@ -14,7 +33,7 @@ import { addableFields, addField, callsTakingFields, fieldKind, opens, removeFie
 import { controlFor, RequestValue, requestValues, TextControl, ValueControl } from "./requestValues";
 import { CallPayload } from "./RunLog";
 import { ConsoleItem, isScriptError, itemStatus, RunGroup, worstStatus } from "./runs";
-import { hasSteps, Marks, placedMarks, readMarks, readSteps, Step, StepPart } from "./scriptSteps";
+import { hasSteps, Marks, placedMarks, readMarks, readSteps, Step, stepHint, StepPart } from "./scriptSteps";
 import { STEPS_ORIGIN } from "./scriptView";
 import { leadItem, loopDrew, LoopPass, loopRun, nextFailedPass, openPass, Picks, readsOnto, sentValue, stepItems, tickPasses } from "./stepRuns";
 import { TextBuffer } from "./textBuffer";
@@ -440,12 +459,12 @@ function StepRow({ step, context }: { step: Step; context: Context }) {
       case "fetch":
         return <CallRow step={step} calls={made.calls} context={context} dim={came === false} />;
       case "pages":
-        return step.children?.length ? <StepList steps={step.children} context={context} /> : <Quiet>Pages</Quiet>;
+        return step.children?.length ? <StepList steps={step.children} context={context} /> : <VerbLine verb="pages" name="Pages" />;
       case "run":
         return (
-          <Quiet>
-            Link <Parts step={step} context={context} />
-          </Quiet>
+          <VerbLine verb="run" name="Link">
+            <Parts step={step} context={context} />
+          </VerbLine>
         );
       case "input":
         return <InputRow step={step} blocks={made.blocks} context={context} dim={came === false} />;
@@ -460,10 +479,6 @@ function StepRow({ step, context }: { step: Step; context: Context }) {
       {made.stopped && <Stopped item={made.stopped} onShowCode={() => context.onShowCode(step.from)} />}
     </div>
   );
-}
-
-function Quiet({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-1.5 text-xs leading-5 text-muted-foreground max-sm:text-[13px]">{children}</div>;
 }
 
 function Parts({ step, context, sent }: { step: Step; context: Context; sent?: unknown }) {
@@ -774,9 +789,9 @@ function DrawnStep({ step, blocks, context, dim }: { step: Step; blocks: Console
       <>
         {blocks.length === 0 && (
           <div className={cn(dim && "opacity-50")}>
-            <Quiet>
-              Load test <Parts step={step} context={context} />
-            </Quiet>
+            <VerbLine verb="perfTest" name="Load test">
+              <Parts step={step} context={context} />
+            </VerbLine>
           </div>
         )}
         {drawn}
@@ -791,17 +806,46 @@ function DrawnStep({ step, blocks, context, dim }: { step: Step; blocks: Console
         drawn
       ) : (
         <div className={cn(dim && "opacity-50")}>
-          <Blank step={step} context={context} reachable={!dim || context.ran?.group.running === true} />
+          <Blank step={step} context={context} />
         </div>
       )}
     </>
   );
 }
 
-function Blank({ step, context, reachable }: { step: Step; context: Context; reachable: boolean }) {
-  if (step.kind === "ask") return <BlankAsk step={step} context={context} />;
-  if (step.kind === "approve") return <Quiet>Needs your approval</Quiet>;
-  if (step.title === "Table") return reachable ? <BlankTable table={step.table} /> : <Quiet>Table{step.table?.title && `: ${step.table.title}`}</Quiet>;
+const VERB_ICONS: Record<string, LucideIcon> = {
+  table: Table2,
+  code: Braces,
+  askStr: TextCursorInput,
+  askInt: Hash,
+  askSelect: CircleDot,
+  askSelectMany: ListChecks,
+  approve: Hand,
+  perfTest: Gauge,
+  rateLimit: Timer,
+  run: Link,
+  pages: Files,
+  input: LogIn,
+};
+
+/** A `kaja` verb in one line, its mark in the column the calls keep their squares in. */
+function VerbLine({ verb, name, children }: { verb: string; name: React.ReactNode; children?: React.ReactNode }) {
+  const Icon = VERB_ICONS[verb];
+  return (
+    <div className="flex min-w-0 items-start gap-2 max-sm:text-[15px]" data-verb={verb}>
+      <span className="-ml-0.5 flex h-[22px] w-3.5 shrink-0 items-center text-muted-foreground max-sm:h-6">
+        {Icon && <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />}
+      </span>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 text-xs leading-[22px] text-muted-foreground max-sm:text-[13px] max-sm:leading-6">
+        <span className="text-[13px] text-foreground max-sm:text-[15px]">{name}</span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** A step before it has made anything, which is not one that is loading. */
+function Blank({ step, context }: { step: Step; context: Context }) {
   if (step.title === "Text") {
     return (
       <div className={TEXT}>
@@ -814,25 +858,27 @@ function Blank({ step, context, reachable }: { step: Step; context: Context; rea
       </div>
     );
   }
+  const verb = step.verb ?? "";
+  if (step.kind === "rateLimit") {
+    return (
+      <VerbLine verb={verb} name={step.title}>
+        <Parts step={step} context={context} />
+      </VerbLine>
+    );
+  }
+  const hint = stepHint(step);
   return (
-    <Quiet>
-      {step.title} <Parts step={step} context={context} />
-    </Quiet>
+    <VerbLine verb={verb} name={blankName(step)}>
+      {hint && <span className="min-w-0 break-words">{hint}</span>}
+    </VerbLine>
   );
 }
 
-function BlankAsk({ step, context }: { step: Step; context: Context }) {
-  const [question, ...rest] = step.parts;
-  return (
-    <div className="flex max-w-[620px] flex-col gap-1.5 rounded-r-md border-l-2 border-amber-500/50 py-1 pl-3 text-[13px] leading-5 max-sm:text-[15px]">
-      <span className={cn("text-foreground", question?.role === "name" && "font-mono text-xs text-muted-foreground")}>{question?.text ?? "Asks you"}</span>
-      {rest.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Parts step={{ ...step, parts: rest }} context={context} />
-        </div>
-      )}
-    </div>
-  );
+function blankName(step: Step): React.ReactNode {
+  if (step.kind === "approve") return "Asks before it sends";
+  if (step.kind !== "ask") return step.table?.title ?? step.title;
+  const question = step.parts[0];
+  return question?.role === "name" ? <span className="font-mono text-xs">{question.text}</span> : (question?.text ?? "Asks you");
 }
 
 function InputRow({ step, blocks, context, dim }: { step: Step; blocks: ConsoleItem[]; context: Context; dim: boolean }) {
@@ -840,46 +886,30 @@ function InputRow({ step, blocks, context, dim }: { step: Step; blocks: ConsoleI
   const given = context.ran?.group.run.input?.[key.text];
   if (blocks.length > 0) return <DrawnStep step={step} blocks={blocks} context={context} dim={dim} />;
   return (
-    <Quiet>
-      Input <span className="font-mono text-foreground">{key.text}</span>
-      {given !== undefined ? (
-        <span className={cn(TOKEN, "bg-muted text-foreground")} title={given}>
-          <span className="truncate">{given === "" ? "empty" : given}</span>
-        </span>
-      ) : (
-        <Parts step={{ ...step, parts: asks }} context={context} />
-      )}
-    </Quiet>
-  );
-}
-
-/** The frame of a table nothing has filled in yet, with what the script says about it. */
-function BlankTable({ table }: { table: Step["table"] }) {
-  const columns = table?.columns ?? [];
-  const bars = Math.max(1, Math.min(columns.length, 6));
-  return (
-    <div data-testid="step-blank-table" className="overflow-hidden rounded-lg border border-border font-mono text-xs">
-      {table?.title !== undefined && (
-        <div className="flex h-10 items-center border-b border-border bg-card px-3 font-medium text-foreground">{table.title}</div>
-      )}
-      {columns.length > 0 && (
-        <div className="flex h-7 items-center gap-3 overflow-hidden bg-muted px-3 font-medium uppercase text-muted-foreground">
-          {columns.map((column) => (
-            <span key={column} className="min-w-0 flex-1 truncate">
-              {column}
+    <div className={cn(dim && "opacity-50")}>
+      <VerbLine
+        verb="input"
+        name={
+          <>
+            Input <span className="font-mono">{key.text}</span>
+          </>
+        }
+      >
+        {given !== undefined ? (
+          <span className={cn(TOKEN, "bg-muted text-foreground")} title={given}>
+            <span className="truncate">{given === "" ? "empty" : given}</span>
+          </span>
+        ) : (
+          asks.length > 0 && (
+            <span className="min-w-0 break-words">
+              {asks
+                .slice(0, 2)
+                .map((part) => part.text)
+                .join(" ")}
             </span>
-          ))}
-        </div>
-      )}
-      {[0, 1].map((row) => (
-        <div key={row} className="flex h-[26px] items-center gap-3 border-t border-border/50 px-3">
-          {Array.from({ length: bars }, (_, index) => (
-            <span key={index} className="min-w-0 flex-1">
-              <span className="block h-2 rounded-full bg-foreground/[0.07]" style={{ width: SKELETON_WIDTHS[(index + row) % SKELETON_WIDTHS.length] }} />
-            </span>
-          ))}
-        </div>
-      ))}
+          )
+        )}
+      </VerbLine>
     </div>
   );
 }
