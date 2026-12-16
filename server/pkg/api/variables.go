@@ -19,6 +19,9 @@ type VariableStore interface {
 	Get(workspaceID string, name string) (string, bool)
 	Set(workspaceID string, name string, value string) error
 	Delete(workspaceID string, name string) error
+	// Names lists what the store holds for the workspace, or nothing where it can't
+	// be listed.
+	Names(workspaceID string) []string
 }
 
 // SecretSource is the whole value of a variable this machine holds the value

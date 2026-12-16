@@ -124,6 +124,9 @@ func TestASignInIsKeptInTheBrowser(t *testing.T) {
 	if _, err := service.authorizer.Token(context.Background(), "https://api.github.com"); err == nil {
 		t.Error("expected a request without the browser's values to hold no sign-in")
 	}
+	if got := service.workspaceResponse(ctx).SignIns; len(got) != 1 || got[0].Resource != "https://api.github.com" {
+		t.Errorf("sign-ins = %v, want the one no app uses", got)
+	}
 	if values.Written() == "" {
 		t.Error("expected the sign-in to be handed back to the browser")
 	}

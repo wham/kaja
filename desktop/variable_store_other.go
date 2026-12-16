@@ -35,6 +35,9 @@ func keychainDelete(account string) error {
 	return nil
 }
 
+// keychainAccounts is empty because the library has no way to list a keyring.
+func keychainAccounts() []string { return nil }
+
 // probeKeychain asks for an item that isn't there. Being told so is the
 // successful outcome: the keyring answered. Anything else - a Linux desktop with
 // no Secret Service running - means there is nothing to store values in.

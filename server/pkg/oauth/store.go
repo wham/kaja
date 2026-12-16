@@ -3,6 +3,7 @@ package oauth
 import (
 	"context"
 	"encoding/json"
+	"strings"
 )
 
 // Store is where a sign-in is kept: one value under one name, the Slot of the
@@ -82,7 +83,15 @@ func GrantResource(value string) string {
 // that server sends the same one, and renaming an app or its credential loses
 // nothing. The colon is what keeps it apart from every variable's name.
 func Slot(resource string) string {
-	return "signin:" + resource
+	return slotPrefix + resource
+}
+
+const slotPrefix = "signin:"
+
+// SlotResource is the resource a name in the store is the slot of, and whether the
+// name is a slot at all.
+func SlotResource(name string) (string, bool) {
+	return strings.CutPrefix(name, slotPrefix)
 }
 
 // Resource is the canonical form of the address a token is issued for and kept

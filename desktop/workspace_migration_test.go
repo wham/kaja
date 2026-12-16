@@ -31,6 +31,7 @@ func (s memoryStore) Set(workspaceID string, name string, value string) error {
 func (s memoryStore) Delete(workspaceID string, name string) error {
 	return s.items.Delete(keychainAccount(workspaceID, name))
 }
+func (s memoryStore) Names(workspaceID string) []string { return nil }
 
 func TestMigrateDefaultWorkspaceMovesTheFileTheScriptsAndTheValues(t *testing.T) {
 	kajaDir := t.TempDir()

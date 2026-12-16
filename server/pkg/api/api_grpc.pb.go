@@ -29,6 +29,7 @@ const (
 	Api_ForgetMcpAuthorization_FullMethodName     = "/Api/ForgetMcpAuthorization"
 	Api_AuthorizeOpenApi_FullMethodName           = "/Api/AuthorizeOpenApi"
 	Api_ForgetOpenApiAuthorization_FullMethodName = "/Api/ForgetOpenApiAuthorization"
+	Api_ForgetSignIn_FullMethodName               = "/Api/ForgetSignIn"
 	Api_InspectGraphql_FullMethodName             = "/Api/InspectGraphql"
 	Api_AuthorizeGraphql_FullMethodName           = "/Api/AuthorizeGraphql"
 	Api_ForgetGraphqlAuthorization_FullMethodName = "/Api/ForgetGraphqlAuthorization"
@@ -76,6 +77,9 @@ type ApiClient interface {
 	// knows the issuer. It streams for the reason AuthorizeMcp does.
 	AuthorizeOpenApi(ctx context.Context, in *AuthorizeOpenApiRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[AuthorizeOpenApiResponse], error)
 	ForgetOpenApiAuthorization(ctx context.Context, in *ForgetOpenApiAuthorizationRequest, opts ...grpc.CallOption) (*ForgetOpenApiAuthorizationResponse, error)
+	// ForgetSignIn drops a sign-in by the server it is for, which is how the Variables
+	// view signs out: a sign-in no app uses any more has no app to be named by.
+	ForgetSignIn(ctx context.Context, in *ForgetSignInRequest, opts ...grpc.CallOption) (*ForgetSignInResponse, error)
 	InspectGraphql(ctx context.Context, in *InspectGraphqlRequest, opts ...grpc.CallOption) (*InspectGraphqlResponse, error)
 	// AuthorizeGraphql signs kaja in to a GraphQL server. It streams for the reason
 	// AuthorizeMcp does.
@@ -234,6 +238,16 @@ func (c *apiClient) ForgetOpenApiAuthorization(ctx context.Context, in *ForgetOp
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ForgetOpenApiAuthorizationResponse)
 	err := c.cc.Invoke(ctx, Api_ForgetOpenApiAuthorization_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *apiClient) ForgetSignIn(ctx context.Context, in *ForgetSignInRequest, opts ...grpc.CallOption) (*ForgetSignInResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ForgetSignInResponse)
+	err := c.cc.Invoke(ctx, Api_ForgetSignIn_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -501,6 +515,9 @@ type ApiServer interface {
 	// knows the issuer. It streams for the reason AuthorizeMcp does.
 	AuthorizeOpenApi(*AuthorizeOpenApiRequest, grpc.ServerStreamingServer[AuthorizeOpenApiResponse]) error
 	ForgetOpenApiAuthorization(context.Context, *ForgetOpenApiAuthorizationRequest) (*ForgetOpenApiAuthorizationResponse, error)
+	// ForgetSignIn drops a sign-in by the server it is for, which is how the Variables
+	// view signs out: a sign-in no app uses any more has no app to be named by.
+	ForgetSignIn(context.Context, *ForgetSignInRequest) (*ForgetSignInResponse, error)
 	InspectGraphql(context.Context, *InspectGraphqlRequest) (*InspectGraphqlResponse, error)
 	// AuthorizeGraphql signs kaja in to a GraphQL server. It streams for the reason
 	// AuthorizeMcp does.
@@ -566,6 +583,9 @@ func (UnimplementedApiServer) AuthorizeOpenApi(*AuthorizeOpenApiRequest, grpc.Se
 }
 func (UnimplementedApiServer) ForgetOpenApiAuthorization(context.Context, *ForgetOpenApiAuthorizationRequest) (*ForgetOpenApiAuthorizationResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ForgetOpenApiAuthorization not implemented")
+}
+func (UnimplementedApiServer) ForgetSignIn(context.Context, *ForgetSignInRequest) (*ForgetSignInResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ForgetSignIn not implemented")
 }
 func (UnimplementedApiServer) InspectGraphql(context.Context, *InspectGraphqlRequest) (*InspectGraphqlResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method InspectGraphql not implemented")
@@ -808,6 +828,24 @@ func _Api_ForgetOpenApiAuthorization_Handler(srv interface{}, ctx context.Contex
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ApiServer).ForgetOpenApiAuthorization(ctx, req.(*ForgetOpenApiAuthorizationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Api_ForgetSignIn_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ForgetSignInRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ApiServer).ForgetSignIn(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Api_ForgetSignIn_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ApiServer).ForgetSignIn(ctx, req.(*ForgetSignInRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1228,6 +1266,10 @@ var Api_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ForgetOpenApiAuthorization",
 			Handler:    _Api_ForgetOpenApiAuthorization_Handler,
+		},
+		{
+			MethodName: "ForgetSignIn",
+			Handler:    _Api_ForgetSignIn_Handler,
 		},
 		{
 			MethodName: "InspectGraphql",
