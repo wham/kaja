@@ -195,11 +195,10 @@ export class FileConsole {
   runs: Run[] = [];
   selection: RunSelection | null = null;
   tab: ConsoleTab = "response";
-  // The strings carrying a document that the payload pane draws opened, by path. Kept
-  // by the file rather than the call, so stepping through a loop of one method keeps
-  // the same string open. Empty by default: a string an API sent is a string until
-  // somebody asks for it to be read.
-  openedStrings: ReadonlySet<string> = new Set();
+  // The strings carrying a document that the payload pane draws as they were sent, by
+  // path. Kept by the file rather than the call, so stepping through a loop of one
+  // method keeps the same string closed.
+  closedStrings: ReadonlySet<string> = new Set();
   hide?: OutputHide;
   // Undefined until somebody opens or shuts them, so a perf test opens on its numbers.
   stats?: boolean;
@@ -688,12 +687,12 @@ export class Consoles {
     this.#touch(fileId, true);
   }
 
-  toggleOpenedString(fileId: string | undefined, key: string, now: number): void {
+  toggleString(fileId: string | undefined, key: string, now: number): void {
     if (!fileId) return;
     const file = this.#ensure(fileId, now);
-    const opened = new Set(file.openedStrings);
-    if (!opened.delete(key)) opened.add(key);
-    file.openedStrings = opened;
+    const closed = new Set(file.closedStrings);
+    if (!closed.delete(key)) closed.add(key);
+    file.closedStrings = closed;
     this.#touch(fileId, true);
   }
 

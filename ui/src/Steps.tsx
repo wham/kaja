@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { App, Method } from "./apps";
 import { callErrorCode, dotClass, formatDuration } from "./callFormat";
-import { BlockProps, CallPayloadProps, Canvas, REVEAL_LIT_MS, STREAM_PAYLOAD_HEIGHT } from "./Canvas";
+import { BlockProps, CallPayloadProps, Canvas, REVEAL_LIT_MS } from "./Canvas";
 import { cn } from "./cn";
 import { PLAIN_TEXT } from "./components/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./components/dropdown-menu";
@@ -44,7 +44,6 @@ const STRIP_TICKS = 60;
 // How many passes of a loop that draws are on the page before the earlier ones are asked for.
 const DRAWN_PASSES = 20;
 // A refusal is a few lines, and it opens itself over the steps after it.
-const FAILURE_HEIGHT = 190;
 
 /** The script a console's runs are of, where its steps are what is being read. */
 export interface StepsScript {
@@ -311,7 +310,7 @@ function useAnchor(
   content: React.RefObject<HTMLDivElement | null>,
   following: React.RefObject<string | undefined>,
 ): { hold: () => void } {
-  const held = useRef<{ element: Element; top: number } | undefined>(undefined);
+  const held = useRef<{ element: Element; top: number; scrollTop: number } | undefined>(undefined);
   const hold = useCallback(() => {
     const element = scroller.current;
     if (!element) return;
@@ -325,7 +324,7 @@ function useAnchor(
       }
       if (rect.bottom > edge) found = { element: step, top: rect.top - edge };
     }
-    held.current = found;
+    held.current = found && { ...found, scrollTop: element.scrollTop };
   }, [scroller]);
 
   useLayoutEffect(() => {
@@ -335,8 +334,12 @@ function useAnchor(
       const element = scroller.current;
       const was = held.current;
       if (element && was?.element.isConnected && following.current === undefined && element.scrollTop > 0) {
-        const moved = was.element.getBoundingClientRect().top - element.getBoundingClientRect().top - was.top;
-        if (Math.abs(moved) >= 1) element.scrollTop += moved;
+        // How far the step moved in the page, so a scroll since it was held, such as a search
+        // going to its match, is not taken back. One the page grew too short for is no scroll.
+        const top = was.element.getBoundingClientRect().top - element.getBoundingClientRect().top;
+        const moved = top + element.scrollTop - (was.top + was.scrollTop);
+        const from = was.scrollTop > element.scrollHeight - element.clientHeight ? was.scrollTop : element.scrollTop;
+        if (Math.abs(moved) >= 1) element.scrollTop = from + moved;
       }
       hold();
     });
@@ -668,9 +671,20 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
   const sent = shown?.call && !shown.call.http ? shown.call.input : undefined;
   const adds = step.kind === "call" && step.at !== undefined && context.takesFields.has(step.at);
 
+  const toggle = shown && (() => context.setOpen(shown.id, !open));
+
   return (
     <>
-      <div data-item={shown?.id} className={cn("group/row flex min-w-0 items-start gap-x-2.5 gap-y-1 max-sm:flex-wrap", dim && "opacity-50")}>
+      <div
+        data-item={shown?.id}
+        data-testid="step-call"
+        onClick={toggle && ((event) => pressedRow(event) && toggle())}
+        className={cn(
+          "group/row -mx-2 flex min-w-0 items-start gap-x-2.5 gap-y-1 rounded-md px-2 max-sm:flex-wrap",
+          toggle && "cursor-pointer [@media(hover:hover)]:hover:bg-accent/40",
+          dim && "opacity-50",
+        )}
+      >
         <Square color="var(--code-type)" />
         <span
           className={cn(
@@ -702,19 +716,24 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
             </span>
           )}
         </div>
-        {shown && <Verdict items={calls} shown={shown} open={open} onToggle={() => context.setOpen(shown.id, !open)} />}
+        {shown && <Verdict items={calls} shown={shown} open={open} onToggle={toggle!} />}
       </div>
       {shown && open && (
-        <div
-          className="@container flex flex-col overflow-hidden rounded-lg border border-border bg-background"
-          style={{ height: shown.call?.error !== undefined ? FAILURE_HEIGHT : STREAM_PAYLOAD_HEIGHT }}
-        >
+        <div className="@container flex flex-col overflow-clip rounded-lg border border-border bg-background">
           {calls.length > 1 && <CallStepper calls={calls} shown={shown} onShow={(item) => context.showCall(place, item.id)} />}
-          <CallPayload key={shown.id} item={shown} {...context.payload} />
+          <CallPayload key={shown.id} item={shown} {...context.payload} inline />
         </div>
       )}
     </>
   );
+}
+
+// The row opens its call from anywhere but the values and menus on it, whose own menus
+// are portaled and still bubble here, and not at the end of a drag selecting its text.
+function pressedRow(event: React.MouseEvent<HTMLElement>): boolean {
+  const target = event.target as Element;
+  if (!event.currentTarget.contains(target) || target.closest("button, input, textarea, select")) return false;
+  return window.getSelection()?.isCollapsed !== false;
 }
 
 function CallStepper({ calls, shown, onShow }: { calls: ConsoleItem[]; shown: ConsoleItem; onShow: (item: ConsoleItem) => void }) {
@@ -739,10 +758,9 @@ function Verdict({ items, shown, open, onToggle }: { items: ConsoleItem[]; shown
   const status = items.length === 1 ? itemStatus(shown) : worstStatus(items);
   const failed = items.length > 1 ? items.filter((item) => itemStatus(item) === "error").length : 0;
   const call = shown.call!;
-  const said =
-    items.length > 1
-      ? `${items.length.toLocaleString()} calls`
-      : [call.error !== undefined ? callErrorCode(call) : undefined, formatDuration(callDurationMs(call))].filter(Boolean).join(" ");
+  const said = items.length > 1 ? `${items.length.toLocaleString()} calls` : call.error !== undefined ? callErrorCode(call) : undefined;
+  // How long it took is the open card's to say, so on the row it waits to be pointed at.
+  const took = items.length === 1 && !open ? formatDuration(callDurationMs(call)) : "";
   return (
     <button
       type="button"
@@ -751,12 +769,17 @@ function Verdict({ items, shown, open, onToggle }: { items: ConsoleItem[]; shown
       aria-label={open ? "Hide the call" : "Show the call"}
       data-testid="step-verdict"
       className={cn(
-        "-mr-1.5 ml-auto flex h-[22px] shrink-0 items-center gap-2 rounded-md px-1.5 font-mono text-xs tabular-nums text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:h-7",
+        "group/verdict -mr-1.5 ml-auto flex h-[22px] shrink-0 items-center gap-2 rounded-md px-1.5 font-mono text-xs tabular-nums text-muted-foreground outline-none group-hover/row:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:h-7",
         open && "text-foreground",
       )}
     >
+      {took && (
+        <span className="text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-visible/verdict:opacity-100 max-sm:hidden">
+          {took}
+        </span>
+      )}
       {status === "pending" ? <Spinner className="size-3 shrink-0" /> : <span className={cn("size-1.5 shrink-0 rounded-full", dotClass(status))} />}
-      {said !== "" && <span className={cn(items.length === 1 && call.error !== undefined && "text-destructive")}>{said}</span>}
+      {said && <span className={cn(items.length === 1 && call.error !== undefined && "text-destructive")}>{said}</span>}
       {failed > 0 && <span className="text-destructive">{failed.toLocaleString()} failed</span>}
       {open ? <ChevronDown className="size-3 shrink-0" /> : <ChevronRight className="size-3 shrink-0" />}
     </button>
