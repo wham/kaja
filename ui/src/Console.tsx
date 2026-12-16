@@ -158,6 +158,7 @@ export function Console({
   const [fullScreen, setFullScreen] = useState(false);
   // Carried across entering and leaving, so the way back lands where you left.
   const canvasScroll = useRef(0);
+  const canvasFollow = useRef<string | undefined>(undefined);
 
   // A settled call shows the wall-clock time it was made, which never changes, so the
   // clock only runs while something is still going.
@@ -397,6 +398,7 @@ export function Console({
       onFullScreen={enterFullScreen}
       onOpenStats={() => onStats(true)}
       scrollRef={canvasScroll}
+      followRef={canvasFollow}
       revealed={revealed}
       tableViews={tableViews}
       onTableView={onTableView}

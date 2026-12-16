@@ -12,7 +12,7 @@ import {
   ShieldQuestionMark,
   X,
 } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { freshReveal, Reveal } from "./consoles";
 import {
   answerPlaceholder,
@@ -44,6 +44,7 @@ import {
 import { RateLimitState } from "./rateLimit";
 import { barFraction, callErrorCode, formatBytes, formatDuration } from "./callFormat";
 import { copyText } from "./clipboard";
+import { followTop, scrolledBack } from "./canvasFollow";
 import { readInstant, timeAgo } from "./cellTime";
 import { cn } from "./cn";
 import { PHONE_QUERY } from "./phone";
@@ -115,6 +116,8 @@ interface CanvasProps {
   // Carried across entering and leaving full-screen, so the way back lands where you
   // left rather than at the top.
   scrollRef?: React.MutableRefObject<number>;
+  // The answered question the canvas is following the run from, carried the same way.
+  followRef: React.MutableRefObject<string | undefined>;
   // What a step asked to be shown.
   revealed?: Reveal;
   // View state rather than something the run drew, so it is held above the canvas
@@ -180,6 +183,7 @@ export function Canvas({
   onFullScreen,
   onOpenStats,
   scrollRef,
+  followRef,
   revealed,
   tableViews,
   onTableView,
@@ -218,6 +222,7 @@ export function Canvas({
   useLayoutEffect(() => {
     const itemId = freshReveal(revealed);
     if (itemId === undefined) return;
+    followRef.current = undefined;
     const element = scroller.current;
     const target = element?.querySelector(`[data-item="${CSS.escape(itemId)}"]`);
     const call = group.calls.some((item) => item.id === itemId);
@@ -237,6 +242,45 @@ export function Canvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealed?.seq]);
 
+  const lastTop = useRef(0);
+  const noticeScroll = () => {
+    const element = scroller.current;
+    if (!element) return;
+    if (scrolledBack(lastTop.current, element)) followRef.current = undefined;
+    lastTop.current = element.scrollTop;
+  };
+  // On every render: a block fills in without anything being added to the run.
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (!element || followRef.current === undefined) return;
+    // The reader's own scroll may not have been reported yet, and it outranks this one.
+    noticeScroll();
+    const span = (itemId: string | undefined) => {
+      const target = itemId === undefined ? null : element.querySelector(`[data-item="${CSS.escape(itemId)}"]`);
+      if (!target) return undefined;
+      const origin = element.getBoundingClientRect().top - element.scrollTop;
+      const rect = target.getBoundingClientRect();
+      return { top: rect.top - origin, bottom: rect.bottom - origin };
+    };
+    const answered = span(followRef.current);
+    if (!answered) return;
+    const { scrollTop, clientHeight, scrollHeight } = element;
+    element.scrollTop = followTop({ scrollTop, clientHeight, scrollHeight, answered, waiting: span(group.awaiting?.id) });
+    lastTop.current = element.scrollTop;
+    if (!group.running) followRef.current = undefined;
+  });
+  const answer = (blockId: string, answers: string[]) => {
+    followRef.current = blockId;
+    onAnswer(blockId, answers);
+  };
+  const decide = useCallback(
+    (blockId: string, gesture: ApproveGesture) => {
+      followRef.current = blockId;
+      onDecide(blockId, gesture);
+    },
+    [followRef, onDecide],
+  );
+
   if (group.items.length === 0) {
     return <Canvas.Notice>{group.running ? "Waiting for the first call…" : "This run drew nothing."}</Canvas.Notice>;
   }
@@ -248,9 +292,9 @@ export function Canvas({
     <Canvas.Entry
       item={item}
       fullScreen={fullScreen}
-      onAnswer={onAnswer}
+      onAnswer={answer}
       onCancelAsk={onCancelAsk}
-      onDecide={onDecide}
+      onDecide={decide}
       onFullScreen={onFullScreen}
       onOpenStats={onOpenStats}
       tableViews={tableViews}
@@ -267,6 +311,10 @@ export function Canvas({
     <div
       ref={scroller}
       data-testid="canvas"
+      onScroll={noticeScroll}
+      // Reaching for anything on the canvas is reading it. An answer is given on the
+      // click, so the press before it does not undo it.
+      onPointerDown={() => (followRef.current = undefined)}
       className={cn(
         "@container flex min-h-0 flex-1 flex-col gap-4 overflow-auto font-mono text-xs",
         fullScreen ? "px-8 py-6" : "p-3",
