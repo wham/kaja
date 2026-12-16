@@ -22,6 +22,7 @@ import {
   failedCallsLabel,
   followSelection,
   LogFloor,
+  outputBody,
   OutputBody,
   OutputHide,
   presentRun,
@@ -30,7 +31,11 @@ import {
   RunSelection,
   streamEntries,
 } from "./runs";
+import { hasSteps, opensOnSteps } from "./scriptSteps";
+import { ScriptViewSwitch } from "./ScriptPane";
 import { matchesShortcut, useShortcutLabel } from "./shortcuts";
+import { drewInOrder, readsOnto } from "./stepRuns";
+import { Steps, StepsScript, useScriptReading } from "./Steps";
 import { CellRef, TableView } from "./tableView";
 
 export type { ConsoleItem } from "./runs";
@@ -93,6 +98,8 @@ interface ConsoleProps {
   // On a phone the console is the screen, beside the script's own: full screen is
   // nothing more than leaving the script for it.
   phone?: PhoneConsole;
+  // Set while the script is read as its steps, which is then what the output is drawn on.
+  script?: StepsScript;
 }
 
 /**
@@ -119,6 +126,7 @@ export function Console({
   runControl,
   layoutControl,
   phone,
+  script,
 }: ConsoleProps) {
   useSyncExternalStore(
     useCallback((notify: () => void) => (fileId === undefined ? () => {} : consoles.subscribeFile(fileId, notify)), [fileId]),
@@ -221,7 +229,37 @@ export function Console({
     [selectedGroup, selectedGroup?.calls.length, selectedGroup?.printed.length, logFloor],
   );
   const printed = useMemo(() => (selectedGroup ? printedCounts(selectedGroup) : { lines: 0, errors: 0 }), [selectedGroup, selectedGroup?.printed.length]);
-  const body = file.body;
+  const [reading, read] = useScriptReading(script?.buffer);
+  const stepped = reading !== undefined && (phone ? opensOnSteps(reading.steps) : hasSteps(reading.steps));
+  const marks = reading?.marks;
+  // Asked of every run of this script the file has kept, so one that draws from its
+  // helpers is not laid out as steps until the moment it proves that it does.
+  const outOfOrder = stepped && marks !== undefined && groups.some((group) => readsOnto(group, marks) && !drewInOrder(group, marks, reading.placed));
+  // A run shown the other way than it would be, which is picked for the run on screen.
+  const [flipped, setFlipped] = useState<string>();
+  const flip = flipped !== undefined && flipped === selectedGroup?.run.id;
+  // A run that arrived on its own is there for what it made, so its calls stay out of it.
+  const [quiet, setQuiet] = useState<string>();
+  const hushed = quiet !== undefined && quiet === selectedGroup?.run.id && choosesOutput(selectedGroup);
+  const sameScript: boolean = readsOnto(selectedGroup, marks);
+  const fits: "steps" | "otherScript" | "run" =
+    !stepped || !selectedGroup || sameScript
+      ? "steps"
+      : selectedGroup.run.steps
+        ? "otherScript"
+        : selectedGroup.running && selectedGroup.items.length === 0
+          ? "steps"
+          : "run";
+  const onSteps = fits === "steps" ? outOfOrder === flip : fits === "otherScript" && !flip;
+  const logged = selectedGroup !== undefined && selectedGroup.calls.length + selectedGroup.printed.length > 0;
+  const picked: OutputBody | undefined = !stepped
+    ? file.body
+    : file.hide === "drawn" && logged
+      ? "log"
+      : hushed || (file.hide === "calls" && choosesOutput(selectedGroup))
+        ? "canvas"
+        : undefined;
+  const body: OutputBody | "steps" = picked ?? (onSteps ? "steps" : outputBody(selectedGroup, undefined));
   const statsOpen = file.statsOpen;
   const streamed = body === "stream" ? selectedGroup : undefined;
   const entries = useMemo(
@@ -238,6 +276,10 @@ export function Console({
   const waiting = selectedGroup?.awaiting;
   const onLogFloorChange = useCallback((floor: LogFloor) => consoles.setLogFloor(fileId, floor, Date.now()), [fileId]);
   const onShowLogs = useCallback(() => onLogFloorChange("all"), [onLogFloorChange]);
+  const onShowPrinted = useCallback(() => {
+    onLogFloorChange("all");
+    onHide("drawn");
+  }, [onLogFloorChange, onHide]);
   const onGoToCanvas = useCallback(() => onHide(undefined), [onHide]);
 
   const selectRun = useCallback(
@@ -285,6 +327,11 @@ export function Console({
     setFullScreen(false);
   }, [fileId]);
 
+  const leaveFullScreen = useCallback(() => {
+    setFullScreen(false);
+    setQuiet(undefined);
+  }, []);
+
   // A click is made at a size, and the size is part of what was clicked.
   const onRunScriptCell = useCallback((run: CellRun) => onRunScript(run, fullScreen), [onRunScript, fullScreen]);
 
@@ -306,7 +353,10 @@ export function Console({
     if (presentation === "present" && group) {
       if (selection?.runId !== group.run.id) onSelect({ runId: group.run.id, itemId: group.calls[group.calls.length - 1]?.id });
       if (present.screen === "keep") setFullScreen(present.fullScreen === true);
-      else enterFullScreen();
+      else {
+        enterFullScreen();
+        setQuiet(group.run.id);
+      }
     }
     onPresented?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -317,7 +367,7 @@ export function Console({
       if (matchesShortcut(event, "fullScreenRun")) {
         if (!selectedGroup || phone) return;
         event.preventDefault();
-        if (fullScreen) setFullScreen(false);
+        if (fullScreen) leaveFullScreen();
         else enterFullScreen();
         return;
       }
@@ -325,12 +375,12 @@ export function Console({
       // its question first, and a held call refuses itself.
       if (event.key === "Escape" && fullScreen && !event.defaultPrevented) {
         event.preventDefault();
-        setFullScreen(false);
+        leaveFullScreen();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedGroup, fullScreen, enterFullScreen, phone]);
+  }, [selectedGroup, fullScreen, enterFullScreen, leaveFullScreen, phone]);
 
   // Picking a row is a decision to read it, so the log stops moving under it.
   const selectRow = useCallback(
@@ -342,10 +392,49 @@ export function Console({
     [selectedGroup, onSelect],
   );
 
+  const payload = { activeTab, openedStrings, onTabChange, onToggleString, onRevealVariable };
+  const steps = (note: React.ReactNode) =>
+    script &&
+    reading && (
+      <Steps
+        key={fileId}
+        script={script}
+        reading={reading}
+        onRead={read}
+        group={selectedGroup}
+        fullScreen={fullScreen}
+        note={note}
+        payload={payload}
+        revealed={revealed}
+        onOpenLog={selectFromCanvas}
+        onShowPrinted={onShowPrinted}
+        blocks={{
+          onAnswer,
+          onCancelAsk,
+          onDecide,
+          onOpenStats: () => onStats(true),
+          tableViews,
+          onTableView,
+          onTablePull,
+          onTableCells,
+          onRunScript: onRunScriptCell,
+        }}
+      />
+    );
+  const viewSwitch = script && !phone && <ScriptViewSwitch buffer={script.buffer} mode="steps" className={body === "log" ? "bottom-10" : undefined} />;
+
   // A selected Response over an empty panel implies a state the console doesn't have.
   if (groups.length === 0) {
     // Run repeats these, and with no run on screen nothing else says so.
     const repeated = fileId === undefined ? undefined : runInputLabel(lastRunInput(fileId));
+    if (script && reading && (stepped || !phone)) {
+      return (
+        <div className="relative flex min-h-0 flex-1 flex-col bg-background">
+          {steps(repeated && <div className="truncate font-mono text-xs text-muted-foreground">Last run with {repeated}</div>)}
+          {viewSwitch}
+        </div>
+      );
+    }
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 bg-background px-4 text-xs text-muted-foreground">
         <div>Run a script to see its calls here. {!phone && <span className="ml-1 font-mono">{runLabel}</span>}</div>
@@ -381,9 +470,32 @@ export function Console({
     />
   );
 
-  const payload = { activeTab, openedStrings, onTabChange, onToggleString, onRevealVariable };
+  const said =
+    picked !== undefined || !selectedGroup
+      ? undefined
+      : fits === "otherScript"
+        ? { text: `${runName(selectedGroup, groups)} was made on another version of this script.`, flip: flip ? "Show steps" : "Show its output" }
+        : fits === "steps" && outOfOrder
+          ? flip
+            ? { text: "The script draws from its functions, so it ran in another order.", flip: "Show as it ran" }
+            : { text: "Shown in the order it ran.", flip: "Show as steps" }
+          : undefined;
+  const note = said && (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+      {said.text}
+      <button
+        type="button"
+        className="underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        onClick={() => setFlipped(flip ? undefined : selectedGroup?.run.id)}
+      >
+        {said.flip}
+      </button>
+    </div>
+  );
   const output = !selectedGroup ? null : body === "log" ? (
     runLog
+  ) : body === "steps" ? (
+    steps(note)
   ) : (
     <Canvas
       group={selectedGroup}
@@ -420,6 +532,7 @@ export function Console({
           <Stats group={selectedGroup} />
         </div>
       )}
+      {body !== "steps" && note && <div className="shrink-0 px-3 pt-3">{note}</div>}
       {output}
     </>
   );
@@ -427,22 +540,47 @@ export function Console({
     <Console.Show
       group={selectedGroup}
       body={body}
-      hide={file.hide}
+      hide={hushed && body === "canvas" ? "calls" : file.hide}
+      stepped={stepped}
       statsOpen={statsOpen}
       waiting={waiting !== undefined}
       logFloor={logFloor}
       printed={printed}
-      onHide={onHide}
+      onHide={(hide) => {
+        setQuiet(undefined);
+        onHide(hide);
+      }}
       onStats={onStats}
       onLogFloorChange={onLogFloorChange}
     />
+  );
+  const question = selectedGroup?.awaiting && stepped && (
+    <button
+      type="button"
+      data-testid="console-waiting"
+      onClick={() => selectedGroup.awaiting && consoles.reveal(fileId, selectedGroup.awaiting, Date.now())}
+      className="flex h-[26px] shrink-0 items-center gap-1.5 rounded-md bg-amber-500/[0.12] px-2.5 text-xs text-amber-600 outline-none hover:bg-amber-500/20 focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400 max-sm:h-8"
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+      Waiting for you
+    </button>
   );
 
   if (phone) {
     return (
       <div className="flex min-h-0 flex-1 flex-col bg-background">
         <div className="flex h-10 shrink-0 items-center gap-3 border-y border-border px-3">
-          <Console.RunSelect groups={groups} selectedGroup={selectedGroup} onSelect={selectRun} onClear={onClear} now={now} call={runCall} compact />
+          <Console.RunSelect
+            groups={groups}
+            selectedGroup={selectedGroup}
+            onSelect={selectRun}
+            onClear={onClear}
+            now={now}
+            call={runCall}
+            compact
+            asking={Boolean(question)}
+          />
+          {question}
           {controls}
         </div>
         {view}
@@ -458,7 +596,8 @@ export function Console({
         now={now}
         controls={controls}
         runControl={runControl}
-        onLeave={() => setFullScreen(false)}
+        question={question}
+        onLeave={leaveFullScreen}
       >
         {view}
       </Console.FullScreen>
@@ -466,7 +605,7 @@ export function Console({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-background">
+    <div className="relative flex min-h-0 flex-1 flex-col bg-background">
       {/* One row spanning the full console width, and it holds its shape: which
           run, what of it is shown, and the room it is shown in. Stepping through
           the runs is the picker's and the two run keys' — a pair of arrows beside a
@@ -475,7 +614,16 @@ export function Console({
           what it is worth as the panel narrows, and the run pill truncates
           through all of it. */}
       <div className="@container flex h-[35px] shrink-0 items-center gap-3 overflow-hidden border-b border-border px-3">
-        <Console.RunSelect groups={groups} selectedGroup={selectedGroup} onSelect={selectRun} onClear={onClear} now={now} call={runCall} />
+        <Console.RunSelect
+          groups={groups}
+          selectedGroup={selectedGroup}
+          onSelect={selectRun}
+          onClear={onClear}
+          now={now}
+          call={runCall}
+          asking={Boolean(question)}
+        />
+        {question}
         {/* What the run was told to do, beside the numbers it shaped. */}
         {statsOpen && selectedGroup?.run.perf !== undefined && (
           <span className="min-w-0 truncate font-mono text-xs text-muted-foreground @max-[620px]:hidden">{scheduleNote(selectedGroup.run.perf)}</span>
@@ -499,6 +647,7 @@ export function Console({
         )}
       </div>
       {view}
+      {viewSwitch}
     </div>
   );
 }
@@ -509,8 +658,10 @@ const CHIP_OFF = "border-transparent text-muted-foreground hover:bg-accent hover
 
 interface ShowProps {
   group: RunGroup;
-  body: OutputBody;
+  body: OutputBody | "steps";
   hide?: OutputHide;
+  // Whether the output is drawn on the script's steps, with the log as the other reading.
+  stepped: boolean;
   statsOpen: boolean;
   waiting: boolean;
   logFloor: LogFloor;
@@ -525,7 +676,7 @@ interface ShowProps {
  * what it is about, so a run that only made calls has nothing to choose between. It is
  * a component because the full-screen bar carries it too: a size is not a mode.
  */
-Console.Show = function ({ group, body, hide, statsOpen, waiting, logFloor, printed, onHide, onStats, onLogFloorChange }: ShowProps) {
+Console.Show = function ({ group, body, hide, stepped, statsOpen, waiting, logFloor, printed, onHide, onStats, onLogFloorChange }: ShowProps) {
   const calls = group.calls.length;
   return (
     <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -542,7 +693,29 @@ Console.Show = function ({ group, body, hide, statsOpen, waiting, logFloor, prin
           <ChartColumn size={15} />
         </button>
       )}
-      {choosesOutput(group) && (
+      {stepped && choosesOutput(group) && body !== "log" && (
+        <button
+          type="button"
+          data-testid="console-show-calls"
+          aria-pressed={hide !== "calls"}
+          className={cn(CHIP, hide !== "calls" ? CHIP_ON : CHIP_OFF)}
+          onClick={() => onHide(hide === "calls" ? undefined : "calls")}
+        >
+          Calls
+        </button>
+      )}
+      {stepped && calls + printed.lines > 0 && (
+        <button
+          type="button"
+          data-testid="console-show-log"
+          aria-pressed={hide === "drawn"}
+          className={cn(CHIP, hide === "drawn" ? CHIP_ON : CHIP_OFF)}
+          onClick={() => onHide(hide === "drawn" ? undefined : "drawn")}
+        >
+          Log
+        </button>
+      )}
+      {!stepped && choosesOutput(group) && (
         <>
           <button
             type="button"
@@ -568,7 +741,7 @@ Console.Show = function ({ group, body, hide, statsOpen, waiting, logFloor, prin
       )}
       {/* Only there when the run printed something, on the same rule as
           everything else here: a control over nothing is chrome. */}
-      {body !== "canvas" && printed.lines > 0 && (
+      {body !== "canvas" && body !== "steps" && printed.lines > 0 && (
         <Console.LogFloorSelect floor={logFloor} lines={printed.lines} errors={printed.errors} onChange={onLogFloorChange} />
       )}
     </div>
@@ -644,6 +817,8 @@ interface FullScreenProps {
   // The command row's own button, rendered here rather than reimplemented, so the two
   // can never disagree about whether the file can run or why it can't.
   runControl?: React.ReactNode;
+  // The way back to what the run stopped to ask.
+  question?: React.ReactNode;
   onLeave: () => void;
   children: React.ReactNode;
 }
@@ -653,7 +828,7 @@ interface FullScreenProps {
  * keeps running and the log keeps recording behind it — so the only chrome left is a
  * 40px bar: which script, which run, what of it is shown, Run, and the way out.
  */
-Console.FullScreen = function ({ group, reserveTrafficLights, now, controls, runControl, onLeave, children }: FullScreenProps) {
+Console.FullScreen = function ({ group, reserveTrafficLights, now, controls, runControl, question, onLeave, children }: FullScreenProps) {
   const waiting = group.awaiting !== undefined;
   const time = formatClockTime(group.run.startedAt);
   const input = runInputLabel(group.run.input);
@@ -675,7 +850,9 @@ Console.FullScreen = function ({ group, reserveTrafficLights, now, controls, run
             </span>
           )}
         </div>
-        {waiting ? (
+        {waiting && question ? (
+          question
+        ) : waiting ? (
           <div className="flex h-[20px] shrink-0 items-center gap-1.5 rounded-md bg-amber-500/[0.12] px-2">
             <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
             <span className="font-mono text-xs text-amber-600 dark:text-amber-400">waiting for you</span>
@@ -730,13 +907,16 @@ interface RunSelectProps {
   call?: { name: string; errorCode?: string };
   // Bare text in a row of its own rather than a pill, on the phone's strip.
   compact?: boolean;
+  // The question it is waiting on is said beside it, so the pill only says when it ran.
+  asking?: boolean;
 }
 
 // The pill inherits the status of the run it names, so a waiting or failed run is
 // legible without opening the menu.
-Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, call, compact }: RunSelectProps) {
+Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, call, compact, asking }: RunSelectProps) {
   const [open, setOpen] = useState(false);
   const summary = selectedGroup ? runSummary(selectedGroup, groups, now) : undefined;
+  const detail = asking && selectedGroup ? (compact ? undefined : formatClockTime(selectedGroup.run.startedAt)) : summary?.detail;
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -771,9 +951,9 @@ Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, c
             </span>
           )}
           {summary?.agent && <Bot size={14} className="shrink-0 text-muted-foreground" aria-label="Run by an agent" />}
-          {summary?.detail && (
-            <span className={cn("truncate font-mono text-xs", summary.waiting ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
-              {summary.detail}
+          {detail && (
+            <span className={cn("truncate font-mono text-xs", summary?.waiting ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
+              {detail}
             </span>
           )}
           {summary?.failed && <span className="shrink-0 font-mono text-xs text-destructive">{summary.failed}</span>}

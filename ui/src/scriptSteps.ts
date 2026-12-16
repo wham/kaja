@@ -28,6 +28,8 @@ export interface StepPart {
 export interface Step {
   kind: StepKind;
   title: string;
+  // The `kaja` verb it is, as written.
+  verb?: string;
   parts: StepPart[];
   // What the statement binds its answer to.
   result?: string;
@@ -41,6 +43,8 @@ export interface Step {
   method?: string;
   module?: string;
   lines?: number;
+  // What a table will be drawn as, as far as the script states it.
+  table?: { title?: string; columns: string[] };
 }
 
 interface Reading {
@@ -66,6 +70,35 @@ export function readSteps(code: string): Step[] | undefined {
   );
 }
 
+/** What a step will do once the script is run, in the few words that fit after its name. */
+export function stepHint(step: Step): string {
+  const after = (count: number) =>
+    step.parts
+      .slice(count)
+      .map((part) => part.text)
+      .join(", ")
+      .replace(/, (and \d+ more)$/, " $1");
+  switch (step.verb) {
+    case "askStr":
+      return "type an answer";
+    case "askInt":
+      return "type a number";
+    case "askSelect":
+      return step.parts.length > 2 ? `pick one of ${after(2)}` : "pick one";
+    case "askSelectMany":
+      return step.parts.length > 2 ? `pick any of ${after(2)}` : "pick any";
+    case "table": {
+      if (step.table?.columns.length) return step.table.columns.join(", ");
+      const rows = step.parts.findIndex((part) => part.role === "label" && part.text === "of");
+      return rows === -1 ? "" : step.parts[rows + 1].text;
+    }
+    case "code":
+      return after(0);
+    default:
+      return "";
+  }
+}
+
 /** Whether the reading says anything the code does not say at a glance. */
 export function hasSteps(steps: Step[] | undefined): boolean {
   return countSteps(steps ?? []) > 0;
@@ -89,6 +122,7 @@ function countSteps(steps: Step[]): number {
 export interface Mark {
   kind: "call" | "verb" | "loop";
   at: number;
+  end: number;
   // What the runner wraps: the call, the verb's receiver, or the start of a loop's body.
   wrap: [from: number, to: number];
   // The loops it is written inside, outermost first.
@@ -116,7 +150,7 @@ export function readMarks(code: string, file: File | undefined = parseScript(cod
       const body = (node as { body: Node }).body;
       if (body.type !== "BlockStatement") return;
       bodies.push({ mark: list.length, from: body.start!, to: body.end! });
-      list.push({ kind: "loop", at: node.start!, wrap: [body.start! + 1, body.start! + 1], loops: [] });
+      list.push({ kind: "loop", at: node.start!, end: node.end!, wrap: [body.start! + 1, body.start! + 1], loops: [] });
       labels.push("loop");
       return;
     }
@@ -124,13 +158,23 @@ export function readMarks(code: string, file: File | undefined = parseScript(cod
     const site = siteOf(node, reading);
     if (!site) return;
     const receiver = site.kind === "verb" ? memberAccess(node.callee)!.object : node;
-    list.push({ kind: site.kind, at: node.start!, wrap: [receiver.start!, receiver.end!], loops: [] });
+    list.push({ kind: site.kind, at: node.start!, end: node.end!, wrap: [receiver.start!, receiver.end!], loops: [] });
     labels.push(`${site.kind} ${site.name}`);
   });
   list.forEach((mark) => {
     mark.loops = bodies.filter((body) => body.from <= mark.at && mark.at < body.to).map((body) => body.mark);
   });
   return { list, byOffset: new Map(list.map((mark, index) => [mark.at, index])), shape: labels.join("\n") };
+}
+
+/** The marks some step reports. A verb inside another's arguments has none. */
+export function placedMarks(steps: Step[], marks: Marks, placed: Set<number> = new Set()): Set<number> {
+  for (const step of steps) {
+    const mark = step.at === undefined ? undefined : marks.byOffset.get(step.at);
+    if (mark !== undefined) placed.add(mark);
+    placedMarks(step.children ?? [], marks, placed);
+  }
+  return placed;
 }
 
 // Whether a run has anything to say about this call, and under what name.
@@ -350,7 +394,7 @@ function markOf(node: Node, reading: Reading): Step | undefined {
     // `kaja.input.repo`: the key is what is worth a step, so it is read from the outside.
     const inner = memberAccess(access.object);
     if (inner && isRuntime(inner.object, reading) && inner.name === "input") {
-      return { kind: "input", title: "Input", parts: [{ role: "value", text: access.name }], ...range };
+      return { kind: "input", title: "Input", verb: "input", parts: [{ role: "value", text: access.name }], ...range };
     }
     return undefined;
   }
@@ -376,7 +420,8 @@ function markOf(node: Node, reading: Reading): Step | undefined {
     };
   }
   if (!isRuntime(callee.object, reading)) return undefined;
-  return verbStep(callee.name, args, reading, range);
+  const step = verbStep(callee.name, args, reading, range);
+  return step && { ...step, verb: callee.name };
 }
 
 function verbStep(verb: string, args: Node[], reading: Reading, range: { from: number; to: number; at?: number }): Step | undefined {
@@ -443,7 +488,8 @@ function tableStep(args: Node[], reading: Reading, range: { from: number; to: nu
     }
   }
   if (columns.length > 0) parts.push({ role: "label", text: "columns" }, ...columns);
-  return { kind: "draw", title: "Table", parts, children: children.length > 0 ? children : undefined, ...range };
+  const table = { title: title && literalText(title), columns: columns.map((column) => column.text.split(" ↗ ")[0]) };
+  return { kind: "draw", title: "Table", parts, table, children: children.length > 0 ? children : undefined, ...range };
 }
 
 // The script a cell links to, where the cell is a `kaja.run`.

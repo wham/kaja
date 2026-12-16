@@ -434,6 +434,8 @@ export interface StepTrace {
   shape: string;
   // How many times each loop's body began, by the loop's mark. Written as the run goes.
   passes: { [mark: number]: number };
+  // The last step the script came to, which is where one that threw is said to have stopped.
+  last?: StepRef;
 }
 
 /**
@@ -588,9 +590,11 @@ export class Kaja {
         trace.passes[mark] = (trace.passes[mark] ?? 0) + 1;
         return undefined;
       }
+      const ref = refOf(mark);
+      trace.last = ref;
       const subject = rest[0];
-      if (subject instanceof Call) subject.at = refOf(mark);
-      else if (subject === this) return this.#standIn(refOf(mark));
+      if (subject instanceof Call) subject.at = ref;
+      else if (subject === this) return this.#standIn(ref);
       return subject;
     };
   }

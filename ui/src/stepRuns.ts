@@ -8,7 +8,7 @@ import { Marks } from "./scriptSteps";
  * than a guess, and it holds only for a script with the shape the run was made on.
  */
 
-/** The pass picked in each loop, by the loop's mark. A loop nothing picked shows them all. */
+/** The pass being read in each loop, by the loop's mark. One that is missing reads them all. */
 export type Picks = ReadonlyMap<number, number>;
 
 export interface LoopPass {
@@ -28,26 +28,29 @@ export interface LoopRun {
 interface Index {
   seen: number;
   byMark: Map<number, ConsoleItem[]>;
+  // The marks something was drawn at, which is what makes a loop one that draws.
+  drawn: Set<number>;
 }
 
 // A run only ever grows at the end and an item never changes its mark, so the index is
 // extended rather than rebuilt.
 const indexes = new WeakMap<RunGroup, Index>();
 
-function indexOf(group: RunGroup): Map<number, ConsoleItem[]> {
+function indexOf(group: RunGroup): Index {
   let index = indexes.get(group);
   if (index === undefined || index.seen > group.items.length) {
-    index = { seen: 0, byMark: new Map() };
+    index = { seen: 0, byMark: new Map(), drawn: new Set() };
     indexes.set(group, index);
   }
   for (; index.seen < group.items.length; index.seen++) {
     const item = group.items[index.seen];
     if (item.at === undefined) continue;
+    if (item.block) index.drawn.add(item.at.mark);
     const held = index.byMark.get(item.at.mark);
     if (held) held.push(item);
     else index.byMark.set(item.at.mark, [item]);
   }
-  return index.byMark;
+  return index;
 }
 
 /** Whether the run was made on a script that still has these steps. */
@@ -57,7 +60,7 @@ export function readsOnto(group: RunGroup | undefined, marks: Marks | undefined)
 
 /** What a step made in the run, in the order it happened, in the passes that are picked. */
 export function stepItems(group: RunGroup, marks: Marks, mark: number, picks: Picks): ConsoleItem[] {
-  const items = indexOf(group).get(mark) ?? [];
+  const items = indexOf(group).byMark.get(mark) ?? [];
   const loops = marks.list[mark]?.loops ?? [];
   if (!loops.some((loop) => picks.has(loop))) return items;
   return items.filter((item) => loops.every((loop, depth) => !picks.has(loop) || item.at?.passes?.[depth] === picks.get(loop)));
@@ -69,7 +72,7 @@ export function stepItems(group: RunGroup, marks: Marks, mark: number, picks: Pi
  * the run counts a loop's passes from its start, not from the pass around it.
  */
 export function loopRun(group: RunGroup, marks: Marks, loop: number, picks: Picks): LoopRun {
-  const byMark = indexOf(group);
+  const { byMark } = indexOf(group);
   const around = marks.list[loop]?.loops ?? [];
   const within = around.some((outer) => picks.has(outer));
   const seen = new Map<number, LoopPass>();
@@ -101,6 +104,49 @@ export function loopRun(group: RunGroup, marks: Marks, loop: number, picks: Pick
     for (let pass = first; pass <= last; pass++) passes.push(seen.get(pass) ?? { pass, calls: 0, failed: false, running: false, durationMs: 0 });
   }
   return { passes, failed: passes.filter((pass) => pass.failed).length };
+}
+
+/** Whether anything was drawn in a loop, whose passes are then all read rather than one. */
+export function loopDrew(group: RunGroup, marks: Marks, loop: number): boolean {
+  for (const mark of indexOf(group).drawn) if (marks.list[mark]?.loops.includes(loop)) return true;
+  return false;
+}
+
+/** The pass a loop is read at until somebody picks one: where it is, then what went wrong in it. */
+export function openPass(loop: LoopRun, running: boolean): number | undefined {
+  const last = loop.passes[loop.passes.length - 1]?.pass;
+  if (running) return last;
+  return loop.passes.find((pass) => pass.failed)?.pass ?? last;
+}
+
+export function nextFailedPass(loop: LoopRun, from: number): number | undefined {
+  const failed = loop.passes.filter((pass) => pass.failed).map((pass) => pass.pass);
+  return failed.find((pass) => pass > from) ?? failed.find((pass) => pass !== from);
+}
+
+/**
+ * Whether the run drew its blocks in the order the steps put them in. A helper called
+ * twice, or a callback, draws in an order the page does not have, and a block no step
+ * reports has no place on it at all.
+ */
+export function drewInOrder(group: RunGroup, marks: Marks, placed: ReadonlySet<number>): boolean {
+  let before: number[] | undefined;
+  for (const item of group.drawn) {
+    if (!item.block) continue;
+    if (item.at === undefined || !placed.has(item.at.mark)) return false;
+    const mark = marks.list[item.at.mark];
+    const key = mark.loops.flatMap((loop, depth) => [marks.list[loop].wrap[0], item.at?.passes?.[depth] ?? 0]);
+    // The end, since what a step's arguments drew is read above the step.
+    key.push(mark.end);
+    if (before !== undefined && compare(before, key) > 0) return false;
+    before = key;
+  }
+  return true;
+}
+
+function compare(a: number[], b: number[]): number {
+  for (let at = 0; at < Math.min(a.length, b.length); at++) if (a[at] !== b[at]) return a[at] - b[at];
+  return a.length - b.length;
 }
 
 /** A strip has room for so many ticks, so a longer loop is drawn as runs of passes. */

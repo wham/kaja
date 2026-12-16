@@ -1,76 +1,93 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  Braces,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CircleDot,
+  Files,
+  Gauge,
+  Hand,
+  Hash,
+  Link,
+  ListChecks,
+  LogIn,
+  LucideIcon,
+  Plus,
+  Table2,
+  TextCursorInput,
+  Timer,
+  Trash2,
+} from "lucide-react";
 import { App, Method } from "./apps";
 import { callErrorCode, dotClass, formatDuration } from "./callFormat";
+import { BlockProps, CallPayloadProps, Canvas, REVEAL_LIT_MS, STREAM_PAYLOAD_HEIGHT } from "./Canvas";
 import { cn } from "./cn";
 import { PLAIN_TEXT } from "./components/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./components/dropdown-menu";
 import { Spinner } from "./components/spinner";
-import { consoles } from "./consoles";
+import { freshReveal, Reveal } from "./consoles";
 import { callDurationMs } from "./kaja";
 import { methodTag } from "./phone";
 import { addableFields, addField, callsTakingFields, fieldKind, opens, removeField, writtenFields } from "./requestFields";
 import { controlFor, RequestValue, requestValues, TextControl, ValueControl } from "./requestValues";
-import { ConsoleItem, itemStatus, RunGroup, worstStatus } from "./runs";
-import { hasSteps, Marks, readMarks, readSteps, Step, StepKind, StepPart } from "./scriptSteps";
-import { leadItem, LoopPass, loopRun, Picks, readsOnto, sentValue, stepItems, tickPasses } from "./stepRuns";
+import { CallPayload } from "./RunLog";
+import { ConsoleItem, isScriptError, itemStatus, RunGroup, worstStatus } from "./runs";
+import { hasSteps, Marks, placedMarks, readMarks, readSteps, Step, stepHint, StepPart } from "./scriptSteps";
+import { STEPS_ORIGIN } from "./scriptView";
+import { leadItem, loopDrew, LoopPass, loopRun, nextFailedPass, openPass, Picks, readsOnto, sentValue, stepItems, tickPasses } from "./stepRuns";
 import { TextBuffer } from "./textBuffer";
+import { useAnswerFollow } from "./useAnswerFollow";
 
 const READ_DELAY_MS = 150;
-// How often a run in flight redraws its steps. A step's verdict is read off every item
-// it made, which a frame is too often for at a thousand calls.
-const RUN_BEAT_MS = 150;
 const STRIP_TICKS = 60;
+// How many passes of a loop that draws are on the page before the earlier ones are asked for.
+const DRAWN_PASSES = 20;
+// A refusal is a few lines, and it opens itself over the steps after it.
+const FAILURE_HEIGHT = 190;
 
-interface StepsProps {
+/** The script a console's runs are of, where its steps are what is being read. */
+export interface StepsScript {
   buffer: TextBuffer;
-  // Whose runs the steps report, where the script has a console.
-  fileId?: string;
   apps: App[];
   readOnly: boolean;
-  // Whether the steps are what the pane is showing: a hidden reading follows nothing.
-  active: boolean;
-  // Handed to the buffer with a write made here, so the pane can tell it from one made elsewhere.
-  origin: unknown;
   onEdit: () => void;
   onShowCode: (offset?: number) => void;
-  onContentHeight: (height: number) => void;
 }
 
-interface Reading {
+export interface ScriptReading {
   code: string;
   steps: Step[];
+  marks?: Marks;
+  placed: ReadonlySet<number>;
 }
 
-const KIND_COLOR: Partial<Record<StepKind, string>> = {
-  call: "var(--code-type)",
-  fetch: "var(--code-type)",
-  draw: "var(--code-string)",
-  input: "var(--code-number)",
-  ask: "var(--code-number)",
-  approve: "var(--code-number)",
-};
+function readScript(code: string): ScriptReading | undefined {
+  const steps = readSteps(code);
+  if (!steps) return undefined;
+  const marks = readMarks(code);
+  return { code, steps, marks, placed: marks ? placedMarks(steps, marks) : new Set() };
+}
 
-const TOKEN = "inline-flex h-5 max-w-full items-center rounded px-1.5 font-mono text-xs max-sm:h-7 max-sm:text-[13px]";
-
-/**
- * A script as the steps it takes. It is read off the buffer and writes back only the
- * literal a value was changed in and the property a field was added or removed as, so
- * the file stays the one thing that is true.
- */
-export function Steps({ buffer, fileId, apps, readOnly, active, origin, onEdit, onShowCode, onContentHeight }: StepsProps) {
-  const [reading, setReading] = useState<Reading>(() => ({ code: buffer.getValue(), steps: readSteps(buffer.getValue()) ?? [] }));
-  const [opened, setOpened] = useState<Set<string>>(() => new Set());
+/** The buffer read as steps, and the way to read it again now rather than in a moment. */
+export function useScriptReading(buffer: TextBuffer | undefined): [ScriptReading | undefined, () => void] {
+  const [, setBeat] = useState(0);
+  const held = useRef<{ buffer?: TextBuffer; reading?: ScriptReading }>({});
+  if (held.current.buffer !== buffer) held.current = { buffer, reading: buffer && readScript(buffer.getValue()) };
 
   const read = useCallback(() => {
-    const code = buffer.getValue();
-    const steps = readSteps(code);
+    const current = held.current;
+    const code = current.buffer?.getValue();
+    if (code === undefined || code === current.reading?.code) return;
     // A buffer that doesn't parse keeps the steps it had until it does.
-    if (steps) setReading({ code, steps });
-  }, [buffer]);
+    const reading = readScript(code);
+    if (!reading) return;
+    current.reading = reading;
+    setBeat((beat) => beat + 1);
+  }, []);
 
   useEffect(() => {
-    if (!active) return;
+    if (!buffer) return;
     read();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = buffer.onDidChange(() => {
@@ -81,7 +98,41 @@ export function Steps({ buffer, fileId, apps, readOnly, active, origin, onEdit, 
       if (timer) clearTimeout(timer);
       unsubscribe();
     };
-  }, [active, buffer, read]);
+  }, [buffer, read]);
+
+  return [held.current.reading, read];
+}
+
+type BlockHandlers = Omit<BlockProps, "id" | "block" | "fullScreen" | "onFullScreen">;
+
+interface StepsProps {
+  script: StepsScript;
+  reading: ScriptReading;
+  onRead: () => void;
+  group?: RunGroup;
+  fullScreen?: boolean;
+  // What is said over the steps about the run, and what can be done about it.
+  note?: React.ReactNode;
+  blocks: BlockHandlers;
+  payload: CallPayloadProps;
+  revealed?: Reveal;
+  onOpenLog: (itemId: string) => void;
+  onShowPrinted: () => void;
+}
+
+const TOKEN = "inline-flex h-5 max-w-full items-center rounded px-1.5 font-mono text-xs max-sm:h-7 max-sm:text-[13px]";
+
+// Where each script was left, since taking the screen and giving it back are two mounts.
+const scrolled = new WeakMap<TextBuffer, number>();
+
+/**
+ * A script as the steps it takes, each turning into what it made once it has run. It is
+ * read off the buffer and writes back only the literal a value was changed in and the
+ * property a field was added or removed as, so the file stays the one thing that is true.
+ */
+export function Steps({ script, reading, onRead, group, fullScreen, note, blocks, payload, revealed, onOpenLog, onShowPrinted }: StepsProps) {
+  const { buffer, apps, readOnly, onEdit, onShowCode } = script;
+  const [opened, setOpened] = useState<Set<string>>(() => new Set());
 
   const values = useMemo(() => {
     const byStart = new Map<number, RequestValue>();
@@ -93,43 +144,14 @@ export function Steps({ buffer, fileId, apps, readOnly, active, origin, onEdit, 
   // Where the value of a field just added is written, which is the one that opens to be typed.
   const [fresh, setFresh] = useState<number>();
 
-  const rewrite = useCallback(
-    (next: string | undefined) => {
-      // The steps are a reading of one text, and only that text has these offsets.
-      if (next === undefined || buffer.getValue() !== reading.code || next === reading.code) return false;
-      buffer.setValue(next, origin);
-      read();
-      onEdit();
-      return true;
-    },
-    [buffer, reading.code, origin, read, onEdit],
-  );
-  const write = useCallback(
-    (value: RequestValue, written: string) => void rewrite(reading.code.slice(0, value.start) + written + reading.code.slice(value.end)),
-    [rewrite, reading.code],
-  );
-  const add = useCallback(
-    (call: number, path: string[]) => {
-      const added = addField(reading.code, apps, call, path);
-      if (added && rewrite(added.code)) setFresh(added.at);
-    },
-    [rewrite, reading.code, apps],
-  );
-  const remove = useCallback((property: number) => void rewrite(removeField(reading.code, property)), [rewrite, reading.code]);
-  const freshOpened = useCallback(() => setFresh(undefined), []);
-
-  const contentRef = useRef<HTMLDivElement>(null);
-  const reportHeight = useRef(onContentHeight);
-  reportHeight.current = onContentHeight;
-  useLayoutEffect(() => {
-    const content = contentRef.current;
-    if (!content) return;
-    const observer = new ResizeObserver(() => {
-      if (content.offsetHeight > 0) reportHeight.current(content.offsetHeight);
-    });
-    observer.observe(content);
-    return () => observer.disconnect();
-  }, []);
+  const rewrite = (next: string | undefined) => {
+    // The steps are a reading of one text, and only that text has these offsets.
+    if (next === undefined || buffer.getValue() !== reading.code || next === reading.code) return false;
+    buffer.setValue(next, STEPS_ORIGIN);
+    onRead();
+    onEdit();
+    return true;
+  };
 
   const toggle = useCallback((key: string) => {
     setOpened((current) => {
@@ -139,42 +161,56 @@ export function Steps({ buffer, fileId, apps, readOnly, active, origin, onEdit, 
     });
   }, []);
 
-  useRunBeat(fileId, active);
-  const file = consoles.file(fileId);
-  const group = file.selectedGroup;
-  const marks = useMemo(() => readMarks(reading.code), [reading.code]);
-  const [picks, setPicks] = useState<Map<number, number>>(() => new Map());
   const runId = group?.run.id;
-  useEffect(() => setPicks(new Map()), [runId]);
+  const [looking, setLooking] = useState<Looking>(() => lookingAt(undefined));
+  const look = looking.runId === runId ? looking : lookingAt(runId);
+  const update = (change: (current: Looking) => Partial<Looking>) =>
+    setLooking((current) => {
+      const now = current.runId === runId ? current : lookingAt(runId);
+      return { ...now, ...change(now) };
+    });
 
-  const pick = useCallback(
-    (loop: number, pass: number | undefined) => {
-      setPicks((current) => {
-        const next = new Map(current);
-        // A pass picked inside this loop was one of the pass being left.
-        marks?.list.forEach((mark, index) => {
-          if (mark.loops.includes(loop)) next.delete(index);
-        });
-        if (pass === undefined) next.delete(loop);
-        else next.set(loop, pass);
-        return next;
-      });
-    },
-    [marks],
-  );
-  const reveal = useCallback((item: ConsoleItem) => consoles.reveal(fileId, item, Date.now()), [fileId]);
+  const { marks } = reading;
+  const ran: Ran | undefined = readsOnto(group, marks) && marks ? { group, marks, picks: NO_PICKS } : undefined;
+  // What went wrong is what the run is read for, so it is open until somebody closes it.
+  const firstFailed = ran && ran.group.run.perf === undefined ? ran.group.calls.find((item) => itemStatus(item) === "error")?.id : undefined;
 
-  const ran: Ran | undefined =
-    readsOnto(group, marks) && marks
-      ? {
-          group,
-          marks,
-          picks,
-          pick,
-          reveal,
-          shown: file.body === "log" ? file.selection?.itemId : file.revealed?.itemId,
-        }
-      : undefined;
+  const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const following = useRef<string | undefined>(undefined);
+  const noticeScroll = useAnswerFollow({
+    scroller,
+    followRef: following,
+    running: group?.running === true,
+    waitingId: group?.awaiting?.id,
+    lastItemId: group?.items[group.items.length - 1]?.id,
+  });
+  const anchor = useAnchor(scroller, content, following);
+
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (element) element.scrollTop = scrolled.get(buffer) ?? 0;
+  }, [buffer]);
+
+  const [lit, setLit] = useState<string>();
+  useLayoutEffect(() => {
+    const itemId = freshReveal(revealed);
+    if (itemId === undefined || !showItem(scroller.current, itemId)) return;
+    following.current = undefined;
+    setLit(itemId);
+    const timer = setTimeout(() => setLit(undefined), REVEAL_LIT_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealed?.seq]);
+
+  // A run that stops to ask has to be seen asking, unless the page is being read.
+  const touched = useRef<string | undefined>(undefined);
+  const touch = () => (touched.current = runId);
+  const waitingId = group?.awaiting?.id;
+  useLayoutEffect(() => {
+    if (waitingId !== undefined && touched.current !== runId && following.current === undefined) showItem(scroller.current, waitingId, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waitingId]);
 
   const context: Context = {
     code: reading.code,
@@ -185,41 +221,154 @@ export function Steps({ buffer, fileId, apps, readOnly, active, origin, onEdit, 
     editable: !readOnly,
     opened,
     toggle,
-    write,
-    add,
-    remove,
-    onFreshOpened: freshOpened,
+    write: (value, written) => void rewrite(reading.code.slice(0, value.start) + written + reading.code.slice(value.end)),
+    add: (call, path) => {
+      const added = addField(reading.code, apps, call, path);
+      if (added && rewrite(added.code)) setFresh(added.at);
+    },
+    remove: (property) => void rewrite(removeField(reading.code, property)),
+    onFreshOpened: () => setFresh(undefined),
     onShowCode,
+    blocks: {
+      ...blocks,
+      onAnswer: (blockId, answers) => {
+        following.current = blockId;
+        blocks.onAnswer(blockId, answers);
+      },
+      onDecide: (blockId, gesture) => {
+        following.current = blockId;
+        blocks.onDecide(blockId, gesture);
+      },
+    },
+    payload,
+    lit,
+    look,
+    isOpen: (item, stepped) => look.open.get(item.id) ?? (item.id === firstFailed || (stepped === true && itemStatus(item) === "error")),
+    setOpen: (itemId, open) => update((now) => ({ open: new Map(now.open).set(itemId, open) })),
+    showCall: (place, itemId) => update((now) => ({ calls: new Map(now.calls).set(place, itemId), open: new Map(now.open).set(itemId, true) })),
+    pick: (loop, pass) => update((now) => ({ passes: new Map(now.passes).set(loop, pass) })),
     ran,
   };
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto bg-background" data-testid="script-steps">
-      <div ref={contentRef} className="px-4 pb-14 pt-3 max-sm:pb-[calc(80px+env(safe-area-inset-bottom))]">
+    <div
+      ref={scroller}
+      data-testid="script-steps"
+      onScroll={() => {
+        noticeScroll();
+        anchor.hold();
+        if (scroller.current && scroller.current.clientHeight > 0) scrolled.set(buffer, scroller.current.scrollTop);
+      }}
+      onWheel={touch}
+      onTouchMove={touch}
+      onPointerDown={() => (following.current = undefined)}
+      className="min-h-0 flex-1 overflow-auto bg-background [overflow-anchor:none]"
+    >
+      <div
+        ref={content}
+        className={cn(
+          "mx-auto flex w-full flex-col gap-2 px-7 pb-24 pt-5 max-sm:px-4 max-sm:pb-10 max-sm:pt-4",
+          fullScreen ? "max-w-[1200px]" : "max-w-[940px]",
+          group?.run.stale && "opacity-70",
+        )}
+      >
+        {note}
         {hasSteps(reading.steps) ? (
           <StepList steps={reading.steps} context={context} />
         ) : (
-          <div className="flex flex-col items-start gap-2 py-2 text-sm text-muted-foreground">
+          <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
             <span>This script calls no API and draws nothing, so it has no steps.</span>
             <button type="button" className="text-foreground underline underline-offset-2" onClick={() => onShowCode()}>
               Show code
             </button>
           </div>
         )}
+        {ran && <Unplaced ran={ran} placed={reading.placed} context={context} onOpenLog={onOpenLog} onShowPrinted={onShowPrinted} />}
       </div>
     </div>
   );
 }
 
-// The run the steps are reporting, where it was made on a script of this shape.
+function showItem(scroller: HTMLElement | null, itemId: string, ifNeeded = false): boolean {
+  const target = scroller?.querySelector(`[data-item="${CSS.escape(itemId)}"]`);
+  if (!scroller || !target) return false;
+  const view = scroller.getBoundingClientRect();
+  const rect = target.getBoundingClientRect();
+  if (ifNeeded && rect.top >= view.top && rect.bottom <= view.bottom) return true;
+  // Whole where there is room for it, and from its top where there isn't.
+  const down = ifNeeded ? Math.min(rect.bottom - view.bottom + 24, rect.top - view.top - 24) : rect.top - view.top - 24;
+  scroller.scrollTop += down;
+  return true;
+}
+
+/**
+ * Holds what is being read where it is while the steps above it fill in, which WebKit
+ * has no scroll anchoring to do. What is held is the step over the top edge, or the
+ * first one under it.
+ */
+function useAnchor(
+  scroller: React.RefObject<HTMLDivElement | null>,
+  content: React.RefObject<HTMLDivElement | null>,
+  following: React.RefObject<string | undefined>,
+): { hold: () => void } {
+  const held = useRef<{ element: Element; top: number } | undefined>(undefined);
+  const hold = useCallback(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const edge = element.getBoundingClientRect().top;
+    let found: { element: Element; top: number } | undefined;
+    for (const step of element.querySelectorAll("[data-step]")) {
+      const rect = step.getBoundingClientRect();
+      if (rect.top > edge) {
+        found ??= { element: step, top: rect.top - edge };
+        break;
+      }
+      if (rect.bottom > edge) found = { element: step, top: rect.top - edge };
+    }
+    held.current = found;
+  }, [scroller]);
+
+  useLayoutEffect(() => {
+    const observed = content.current;
+    if (!observed) return;
+    const observer = new ResizeObserver(() => {
+      const element = scroller.current;
+      const was = held.current;
+      if (element && was?.element.isConnected && following.current === undefined && element.scrollTop > 0) {
+        const moved = was.element.getBoundingClientRect().top - element.getBoundingClientRect().top - was.top;
+        if (Math.abs(moved) >= 1) element.scrollTop += moved;
+      }
+      hold();
+    });
+    observer.observe(observed);
+    return () => observer.disconnect();
+  }, [scroller, content, following, hold]);
+
+  return { hold };
+}
+
+// What of a run is being looked at, which goes with the run.
+interface Looking {
+  runId?: string;
+  // The pass picked in a loop, by its mark.
+  passes: ReadonlyMap<number, number>;
+  // The call shown at a step that made several, by the step and the passes it is in.
+  calls: ReadonlyMap<string, string>;
+  open: ReadonlyMap<string, boolean>;
+}
+
+function lookingAt(runId: string | undefined): Looking {
+  return { runId, passes: new Map(), calls: new Map(), open: new Map() };
+}
+
+const NO_PICKS: Picks = new Map();
+
+// The run the steps are showing, where it was made on a script of this shape.
 interface Ran {
   group: RunGroup;
   marks: Marks;
+  // The pass each loop around a step is being read at.
   picks: Picks;
-  pick: (loop: number, pass: number | undefined) => void;
-  reveal: (item: ConsoleItem) => void;
-  // The item the console is showing.
-  shown?: string;
 }
 
 interface Context {
@@ -236,152 +385,149 @@ interface Context {
   editable: boolean;
   onFreshOpened: () => void;
   onShowCode: (offset?: number) => void;
+  blocks: BlockHandlers;
+  payload: CallPayloadProps;
+  lit?: string;
+  look: Looking;
+  // A pass somebody picked opens what failed in it, where a page of failures opens the first.
+  stepped?: boolean;
+  isOpen: (item: ConsoleItem, stepped?: boolean) => boolean;
+  setOpen: (itemId: string, open: boolean) => void;
+  showCall: (place: string, itemId: string) => void;
+  pick: (loop: number, pass: number) => void;
   ran?: Ran;
-}
-
-function useRunBeat(fileId: string | undefined, active: boolean): void {
-  const [, setBeat] = useState(0);
-  useEffect(() => {
-    if (!active || fileId === undefined) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let last = 0;
-    const beat = () => {
-      timer = undefined;
-      last = performance.now();
-      setBeat((count) => count + 1);
-    };
-    beat();
-    const unsubscribe = consoles.subscribeFile(fileId, () => {
-      if (timer !== undefined) return;
-      const wait = RUN_BEAT_MS - (performance.now() - last);
-      if (wait <= 0) beat();
-      else timer = setTimeout(beat, wait);
-    });
-    return () => {
-      unsubscribe();
-      if (timer !== undefined) clearTimeout(timer);
-    };
-  }, [fileId, active]);
+  // One pass among several on the page, which draws only what it came to.
+  only?: "reached";
 }
 
 function StepList({ steps, context }: { steps: Step[]; context: Context }) {
   return (
-    <div className="relative before:absolute before:bottom-3.5 before:left-[4.5px] before:top-3.5 before:w-px before:bg-border">
+    <>
       {steps.map((step, index) => (
         <StepRow key={`${index}:${step.kind}:${step.title}`} step={step} context={context} />
       ))}
+    </>
+  );
+}
+
+// Whether the run came to this step or to any under it, and undefined where no mark says.
+function reached(step: Step, ran: Ran): boolean | undefined {
+  const mark = step.at === undefined ? undefined : ran.marks.byOffset.get(step.at);
+  let known: boolean | undefined;
+  if (mark !== undefined && ran.marks.list[mark].kind !== "loop") {
+    if (stepItems(ran.group, ran.marks, mark, ran.picks).length > 0) return true;
+    known = false;
+  }
+  for (const child of step.children ?? []) {
+    const under = reached(child, ran);
+    if (under) return true;
+    known ??= under;
+  }
+  return known;
+}
+
+interface Made {
+  calls: ConsoleItem[];
+  blocks: ConsoleItem[];
+  // The script's own error, where this is the step it stopped at.
+  stopped?: ConsoleItem;
+}
+
+const NOTHING: Made = { calls: [], blocks: [] };
+
+function madeBy(step: Step, ran: Ran | undefined): Made {
+  const mark = ran && step.at !== undefined ? ran.marks.byOffset.get(step.at) : undefined;
+  if (!ran || mark === undefined) return NOTHING;
+  const items = stepItems(ran.group, ran.marks, mark, ran.picks);
+  if (items.length === 0) return NOTHING;
+  return { calls: items.filter((item) => item.call), blocks: items.filter((item) => item.block), stopped: items.find(isScriptError) };
+}
+
+function StepRow({ step, context }: { step: Step; context: Context }) {
+  const { ran } = context;
+  const came = ran && reached(step, ran);
+  if (context.only === "reached" && came !== true) return null;
+  const made = madeBy(step, ran);
+
+  const body = () => {
+    switch (step.kind) {
+      case "code":
+        return <CodeRow step={step} context={context} />;
+      case "group":
+        return <GroupRow step={step} context={context} came={came} />;
+      case "call":
+      case "fetch":
+        return <CallRow step={step} calls={made.calls} context={context} dim={came === false} />;
+      case "pages":
+        return step.children?.length ? <StepList steps={step.children} context={context} /> : <VerbLine verb="pages" name="Pages" />;
+      case "run":
+        return (
+          <VerbLine verb="run" name="Link">
+            <Parts step={step} context={context} />
+          </VerbLine>
+        );
+      case "input":
+        return <InputRow step={step} blocks={made.blocks} context={context} dim={came === false} />;
+      default:
+        return <DrawnStep step={step} blocks={made.blocks} context={context} dim={came === false} />;
+    }
+  };
+
+  return (
+    <div data-step={step.kind} className={cn("flex min-w-0 flex-col gap-2", step.kind === "draw" && step.title === "Text" && "mt-3 first:mt-0")}>
+      {body()}
+      {made.stopped && <Stopped item={made.stopped} onShowCode={() => context.onShowCode(step.from)} />}
     </div>
   );
 }
 
-function StepRow({ step, context }: { step: Step; context: Context }) {
-  const source = step.kind === "code" ? context.code.slice(step.from, step.to) : "";
-  const open = step.kind === "code" && context.opened.has(source);
-  const method = step.kind === "call" ? findMethod(context.apps, step) : undefined;
-  const verb = step.kind === "fetch" ? step.method : method?.http?.split(" ")[0]?.toUpperCase();
-  const writes = step.kind === "fetch" ? verb !== "GET" && verb !== "HEAD" : method !== undefined && methodTag(method) === "write";
-  const color = KIND_COLOR[step.kind];
-  const hollow = step.kind === "group" || step.kind === "code";
-
-  const ran = context.ran;
-  const mark = ran && step.at !== undefined ? ran.marks.byOffset.get(step.at) : undefined;
-  const loop = ran && mark !== undefined && ran.marks.list[mark].kind === "loop" ? loopRun(ran.group, ran.marks, mark, ran.picks) : undefined;
-  const items = ran && mark !== undefined && !loop ? stepItems(ran.group, ran.marks, mark, ran.picks) : [];
-  const lead = leadItem(items);
-  const shown = ran?.shown !== undefined && items.some((item) => item.id === ran.shown);
-  const asked = step.kind === "input" && step.parts[0]?.role === "value" ? ran?.group.run.input?.[step.parts[0].text] : undefined;
-  // A step the run never came to, once there is nothing left that could reach it. An
-  // input that was handed over is one whose question was never needed.
-  const unreached = ran !== undefined && mark !== undefined && !loop && items.length === 0 && !asked && !ran.group.running;
-  // What a computed name was sent as, where the step made one call to read it off.
-  const sent = items.length === 1 && items[0].call && !items[0].call.http ? items[0].call.input : undefined;
-
+function Parts({ step, context, sent }: { step: Step; context: Context; sent?: unknown }) {
   return (
-    <div data-step={step.kind}>
-      <div
-        data-shown={shown || undefined}
-        className={cn("relative -mx-2 flex items-start gap-2.5 rounded-md px-2 py-1.5", shown && "bg-muted/60", unreached && "opacity-50")}
+    <>
+      {step.parts.map((part, index) => (
+        <Part key={index} part={part} context={context} sent={sent} removable={step.kind === "call" && context.editable} />
+      ))}
+    </>
+  );
+}
+
+function Stopped({ item, onShowCode }: { item: ConsoleItem; onShowCode: () => void }) {
+  return (
+    <div
+      data-testid="step-stopped"
+      data-item={item.id}
+      className="flex flex-col gap-1 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-[13px] leading-5"
+    >
+      <span className="font-medium text-destructive">The script stopped here.</span>
+      <span className="break-words font-mono text-xs leading-5 text-foreground">{item.logs?.map((log) => log.message).join("\n")}</span>
+      <button
+        type="button"
+        onClick={onShowCode}
+        className="self-start text-xs text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5 max-sm:text-[13px]"
       >
-        <span
-          className={cn(
-            "relative z-10 mt-[5px] size-2.5 shrink-0 rounded-[3px] ring-2 ring-background max-sm:mt-[9px]",
-            shown && "ring-transparent",
-            hollow && "border border-muted-foreground/60 bg-background",
-            step.kind === "code" && "border-dashed",
-          )}
-          style={hollow ? undefined : { backgroundColor: color ?? "var(--muted-foreground)" }}
-        />
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
-          {verb && (
-            <span
-              className={cn(
-                "rounded border px-1 text-[10px] font-semibold leading-[14px] tracking-wide",
-                writes ? "border-amber-500/50 text-amber-600 dark:text-amber-400" : "border-border text-muted-foreground",
-              )}
-            >
-              {verb}
-            </span>
-          )}
-          {step.kind === "code" ? (
-            <button
-              type="button"
-              aria-expanded={open}
-              onClick={() => context.toggle(source)}
-              className={cn(
-                TOKEN,
-                "border border-dashed border-muted-foreground/40 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
-              )}
-            >
-              {"{ }"} {step.lines === 1 ? "1 line" : `${step.lines} lines`}
-            </button>
-          ) : (
-            <span
-              className={cn(
-                "text-sm font-medium leading-5 max-sm:leading-7",
-                (step.kind === "call" || step.kind === "fetch") && "font-mono text-[13px]",
-                step.kind === "group" && "text-muted-foreground",
-                method?.deprecated && "line-through",
-              )}
-            >
-              {step.title}
-            </span>
-          )}
-          {step.parts.map((part, index) => (
-            <Part key={index} part={part} context={context} sent={sent} removable={step.kind === "call" && context.editable} />
-          ))}
-          {step.kind === "call" && step.at !== undefined && context.takesFields.has(step.at) && (
-            <AddField call={step.at} title={step.title} context={context} />
-          )}
-        </div>
-        {step.result && (
-          <span
-            className={cn(
-              "mt-0.5 max-w-[38%] shrink-0 truncate font-mono text-xs leading-4 text-muted-foreground max-sm:mt-1.5",
-              (lead || loop) && "max-sm:hidden",
-            )}
-            title={step.result}
-          >
-            → {step.result}
-          </span>
-        )}
-        {lead ? (
-          <Verdict items={items} onOpen={() => ran?.reveal(lead)} />
-        ) : loop && loop.passes.length > 0 ? (
-          <span className={cn(VERDICT, "text-muted-foreground")}>
-            {loop.passes.length === 1 ? "1 pass" : `${loop.passes.length.toLocaleString()} passes`}
-            {loop.failed > 0 && <span className="text-destructive">{loop.failed.toLocaleString()} failed</span>}
-          </span>
-        ) : asked !== undefined ? (
-          <span className={cn(VERDICT, "max-w-[45%] text-foreground")} title={asked}>
-            <span className="truncate">{asked === "" ? "empty" : asked}</span>
-          </span>
-        ) : null}
-      </div>
-      {ran && mark !== undefined && loop && loop.passes.length > 1 && (
-        <PassStrip passes={loop.passes} picked={ran.picks.get(mark)} onPick={(pass) => ran.pick(mark, pass)} />
-      )}
+        Show in code
+      </button>
+    </div>
+  );
+}
+
+function CodeRow({ step, context }: { step: Step; context: Context }) {
+  const source = context.code.slice(step.from, step.to);
+  const open = context.opened.has(source);
+  const named = step.parts.map((part) => part.text).join(" ");
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => context.toggle(source)}
+        className="flex max-w-full items-center gap-1.5 self-start rounded font-mono text-xs leading-5 text-muted-foreground/70 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1"
+      >
+        {open ? <ChevronDown className="size-3 shrink-0" /> : <ChevronRight className="size-3 shrink-0" />}
+        <span className="truncate">{named || (step.lines === 1 ? "1 line of code" : `${step.lines} lines of code`)}</span>
+      </button>
       {open && (
-        <div className="relative z-10 mb-1 ml-5 overflow-hidden rounded-md border border-border bg-card">
+        <div className="overflow-hidden rounded-md border border-border bg-card">
           <pre className="overflow-x-auto px-3 py-2 font-mono text-xs leading-[18px] text-[var(--code-text)]">{source}</pre>
           <button
             type="button"
@@ -392,84 +538,441 @@ function StepRow({ step, context }: { step: Step; context: Context }) {
           </button>
         </div>
       )}
-      {step.children && step.children.length > 0 && (
-        <div className="ml-5">
-          <StepList steps={step.children} context={context} />
+    </>
+  );
+}
+
+const NESTED = "flex min-w-0 flex-col gap-2 border-l border-border pl-4 max-sm:pl-3";
+
+function GroupRow({ step, context, came }: { step: Step; context: Context; came: boolean | undefined }) {
+  const { ran } = context;
+  const children = step.children ?? [];
+  const mark = ran && step.at !== undefined ? ran.marks.byOffset.get(step.at) : undefined;
+  if (step.title === "At once") return <StepList steps={children} context={context} />;
+  if (ran && mark !== undefined && ran.group.run.steps!.passes[mark] !== undefined) return <LoopRow step={step} loop={mark} context={{ ...context, ran }} />;
+
+  const key = `${step.from}:${step.title}`;
+  // A branch nothing went into is said in a line, and is still there to be read.
+  const folded = came === false && ran?.group.running === false && !context.opened.has(key);
+  const name = <GroupName step={step} />;
+  return (
+    <>
+      {came === false && ran?.group.running === false ? (
+        <button
+          type="button"
+          aria-expanded={!folded}
+          onClick={() => context.toggle(key)}
+          className="flex max-w-full items-center gap-1.5 self-start rounded opacity-60 outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1"
+        >
+          {folded ? <ChevronRight className="size-3 shrink-0" /> : <ChevronDown className="size-3 shrink-0" />}
+          {name}
+          <span className="shrink-0 text-xs text-muted-foreground">not reached</span>
+        </button>
+      ) : (
+        name
+      )}
+      {!folded && (
+        <div className={NESTED}>
+          <StepList steps={children} context={context} />
         </div>
       )}
+    </>
+  );
+}
+
+function GroupName({ step }: { step: Step }) {
+  return (
+    <span className="min-w-0 truncate text-xs leading-5 text-muted-foreground max-sm:text-[13px]">
+      {step.title} <span className="font-mono">{step.parts.map((part) => part.text).join(" ")}</span>
+    </span>
+  );
+}
+
+/**
+ * A loop that ran. One that drew is read whole, a pass after a pass, since what it drew
+ * is the point of it; one that only called is read a pass at a time under its strip.
+ */
+function LoopRow({ step, loop, context }: { step: Step; loop: number; context: Context & { ran: Ran } }) {
+  const { ran } = context;
+  const { group, marks, picks } = ran;
+  const [earlier, setEarlier] = useState(false);
+  const children = step.children ?? [];
+  const run = loopRun(group, marks, loop, picks);
+  const at = (pass: number): Context => ({ ...context, ran: { ...ran, picks: new Map(picks).set(loop, pass) } });
+  const name = <GroupName step={step} />;
+
+  if (loopDrew(group, marks, loop)) {
+    const hidden = earlier ? 0 : Math.max(0, run.passes.length - DRAWN_PASSES);
+    const passes = run.passes.slice(hidden);
+    return (
+      <>
+        {name}
+        <div className={cn(NESTED, "gap-4")}>
+          {hidden > 0 && (
+            <button type="button" onClick={() => setEarlier(true)} className={LINK}>
+              Show {hidden.toLocaleString()} earlier {hidden === 1 ? "pass" : "passes"}
+            </button>
+          )}
+          {passes.map((pass, index) => (
+            <div key={pass.pass} className="flex min-w-0 flex-col gap-2 empty:hidden">
+              <StepList
+                steps={children}
+                context={{ ...at(pass.pass), only: passes.length > 1 && !(group.running && index === passes.length - 1) ? "reached" : context.only }}
+              />
+            </div>
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  const picked = context.look.passes.get(loop);
+  const shown = picked !== undefined && run.passes.some((pass) => pass.pass === picked) ? picked : openPass(run, group.running);
+  if (shown === undefined) {
+    return (
+      <>
+        {name}
+        <div className={cn(NESTED, "opacity-50")}>
+          <StepList steps={children} context={context} />
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      {name}
+      <div className={NESTED}>
+        {run.passes.length > 1 && <PassStrip passes={run.passes} failed={run.failed} shown={shown} onPick={(pass) => context.pick(loop, pass)} />}
+        <StepList steps={children} context={{ ...at(shown), stepped: context.stepped || picked !== undefined }} />
+      </div>
+    </>
+  );
+}
+
+const LINK =
+  "self-start text-xs text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5 max-sm:text-[13px]";
+
+function Square({ color }: { color: string }) {
+  return <span aria-hidden className="mt-[6px] size-2.5 shrink-0 rounded-[3px] max-sm:mt-[9px]" style={{ backgroundColor: color }} />;
+}
+
+function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem[]; context: Context; dim: boolean }) {
+  const method = step.kind === "call" ? findMethod(context.apps, step) : undefined;
+  const verb = step.kind === "fetch" ? step.method : method?.http?.split(" ")[0]?.toUpperCase();
+  const writes = step.kind === "fetch" ? verb !== "GET" && verb !== "HEAD" : method !== undefined && methodTag(method) === "write";
+
+  const place = `${step.at}:${[...(context.ran?.picks ?? NO_PICKS).values()].join(",")}`;
+  const picked = context.look.calls.get(place);
+  const shown = (picked !== undefined ? calls.find((item) => item.id === picked) : undefined) ?? leadItem(calls);
+  const open = shown !== undefined && context.isOpen(shown, context.stepped);
+  const sent = shown?.call && !shown.call.http ? shown.call.input : undefined;
+  const adds = step.kind === "call" && step.at !== undefined && context.takesFields.has(step.at);
+
+  return (
+    <>
+      <div data-item={shown?.id} className={cn("group/row flex min-w-0 items-start gap-x-2.5 gap-y-1 max-sm:flex-wrap", dim && "opacity-50")}>
+        <Square color="var(--code-type)" />
+        <span
+          className={cn(
+            "flex min-w-0 shrink-0 items-center gap-1.5 truncate font-mono text-[13px] leading-[22px] max-sm:shrink max-sm:text-[14px] max-sm:leading-7",
+            method?.deprecated && "line-through",
+          )}
+        >
+          <span className="truncate">{step.title}</span>
+          {verb && writes && (
+            <span className="rounded border border-amber-500/50 px-1 text-[10px] font-semibold leading-[14px] tracking-wide text-amber-600 dark:text-amber-400">
+              {verb}
+            </span>
+          )}
+        </span>
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 py-px",
+            step.parts.length > 0 && "max-sm:order-last max-sm:basis-full max-sm:pl-5",
+          )}
+        >
+          <Parts step={step} context={context} sent={sent} />
+          {adds && <AddField call={step.at!} title={step.title} context={context} />}
+          {step.result && (
+            <span
+              title={step.result}
+              className="truncate pl-1 font-mono text-xs leading-5 text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 max-sm:hidden"
+            >
+              → {step.result}
+            </span>
+          )}
+        </div>
+        {shown && <Verdict items={calls} shown={shown} open={open} onToggle={() => context.setOpen(shown.id, !open)} />}
+      </div>
+      {shown && open && (
+        <div
+          className="@container flex flex-col overflow-hidden rounded-lg border border-border bg-background"
+          style={{ height: shown.call?.error !== undefined ? FAILURE_HEIGHT : STREAM_PAYLOAD_HEIGHT }}
+        >
+          {calls.length > 1 && <CallStepper calls={calls} shown={shown} onShow={(item) => context.showCall(place, item.id)} />}
+          <CallPayload key={shown.id} item={shown} {...context.payload} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function CallStepper({ calls, shown, onShow }: { calls: ConsoleItem[]; shown: ConsoleItem; onShow: (item: ConsoleItem) => void }) {
+  const at = calls.indexOf(shown);
+  return (
+    <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-border px-3 font-mono text-xs text-muted-foreground max-sm:h-11">
+      <button type="button" aria-label="Previous call" disabled={at === 0} onClick={() => onShow(calls[at - 1])} className={PASS_BUTTON}>
+        ‹
+      </button>
+      <span className="tabular-nums text-foreground">
+        Call {(at + 1).toLocaleString()} of {calls.length.toLocaleString()}
+      </span>
+      <button type="button" aria-label="Next call" disabled={at === calls.length - 1} onClick={() => onShow(calls[at + 1])} className={PASS_BUTTON}>
+        ›
+      </button>
     </div>
   );
 }
 
-const VERDICT = "mt-0.5 flex shrink-0 items-center gap-2 font-mono text-xs leading-4 tabular-nums max-sm:mt-1.5";
-
-/** What the run made of a step, and the way to it in the console. */
-function Verdict({ items, onOpen }: { items: ConsoleItem[]; onOpen: () => void }) {
-  const status = worstStatus(items);
-  const only = items.length === 1 ? items[0] : undefined;
+/** How the step's calls went, and what opens the one shown. */
+function Verdict({ items, shown, open, onToggle }: { items: ConsoleItem[]; shown: ConsoleItem; open: boolean; onToggle: () => void }) {
+  const status = items.length === 1 ? itemStatus(shown) : worstStatus(items);
   const failed = items.length > 1 ? items.filter((item) => itemStatus(item) === "error").length : 0;
-  const block = only?.block;
+  const call = shown.call!;
   const said =
-    only?.call !== undefined
-      ? [only.call.error !== undefined ? callErrorCode(only.call) : undefined, formatDuration(callDurationMs(only.call))].filter(Boolean).join(" ")
-      : block?.kind === "table"
-        ? `${block.rows.length.toLocaleString()} ${block.rows.length === 1 ? "row" : "rows"}`
-        : block?.kind === "ask"
-          ? block.cancelled
-            ? "cancelled"
-            : (block.answers?.join(", ") ?? "waiting")
-          : block?.kind === "approve"
-            ? (block.decision ?? "waiting")
-            : only === undefined
-              ? `${items.length.toLocaleString()} ${items[0].call ? "calls" : "times"}`
-              : "";
-  const waiting = block !== undefined && (block.kind === "ask" || block.kind === "approve") && status === "pending";
+    items.length > 1
+      ? `${items.length.toLocaleString()} calls`
+      : [call.error !== undefined ? callErrorCode(call) : undefined, formatDuration(callDurationMs(call))].filter(Boolean).join(" ");
   return (
     <button
       type="button"
-      onClick={onOpen}
-      aria-label="Show in the console"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-label={open ? "Hide the call" : "Show the call"}
       data-testid="step-verdict"
       className={cn(
-        VERDICT,
-        "-my-px max-w-[45%] rounded-md border border-border py-0.5 pl-2 pr-1.5 text-muted-foreground outline-none hover:bg-muted/60 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:mt-0 max-sm:py-[5px]",
+        "-mr-1.5 ml-auto flex h-[22px] shrink-0 items-center gap-2 rounded-md px-1.5 font-mono text-xs tabular-nums text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:h-7",
+        open && "text-foreground",
       )}
     >
-      {status === "pending" && !waiting ? (
-        <Spinner className="size-3 shrink-0" />
-      ) : (
-        <span className={cn("size-1.5 shrink-0 rounded-full", waiting ? "bg-amber-500" : dotClass(status))} />
-      )}
-      {said !== "" && (
-        <span className={cn("truncate", block?.kind === "ask" && block.answers !== undefined && "text-foreground")} title={said}>
-          {said}
-        </span>
-      )}
+      {status === "pending" ? <Spinner className="size-3 shrink-0" /> : <span className={cn("size-1.5 shrink-0 rounded-full", dotClass(status))} />}
+      {said !== "" && <span className={cn(items.length === 1 && call.error !== undefined && "text-destructive")}>{said}</span>}
       {failed > 0 && <span className="text-destructive">{failed.toLocaleString()} failed</span>}
-      <ChevronRight className="size-3 shrink-0" />
+      {open ? <ChevronDown className="size-3 shrink-0" /> : <ChevronRight className="size-3 shrink-0" />}
     </button>
+  );
+}
+
+function Drawn({ item, context }: { item: ConsoleItem; context: Context }) {
+  return (
+    <div
+      data-item={item.id}
+      className={cn(
+        "@container min-w-0 rounded-lg font-mono text-xs outline outline-1 outline-offset-4 transition-[outline-color] duration-500",
+        context.lit === item.id ? "outline-ring" : "outline-transparent",
+      )}
+    >
+      {item.block!.kind === "text" ? <div className={TEXT}>{item.block!.text}</div> : <Canvas.Block id={item.id} block={item.block!} {...context.blocks} />}
+    </div>
+  );
+}
+
+const TEXT =
+  "max-w-[72ch] whitespace-pre-wrap break-words font-sans text-[14.5px] font-medium leading-[21px] text-foreground max-sm:text-base max-sm:leading-6";
+
+/** A step that draws: what it drew once it has, and what it will draw until then. */
+function DrawnStep({ step, blocks, context, dim }: { step: Step; blocks: ConsoleItem[]; context: Context; dim: boolean }) {
+  const under = step.children && step.children.length > 0 && <StepList steps={step.children} context={context} />;
+  const drawn = blocks.map((item) => <Drawn key={item.id} item={item} context={context} />);
+  if (step.kind === "perfTest") {
+    return (
+      <>
+        {blocks.length === 0 && (
+          <div className={cn(dim && "opacity-50")}>
+            <VerbLine verb="perfTest" name="Load test">
+              <Parts step={step} context={context} />
+            </VerbLine>
+          </div>
+        )}
+        {drawn}
+        {under && <div className={NESTED}>{under}</div>}
+      </>
+    );
+  }
+  return (
+    <>
+      {under}
+      {blocks.length > 0 ? (
+        drawn
+      ) : (
+        <div className={cn(dim && "opacity-50")}>
+          <Blank step={step} context={context} />
+        </div>
+      )}
+    </>
+  );
+}
+
+const VERB_ICONS: Record<string, LucideIcon> = {
+  table: Table2,
+  code: Braces,
+  askStr: TextCursorInput,
+  askInt: Hash,
+  askSelect: CircleDot,
+  askSelectMany: ListChecks,
+  approve: Hand,
+  perfTest: Gauge,
+  rateLimit: Timer,
+  run: Link,
+  pages: Files,
+  input: LogIn,
+};
+
+/** A `kaja` verb in one line, its mark in the column the calls keep their squares in. */
+function VerbLine({ verb, name, children }: { verb: string; name: React.ReactNode; children?: React.ReactNode }) {
+  const Icon = VERB_ICONS[verb];
+  return (
+    <div className="flex min-w-0 items-start gap-2 max-sm:text-[15px]" data-verb={verb}>
+      <span className="-ml-0.5 flex h-[22px] w-3.5 shrink-0 items-center text-muted-foreground max-sm:h-6">
+        {Icon && <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />}
+      </span>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 text-xs leading-[22px] text-muted-foreground max-sm:text-[13px] max-sm:leading-6">
+        <span className="text-[13px] text-foreground max-sm:text-[15px]">{name}</span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** A step before it has made anything, which is not one that is loading. */
+function Blank({ step, context }: { step: Step; context: Context }) {
+  if (step.title === "Text") {
+    return (
+      <div className={TEXT}>
+        {step.parts.map((part, index) => (
+          <Fragment key={index}>
+            {index > 0 && " "}
+            {part.role === "label" ? part.text : <span className="font-mono text-xs font-normal text-muted-foreground">{part.text}</span>}
+          </Fragment>
+        ))}
+      </div>
+    );
+  }
+  const verb = step.verb ?? "";
+  if (step.kind === "rateLimit") {
+    return (
+      <VerbLine verb={verb} name={step.title}>
+        <Parts step={step} context={context} />
+      </VerbLine>
+    );
+  }
+  const hint = stepHint(step);
+  return (
+    <VerbLine verb={verb} name={blankName(step)}>
+      {hint && <span className="min-w-0 break-words">{hint}</span>}
+    </VerbLine>
+  );
+}
+
+function blankName(step: Step): React.ReactNode {
+  if (step.kind === "approve") return "Asks before it sends";
+  if (step.kind !== "ask") return step.table?.title ?? step.title;
+  const question = step.parts[0];
+  return question?.role === "name" ? <span className="font-mono text-xs">{question.text}</span> : (question?.text ?? "Asks you");
+}
+
+function InputRow({ step, blocks, context, dim }: { step: Step; blocks: ConsoleItem[]; context: Context; dim: boolean }) {
+  const [key, ...asks] = step.parts;
+  const given = context.ran?.group.run.input?.[key.text];
+  if (blocks.length > 0) return <DrawnStep step={step} blocks={blocks} context={context} dim={dim} />;
+  return (
+    <div className={cn(dim && "opacity-50")}>
+      <VerbLine
+        verb="input"
+        name={
+          <>
+            Input <span className="font-mono">{key.text}</span>
+          </>
+        }
+      >
+        {given !== undefined ? (
+          <span className={cn(TOKEN, "bg-muted text-foreground")} title={given}>
+            <span className="truncate">{given === "" ? "empty" : given}</span>
+          </span>
+        ) : (
+          asks.length > 0 && (
+            <span className="min-w-0 break-words">
+              {asks
+                .slice(0, 2)
+                .map((part) => part.text)
+                .join(" ")}
+            </span>
+          )
+        )}
+      </VerbLine>
+    </div>
+  );
+}
+
+// What the run made that no step reports, since a page that left it out could not be trusted.
+function Unplaced({
+  ran,
+  placed,
+  context,
+  onOpenLog,
+  onShowPrinted,
+}: {
+  ran: Ran;
+  placed: ReadonlySet<number>;
+  context: Context;
+  onOpenLog: (itemId: string) => void;
+  onShowPrinted: () => void;
+}) {
+  const { group } = ran;
+  const isPlaced = (item: ConsoleItem) => item.at !== undefined && placed.has(item.at.mark);
+  const calls = group.calls.filter((item) => !isPlaced(item));
+  const blocks = group.drawn.filter((item) => item.block && !isPlaced(item));
+  const stopped = group.scriptFailed ? group.drawn.filter((item) => isScriptError(item) && !isPlaced(item)) : [];
+  const printed = group.printed.length;
+  if (calls.length + blocks.length + stopped.length + printed === 0) return null;
+  return (
+    <>
+      {blocks.map((item) => (
+        <Drawn key={item.id} item={item} context={context} />
+      ))}
+      {stopped.map((item) => (
+        <Stopped key={item.id} item={item} onShowCode={() => context.onShowCode()} />
+      ))}
+      {calls.length > 0 && (
+        <button type="button" onClick={() => onOpenLog(calls[0].id)} className={LINK}>
+          {calls.length.toLocaleString()} more {calls.length === 1 ? "call" : "calls"}
+        </button>
+      )}
+      {printed > 0 && (
+        <button type="button" onClick={onShowPrinted} className={cn(LINK, "mt-3")}>
+          {printed.toLocaleString()} {printed === 1 ? "line" : "lines"} printed
+        </button>
+      )}
+    </>
   );
 }
 
 /**
  * A loop's passes, one tick each: how long it took, and whether anything in it failed.
- * Picking one is what the steps under it then report, and a loop too long for a tick a
+ * Picking one is what the steps under it then show, and a loop too long for a tick a
  * pass draws them in runs.
  */
-function PassStrip({ passes, picked, onPick }: { passes: LoopPass[]; picked: number | undefined; onPick: (pass: number | undefined) => void }) {
-  const ticks = useMemo(() => tickPasses(passes, STRIP_TICKS), [passes]);
-  const slowest = Math.max(1, ...passes.map((pass) => pass.durationMs));
-  const at = picked === undefined ? -1 : passes.findIndex((pass) => pass.pass === picked);
-  const step = (by: number) => {
-    const next = passes[Math.max(0, Math.min(passes.length - 1, at + by))];
-    if (next) onPick(next.pass);
-  };
+function PassStrip({ passes, failed, shown, onPick }: { passes: LoopPass[]; failed: number; shown: number; onPick: (pass: number) => void }) {
+  const ticks = tickPasses(passes, STRIP_TICKS);
+  const slowest = passes.reduce((most, pass) => Math.max(most, pass.durationMs), 1);
+  const at = passes.findIndex((pass) => pass.pass === shown);
+  const next = failed > 0 ? nextFailedPass({ passes, failed }, shown) : undefined;
   return (
-    <div className="relative z-10 mb-1 ml-5 flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="step-passes">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="step-passes">
       <div className="flex h-5 items-end gap-[3px] max-sm:h-7 max-sm:w-full">
         {ticks.map((tick) => {
-          const held = at !== -1 && tick.includes(passes[at]);
-          const failed = tick.some((pass) => pass.failed);
+          const held = tick.includes(passes[at]);
+          const broke = tick.some((pass) => pass.failed);
           const empty = tick.every((pass) => pass.calls === 0 && !pass.failed && !pass.running);
           const height = empty ? 2 : 4 + Math.round((Math.max(...tick.map((pass) => pass.durationMs)) / slowest) * 14);
           const first = (tick.find((pass) => pass.failed) ?? tick[0]).pass;
@@ -479,13 +982,14 @@ function PassStrip({ passes, picked, onPick }: { passes: LoopPass[]; picked: num
               type="button"
               aria-label={tick.length === 1 ? `Pass ${tick[0].pass}` : `Passes ${tick[0].pass} to ${tick[tick.length - 1].pass}`}
               aria-pressed={held}
-              onClick={() => onPick(held ? undefined : first)}
+              onClick={() => onPick(first)}
               className="group flex h-full w-1.5 items-end outline-none max-sm:w-auto max-sm:flex-1"
             >
               <span
                 className={cn(
                   "w-full rounded-[1.5px] group-hover:bg-foreground group-focus-visible:ring-2 group-focus-visible:ring-ring",
-                  held ? "bg-foreground" : failed ? "bg-destructive" : empty ? "bg-muted-foreground/30" : "bg-muted-foreground/60",
+                  broke ? "bg-destructive" : held ? "bg-foreground" : empty ? "bg-muted-foreground/30" : "bg-muted-foreground/50",
+                  held && broke && "ring-2 ring-foreground",
                   tick.some((pass) => pass.running) && "animate-pulse",
                 )}
                 style={{ height }}
@@ -494,26 +998,23 @@ function PassStrip({ passes, picked, onPick }: { passes: LoopPass[]; picked: num
           );
         })}
       </div>
-      {at !== -1 && (
-        <div className="flex items-center gap-1.5 font-mono text-xs text-foreground">
-          <button type="button" aria-label="Previous pass" disabled={at === 0} onClick={() => step(-1)} className={PASS_BUTTON}>
-            ‹
+      <div className="flex items-center gap-1.5 font-mono text-xs text-foreground">
+        <button type="button" aria-label="Previous pass" disabled={at <= 0} onClick={() => onPick(passes[at - 1].pass)} className={PASS_BUTTON}>
+          ‹
+        </button>
+        <span className="tabular-nums">
+          {(at + 1).toLocaleString()} of {passes.length.toLocaleString()}
+        </span>
+        <button type="button" aria-label="Next pass" disabled={at === passes.length - 1} onClick={() => onPick(passes[at + 1].pass)} className={PASS_BUTTON}>
+          ›
+        </button>
+        {failed > 0 && <span className="ml-1 text-destructive">{failed.toLocaleString()} failed</span>}
+        {next !== undefined && (
+          <button type="button" onClick={() => onPick(next)} className={cn(LINK, "ml-1 self-center font-sans")}>
+            Next failed pass
           </button>
-          <span className="tabular-nums">
-            {(at + 1).toLocaleString()} of {passes.length.toLocaleString()}
-          </span>
-          <button type="button" aria-label="Next pass" disabled={at === passes.length - 1} onClick={() => step(1)} className={PASS_BUTTON}>
-            ›
-          </button>
-          <button
-            type="button"
-            onClick={() => onPick(undefined)}
-            className="ml-1 font-sans text-muted-foreground outline-none hover:text-foreground focus-visible:underline"
-          >
-            All passes
-          </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }
@@ -526,13 +1027,18 @@ function Part({ part, context, sent, removable }: { part: StepPart; context: Con
   if (part.role === "label") return <span className="text-xs leading-5 text-muted-foreground max-sm:text-[13px] max-sm:leading-7">{part.text}</span>;
   if (part.role === "name") {
     const was = part.key !== undefined && sent !== undefined ? sentValue(sent, part.key) : undefined;
+    // `{ owner }` writes its field's name nowhere else.
+    const named = was !== undefined && part.property !== undefined;
     return (
-      <span className={cn(TOKEN, "border border-border text-muted-foreground")} title={was === undefined ? part.text : `${part.text}: ${was}`}>
-        <span className={cn("truncate", was !== undefined && "max-w-[16ch]")}>{part.text}</span>
-        {was !== undefined && (
-          <span className="ml-1.5 max-w-[24ch] shrink-0 truncate border-l border-border pl-1.5 text-foreground">{was === "" ? "empty" : was}</span>
-        )}
-      </span>
+      <>
+        {named && <span className="text-xs leading-5 text-muted-foreground max-sm:text-[13px] max-sm:leading-7">{part.text}</span>}
+        <span
+          className={cn(TOKEN, "border border-border px-[5px]", was === undefined ? "text-muted-foreground" : "max-w-[32ch] text-foreground")}
+          title={was === undefined ? part.text : `${part.text} = ${was}`}
+        >
+          <span className="truncate">{was === undefined ? part.text : was === "" ? "empty" : was}</span>
+        </span>
+      </>
     );
   }
   const value = part.start === undefined ? undefined : context.values.get(part.start);
@@ -572,6 +1078,8 @@ function AddField({ call, title, context }: { call: number; title: string; conte
           className={cn(
             TOKEN,
             "border border-dashed border-muted-foreground/50 px-1 text-muted-foreground outline-none hover:border-solid hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:px-2",
+            // Out of the way until the row is pointed at, where there is something to point with.
+            "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/row:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:data-[popup-open]:opacity-100",
           )}
         >
           <Plus className="size-3 max-sm:size-3.5" />
@@ -647,7 +1155,7 @@ function FieldName({ part, context }: { part: StepPart; context: Context }) {
         <button
           type="button"
           data-testid="step-field-name"
-          className="rounded text-xs leading-5 text-muted-foreground underline decoration-muted-foreground/40 decoration-dotted underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[13px] max-sm:leading-7"
+          className="rounded text-xs leading-5 text-muted-foreground decoration-muted-foreground/40 decoration-dotted underline-offset-4 hover:underline outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[13px] max-sm:leading-7"
         >
           {part.text}
         </button>

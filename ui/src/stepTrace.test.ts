@@ -83,6 +83,13 @@ describe("a run's marks", () => {
     expect(steps()?.passes).toEqual({ 0: 2, 1: 6 });
   });
 
+  it("says the last step it came to, which a verb is before its arguments are read", async () => {
+    const { run, steps } = trace();
+    const result = await run(`kaja.text("a");\nconst nothing: any = undefined;\nkaja.text(nothing.name);\nkaja.text("b");`);
+    expect(result.error).toBeDefined();
+    expect(steps()?.last).toEqual({ mark: 1 });
+  });
+
   it("leaves a script it cannot name a step of alone", async () => {
     const { run } = trace();
     const result = await run(`const sum = [1, 2].reduce((a, b) => a + b, 0);\nreturn sum;`);
