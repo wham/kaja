@@ -44,10 +44,10 @@ import {
 import { RateLimitState } from "./rateLimit";
 import { barFraction, callErrorCode, formatBytes, formatDuration } from "./callFormat";
 import { copyText } from "./clipboard";
-import { followTop, scrolledBack } from "./canvasFollow";
 import { readInstant, timeAgo } from "./cellTime";
 import { cn } from "./cn";
 import { PHONE_QUERY } from "./phone";
+import { useAnswerFollow } from "./useAnswerFollow";
 import { useMediaQuery } from "./useMediaQuery";
 import { Button } from "./components/button";
 import { PLAIN_TEXT } from "./components/input";
@@ -78,9 +78,9 @@ import { Log, LogLevel } from "./server/api";
 
 // A call opened where it sits in the stream is read in a box of its own, so the
 // document under it does not move as its payload is walked.
-const STREAM_PAYLOAD_HEIGHT = 320;
+export const STREAM_PAYLOAD_HEIGHT = 320;
 // How long a block a step asked for stays outlined.
-const REVEAL_LIT_MS = 1200;
+export const REVEAL_LIT_MS = 1200;
 
 // How much of a held request is shown before it starts claiming room the document
 // needs. Past this it fades and says how much it kept back, with Expand beside it.
@@ -94,7 +94,7 @@ const TABLE_LOADING_DELAY_MS = 150;
 
 // Fixed rather than random: widths that re-roll on every render look like activity
 // that isn't there.
-const SKELETON_WIDTHS = ["58%", "76%", "44%", "66%", "52%", "70%"];
+export const SKELETON_WIDTHS = ["58%", "76%", "44%", "66%", "52%", "70%"];
 
 interface CanvasProps {
   group: RunGroup;
@@ -242,33 +242,7 @@ export function Canvas({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealed?.seq]);
 
-  const lastTop = useRef(0);
-  const noticeScroll = () => {
-    const element = scroller.current;
-    if (!element) return;
-    if (scrolledBack(lastTop.current, element)) followRef.current = undefined;
-    lastTop.current = element.scrollTop;
-  };
-  // On every render: a block fills in without anything being added to the run.
-  useLayoutEffect(() => {
-    const element = scroller.current;
-    if (!element || followRef.current === undefined) return;
-    // The reader's own scroll may not have been reported yet, and it outranks this one.
-    noticeScroll();
-    const span = (itemId: string | undefined) => {
-      const target = itemId === undefined ? null : element.querySelector(`[data-item="${CSS.escape(itemId)}"]`);
-      if (!target) return undefined;
-      const origin = element.getBoundingClientRect().top - element.scrollTop;
-      const rect = target.getBoundingClientRect();
-      return { top: rect.top - origin, bottom: rect.bottom - origin };
-    };
-    const answered = span(followRef.current);
-    if (!answered) return;
-    const { scrollTop, clientHeight, scrollHeight } = element;
-    element.scrollTop = followTop({ scrollTop, clientHeight, scrollHeight, answered, waiting: span(group.awaiting?.id) });
-    lastTop.current = element.scrollTop;
-    if (!group.running) followRef.current = undefined;
-  });
+  const noticeScroll = useAnswerFollow({ scroller, followRef, running: group.running, waitingId: group.awaiting?.id });
   const answer = (blockId: string, answers: string[]) => {
     followRef.current = blockId;
     onAnswer(blockId, answers);
@@ -421,7 +395,7 @@ Canvas.Entry = function ({ item, ...handlers }: EntryProps) {
   return <Canvas.Block id={item.id} block={item.block} {...handlers} />;
 };
 
-interface BlockProps {
+export interface BlockProps {
   id: string;
   block: Block;
   fullScreen?: boolean;

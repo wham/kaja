@@ -2,8 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { FileConsole } from "./consoles";
 import { MethodCall, StepRef } from "./kaja";
 import { RunGroup } from "./runs";
-import { readMarks } from "./scriptSteps";
-import { leadItem, loopRun, readsOnto, sentValue, stepItems, tickPasses } from "./stepRuns";
+import { placedMarks, readMarks, readSteps } from "./scriptSteps";
+import { drewInOrder, leadItem, loopDrew, loopRun, nextFailedPass, openPass, readsOnto, sentValue, stepItems, tickPasses } from "./stepRuns";
 
 const HEAD = `import { kaja } from "kaja";\nimport { Things } from "things";\n`;
 // Marks: 0 the outer loop, 1 the inner loop, 2 Things.Get, 3 Things.List.
@@ -149,5 +149,61 @@ describe("leadItem", () => {
     expect(leadItem(items)).toBe(items[1]);
     expect(leadItem([items[0], items[2]])).toBe(items[2]);
     expect(leadItem([])).toBeUndefined();
+  });
+});
+
+describe("the pass a loop is read at", () => {
+  const passes = [false, true, false, true].map((failed, index) => ({ pass: index + 1, calls: 1, failed, running: false, durationMs: 1 }));
+  it("is the latest while it runs, and then the first that failed or the last", () => {
+    expect(openPass({ passes, failed: 2 }, true)).toBe(4);
+    expect(openPass({ passes, failed: 2 }, false)).toBe(2);
+    expect(openPass({ passes: passes.filter((pass) => !pass.failed), failed: 0 }, false)).toBe(3);
+    expect(openPass({ passes: [], failed: 0 }, false)).toBeUndefined();
+  });
+
+  it("steps through the ones that failed and back round", () => {
+    expect(nextFailedPass({ passes, failed: 2 }, 2)).toBe(4);
+    expect(nextFailedPass({ passes, failed: 2 }, 4)).toBe(2);
+    expect(nextFailedPass({ passes: passes.slice(0, 2), failed: 1 }, 2)).toBeUndefined();
+  });
+});
+
+describe("drewInOrder", () => {
+  const drew = (body: string, ats: StepRef[]) => {
+    const code = `${HEAD}${body}`;
+    const read = readMarks(code)!;
+    const file = new FileConsole();
+    file.startRun({ id: "run", title: "run", startedAt: 0, durationMs: 1 });
+    file.recordSteps("run", { shape: read.shape, passes: {} });
+    ats.forEach((at, index) => file.recordBlock("run", `block-${index}`, { kind: "text", text: "" }, 0, at));
+    const made = file.group("run")!;
+    return { inOrder: drewInOrder(made, read, placedMarks(readSteps(code)!, read)), made, read };
+  };
+
+  it("holds for a page drawn from the top, a loop's passes one after another", () => {
+    const loop = `for (const a of await kaja.askSelectMany("Which?", as)) {\n  kaja.text("a");\n  kaja.text("b");\n}`;
+    const { inOrder, made, read } = drew(loop, [
+      { mark: 1 },
+      { mark: 2, passes: [1] },
+      { mark: 3, passes: [1] },
+      { mark: 2, passes: [2] },
+      { mark: 3, passes: [2] },
+    ]);
+    expect(inOrder).toBe(true);
+    expect(loopDrew(made, read, 0)).toBe(true);
+  });
+
+  it("holds for a table over an answer asked for in its own arguments", () => {
+    expect(drew(`kaja.table(await kaja.askSelectMany("Which?", as));`, [{ mark: 1 }, { mark: 0 }]).inOrder).toBe(true);
+  });
+
+  it("does not hold for a helper drawing between two steps", () => {
+    expect(drew(`kaja.text("a");\nshow();\nkaja.text("b");\nfunction show() {\n  kaja.text("c");\n}`, [{ mark: 0 }, { mark: 2 }, { mark: 1 }]).inOrder).toBe(
+      false,
+    );
+  });
+
+  it("does not hold for a block no step reports", () => {
+    expect(drew(`kaja.text(await kaja.askStr("Who?"));`, [{ mark: 1 }, { mark: 0 }]).inOrder).toBe(false);
   });
 });

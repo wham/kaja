@@ -3,6 +3,8 @@ import { PHONE_QUERY, isIPhone, methodTag } from "./phone";
 import { PhoneFinder, PhoneLocation } from "./PhoneFinder";
 import { PhoneFrame } from "./PhoneFrame";
 import { ScriptPane } from "./ScriptPane";
+import { chooseScriptMode, useScriptMode } from "./scriptView";
+import { StepsScript } from "./Steps";
 import { PhoneSidebar } from "./PhoneSidebar";
 import { Dialog } from "./components/dialog";
 import { Button } from "./components/button";
@@ -2223,12 +2225,9 @@ export function App() {
   const inputKeysRef = useRef(inputKeys);
   inputKeysRef.current = inputKeys;
 
-  // A phone reading the run has the code behind it, so a refusal brings the code up.
-  const [codeRequest, setCodeRequest] = useState(0);
   const refusesRun = useCallback((editor: EditorHandle) => {
     const refusal = runRefusal(editor.getValue());
     if (!refusal) return false;
-    setCodeRequest((count) => count + 1);
     editor.refuseRun(refusal);
     return true;
   }, []);
@@ -2643,7 +2642,9 @@ export function App() {
   const commandRowInset = isDesktopMac && sidebarCollapsed ? TRAFFIC_LIGHTS_INSET : 12;
 
   const currentIsEditor = currentView?.type === "draft" || currentView?.type === "script";
-  const isHorizontalLayout = editorLayout === "horizontal" && currentIsEditor;
+  const currentScriptMode = useScriptMode(currentIsEditor ? currentView.buffer : undefined);
+  const showsCode = currentIsEditor && currentScriptMode === "code";
+  const isHorizontalLayout = editorLayout === "horizontal" && showsCode;
 
   const currentEditorContentHeight = currentIsEditor ? editorContentHeights[currentView.id] : undefined;
   const autoEditorHeight =
@@ -2876,37 +2877,50 @@ export function App() {
   const editorBodies = bodies.filter(isEditorView);
   const otherBodies = bodies.filter((view) => !isEditorView(view));
 
+  const isReadOnly = (view: View) => (view.type === "script" && !canWriteFiles) || (view.type === "draft" && agentViewName(view.draftId) !== undefined);
+  const stepsScript: StepsScript | undefined =
+    currentIsEditor && (isPhone || !showsCode)
+      ? {
+          buffer: currentView.buffer,
+          apps,
+          readOnly: isReadOnly(currentView),
+          onEdit: () => onEditorUserEdit(currentView.id),
+          onShowCode: (offset) => {
+            if (offset === undefined) chooseScriptMode(currentView.buffer, "code");
+            else editorRegistryRef.current.get(currentView.id)?.reveal(offset);
+          },
+        }
+      : undefined;
+  // Somebody else is writing in this one, so it follows rather than pretending you can
+  // type into a buffer that is being rewritten under you.
+  const agentNotice =
+    currentView?.type === "draft" && agentViewName(currentView.draftId) ? (
+      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
+        <Plug size={15} className="shrink-0 text-muted-foreground" />
+        <span className="shrink-0 text-sm text-foreground">{agentLabel(agentViewName(currentView.draftId) ?? "")}</span>
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">rewrites this each time it runs the call</span>
+        <Button variant="outline" size="sm" className="h-6 shrink-0" onClick={() => onTakeOverAgentDraft(currentView.draftId)}>
+          Take over
+        </Button>
+      </div>
+    ) : undefined;
+
   const renderBody = (view: View) => (
     <>
       {(view.type === "draft" || view.type === "script") && (
         <div className="relative flex min-h-0 flex-1 flex-col">
-          {/* Somebody else is writing in this one, so the editor
-              follows rather than pretending you can type into a
-              buffer that is being rewritten under you. */}
-          {view.type === "draft" && agentViewName(view.draftId) && (
-            <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
-              <Plug size={15} className="shrink-0 text-muted-foreground" />
-              <span className="shrink-0 text-sm text-foreground">{agentLabel(agentViewName(view.draftId) ?? "")}</span>
-              <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">rewrites this each time it runs the call</span>
-              <Button variant="outline" size="sm" className="h-6 shrink-0" onClick={() => onTakeOverAgentDraft(view.draftId)}>
-                Take over
-              </Button>
-            </div>
-          )}
           {/* A file the server can't write is a file you read and
               run, not one you edit into a change nothing would
               keep. A draft beside it is unaffected: it lives in
               this browser, so it is as writable here as anywhere. */}
           <ScriptPane
             buffer={view.buffer}
-            fileId={view.type === "script" ? view.script.path : view.draftId}
-            apps={apps}
             onMount={(handle) => onEditorReady(view.id, handle)}
             onUserEdit={() => onEditorUserEdit(view.id)}
             onContentHeight={(height) => onEditorContentHeight(view.id, height)}
             onGoToDefinition={onGoToDefinition}
             viewState={view.viewState}
-            readOnly={(view.type === "script" && !canWriteFiles) || (view.type === "draft" && agentViewName(view.draftId) !== undefined)}
+            readOnly={isReadOnly(view)}
             phone={isPhone}
           />
         </div>
@@ -3007,7 +3021,7 @@ export function App() {
   const phoneScriptView = views.find(isEditorView);
   const phoneScript =
     phoneScriptView && (phoneScriptView.type === "draft" || phoneScriptView.type === "script")
-      ? { fileId: phoneScriptView.type === "script" ? phoneScriptView.script.path : phoneScriptView.draftId }
+      ? { fileId: phoneScriptView.type === "script" ? phoneScriptView.script.path : phoneScriptView.draftId, buffer: phoneScriptView.buffer }
       : undefined;
 
   // Built once per change to what it shows, so the sidebar's memo holds across a run's
@@ -3169,7 +3183,7 @@ export function App() {
             onDrawerOpenChange={setPhoneSidebarOpen}
             action={action}
             script={phoneScript}
-            codeRequest={codeRequest}
+            notice={agentNotice}
             onScript={phoneScriptView !== undefined && phoneScriptView.id === currentView?.id}
             editor={<div className="flex min-h-0 flex-1 flex-col">{editorBodies.map((view) => bodyOf(view, phoneScriptView?.id))}</div>}
             console={(phone) => (
@@ -3188,6 +3202,7 @@ export function App() {
                 present={present}
                 onPresented={() => setPresent(undefined)}
                 phone={phone}
+                script={stepsScript}
               />
             )}
           >
@@ -3243,6 +3258,7 @@ export function App() {
                 action={action}
                 editorWidth={isHorizontalLayout ? editorWidth : undefined}
               />
+              {agentNotice}
               <div style={{ flex: 1, display: "flex", flexDirection: isHorizontalLayout ? "row" : "column", minHeight: 0 }}>
                 <div
                   style={{
@@ -3251,7 +3267,8 @@ export function App() {
                     flexGrow: currentIsEditor ? 0 : 1,
                     flexShrink: 0,
                     flexBasis: currentIsEditor ? "auto" : 0,
-                    display: "flex",
+                    // Hidden rather than dropped: an editor unmounted is an editor disposed.
+                    display: currentIsEditor && !showsCode ? "none" : "flex",
                     flexDirection: "column",
                     minHeight: 0,
                     minWidth: 0,
@@ -3262,10 +3279,12 @@ export function App() {
                 </div>
                 {currentIsEditor && (
                   <>
-                    <Splitter
-                      orientation={isHorizontalLayout ? "vertical" : "horizontal"}
-                      onResize={isHorizontalLayout ? onEditorWidthResize : onEditorResize}
-                    />
+                    {showsCode && (
+                      <Splitter
+                        orientation={isHorizontalLayout ? "vertical" : "horizontal"}
+                        onResize={isHorizontalLayout ? onEditorWidthResize : onEditorResize}
+                      />
+                    )}
                     <div
                       style={{
                         flex: 1,
@@ -3291,18 +3310,21 @@ export function App() {
                         present={present}
                         onPresented={() => setPresent(undefined)}
                         runControl={runButton}
+                        script={stepsScript}
                         layoutControl={
-                          <SimpleTooltip text={editorLayout === "vertical" ? "Side-by-side layout" : "Top-bottom layout"}>
-                            <IconButton
-                              icon={editorLayout === "vertical" ? Columns2 : Rows2}
-                              aria-label={editorLayout === "vertical" ? "Switch to side-by-side layout" : "Switch to top-bottom layout"}
-                              onClick={onToggleEditorLayout}
-                              size="sm"
-                              variant="ghost"
-                              className="h-6 w-6 rounded-md hover:bg-accent hover:text-foreground"
-                              tooltip="none"
-                            />
-                          </SimpleTooltip>
+                          showsCode && (
+                            <SimpleTooltip text={editorLayout === "vertical" ? "Side-by-side layout" : "Top-bottom layout"}>
+                              <IconButton
+                                icon={editorLayout === "vertical" ? Columns2 : Rows2}
+                                aria-label={editorLayout === "vertical" ? "Switch to side-by-side layout" : "Switch to top-bottom layout"}
+                                onClick={onToggleEditorLayout}
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 w-6 rounded-md hover:bg-accent hover:text-foreground"
+                                tooltip="none"
+                              />
+                            </SimpleTooltip>
+                          )
                         }
                       />
                     </div>

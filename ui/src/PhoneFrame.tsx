@@ -4,6 +4,10 @@ import { cn } from "./cn";
 import { SegmentedControl } from "./components/segmented-control";
 import { consoles } from "./consoles";
 import { snapDrawer } from "./phone";
+import { opensOnSteps } from "./scriptSteps";
+import { chooseScriptMode, useScriptMode } from "./scriptView";
+import { useScriptReading } from "./Steps";
+import { TextBuffer } from "./textBuffer";
 
 // How far in from the left edge a swipe has to start to open the drawer.
 const EDGE = 24;
@@ -34,6 +38,7 @@ export interface PhoneConsole {
 
 export interface PhoneScript {
   fileId: string;
+  buffer: TextBuffer;
 }
 
 interface PhoneFrameProps {
@@ -49,8 +54,8 @@ interface PhoneFrameProps {
   script?: PhoneScript;
   // Set while that script is the view on screen: its code and its run are the body.
   onScript: boolean;
-  // Counts the times the code was asked for from outside the frame.
-  codeRequest: number;
+  // What is said over the script whichever half of it is showing.
+  notice?: React.ReactNode;
   // The mounted editors, whichever view is current; they live in the code pane.
   editor: React.ReactNode;
   console: (phone: PhoneConsole) => React.ReactNode;
@@ -60,7 +65,7 @@ interface PhoneFrameProps {
 
 /**
  * The window under 640px: the sidebar as a drawer under the page, and a page that is
- * the sidebar toggle, where you are and the action, the view under them, and on a script, its script and its output as the two halves of one switch. The page slides right to show
+ * the sidebar toggle, where you are and the action, the view under them, and on a script, its steps and its code as the two halves of one switch. The page slides right to show
  * the drawer, from the toggle or from a swipe at the left edge, and follows the
  * finger while it does.
  */
@@ -72,28 +77,30 @@ export function PhoneFrame({
   action,
   script,
   onScript,
-  codeRequest,
+  notice,
   editor,
   console: renderConsole,
   children,
 }: PhoneFrameProps) {
-  const [code, setCode] = useState(false);
   const fileId = script?.fileId;
+  const buffer = script?.buffer;
+  const code = useScriptMode(buffer) === "code";
+  const [reading] = useScriptReading(buffer);
+  // A script with no steps worth reading has its output on the other half.
+  const stepped = opensOnSteps(reading?.steps);
 
-  // A file with no run to show opens on its code, which is what you came for; one
-  // with runs opens on the run.
+  const showRun = useCallback(() => buffer && chooseScriptMode(buffer, "steps"), [buffer]);
+
+  // A file with runs opens on them. One without opens on whichever half says more.
   useLayoutEffect(() => {
-    if (fileId === undefined) return;
-    setCode(consoles.file(fileId).groups.length === 0);
-  }, [fileId]);
+    if (fileId !== undefined && consoles.file(fileId).groups.length > 0) showRun();
+  }, [fileId, showRun]);
 
   useSyncExternalStore(
     useCallback((notify: () => void) => (fileId === undefined ? () => {} : consoles.subscribeFile(fileId, notify)), [fileId]),
     useCallback(() => consoles.fileVersion(fileId), [fileId]),
   );
   const file = consoles.file(fileId);
-
-  const showRun = useCallback(() => setCode(false), []);
 
   // A run starting is a request to watch it. Only a live one: the runs a file kept
   // from last time arrive settled.
@@ -105,7 +112,7 @@ export function PhoneFrame({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newestRunId]);
 
-  // A step asking for what it made is a request to see the run.
+  // Being asked back to a question is a request to see the run.
   const revealSeq = file.revealed?.seq;
   const seenReveal = useRef({ fileId, seq: revealSeq });
   useLayoutEffect(() => {
@@ -113,13 +120,6 @@ export function PhoneFrame({
     seenReveal.current = { fileId, seq: revealSeq };
     if (fresh) showRun();
   }, [fileId, revealSeq, showRun]);
-
-  const seenRequest = useRef(codeRequest);
-  useLayoutEffect(() => {
-    if (seenRequest.current === codeRequest) return;
-    seenRequest.current = codeRequest;
-    setCode(true);
-  }, [codeRequest]);
 
   const phone = useMemo<PhoneConsole>(() => ({ onShowRun: showRun }), [showRun]);
 
@@ -329,16 +329,22 @@ export function PhoneFrame({
           </div>
         </div>
         <div className="relative flex min-h-0 flex-1 flex-col">
+          {onScript && notice}
           {onScript && (
             <div className="flex h-[44px] shrink-0 items-center px-3">
-              <SegmentedControl className="flex h-[32px] w-full p-[2px]" aria-label="Script or output">
-                <SegmentedControl.Button selected={code} className={SEGMENT} onClick={() => setCode(true)} data-testid="phone-script">
-                  Script
+              <SegmentedControl className="flex h-[32px] w-full p-[2px]" aria-label="Script view">
+                <SegmentedControl.Button selected={!code} className={cn(SEGMENT, "gap-1.5")} onClick={showRun} data-testid="phone-steps">
+                  {stepped ? "Steps" : "Output"}
+                  {/* A run parked on a question the code's side of the switch can't show. */}
+                  {code && file.selectedGroup?.awaiting !== undefined && <span data-testid="steps-badge" className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
                 </SegmentedControl.Button>
-                <SegmentedControl.Button selected={!code} className={cn(SEGMENT, "gap-1.5")} onClick={showRun} data-testid="phone-output">
-                  Output
-                  {/* A run parked on a question the script's side of the switch can't show. */}
-                  {code && file.selectedGroup?.awaiting !== undefined && <span data-testid="output-badge" className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
+                <SegmentedControl.Button
+                  selected={code}
+                  className={SEGMENT}
+                  onClick={() => buffer && chooseScriptMode(buffer, "code")}
+                  data-testid="phone-code"
+                >
+                  Code
                 </SegmentedControl.Button>
               </SegmentedControl>
             </div>

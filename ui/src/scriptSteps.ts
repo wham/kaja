@@ -41,6 +41,8 @@ export interface Step {
   method?: string;
   module?: string;
   lines?: number;
+  // What a table will be drawn as, as far as the script states it.
+  table?: { title?: string; columns: string[] };
 }
 
 interface Reading {
@@ -89,6 +91,7 @@ function countSteps(steps: Step[]): number {
 export interface Mark {
   kind: "call" | "verb" | "loop";
   at: number;
+  end: number;
   // What the runner wraps: the call, the verb's receiver, or the start of a loop's body.
   wrap: [from: number, to: number];
   // The loops it is written inside, outermost first.
@@ -116,7 +119,7 @@ export function readMarks(code: string, file: File | undefined = parseScript(cod
       const body = (node as { body: Node }).body;
       if (body.type !== "BlockStatement") return;
       bodies.push({ mark: list.length, from: body.start!, to: body.end! });
-      list.push({ kind: "loop", at: node.start!, wrap: [body.start! + 1, body.start! + 1], loops: [] });
+      list.push({ kind: "loop", at: node.start!, end: node.end!, wrap: [body.start! + 1, body.start! + 1], loops: [] });
       labels.push("loop");
       return;
     }
@@ -124,13 +127,23 @@ export function readMarks(code: string, file: File | undefined = parseScript(cod
     const site = siteOf(node, reading);
     if (!site) return;
     const receiver = site.kind === "verb" ? memberAccess(node.callee)!.object : node;
-    list.push({ kind: site.kind, at: node.start!, wrap: [receiver.start!, receiver.end!], loops: [] });
+    list.push({ kind: site.kind, at: node.start!, end: node.end!, wrap: [receiver.start!, receiver.end!], loops: [] });
     labels.push(`${site.kind} ${site.name}`);
   });
   list.forEach((mark) => {
     mark.loops = bodies.filter((body) => body.from <= mark.at && mark.at < body.to).map((body) => body.mark);
   });
   return { list, byOffset: new Map(list.map((mark, index) => [mark.at, index])), shape: labels.join("\n") };
+}
+
+/** The marks some step reports. A verb inside another's arguments has none. */
+export function placedMarks(steps: Step[], marks: Marks, placed: Set<number> = new Set()): Set<number> {
+  for (const step of steps) {
+    const mark = step.at === undefined ? undefined : marks.byOffset.get(step.at);
+    if (mark !== undefined) placed.add(mark);
+    placedMarks(step.children ?? [], marks, placed);
+  }
+  return placed;
 }
 
 // Whether a run has anything to say about this call, and under what name.
@@ -443,7 +456,8 @@ function tableStep(args: Node[], reading: Reading, range: { from: number; to: nu
     }
   }
   if (columns.length > 0) parts.push({ role: "label", text: "columns" }, ...columns);
-  return { kind: "draw", title: "Table", parts, children: children.length > 0 ? children : undefined, ...range };
+  const table = { title: title && literalText(title), columns: columns.map((column) => column.text.split(" ↗ ")[0]) };
+  return { kind: "draw", title: "Table", parts, table, children: children.length > 0 ? children : undefined, ...range };
 }
 
 // The script a cell links to, where the cell is a `kaja.run`.

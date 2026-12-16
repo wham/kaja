@@ -1,18 +1,12 @@
 import { Code, List, LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { App } from "./apps";
+import { useCallback, useEffect, useRef } from "react";
 import { cn } from "./cn";
 import { Editor, EditorHandle, EditorViewState, onGoToDefinition } from "./Editor";
-import { opensOnSteps, readSteps } from "./scriptSteps";
-import { Steps } from "./Steps";
+import { chooseScriptMode, ScriptMode, useScriptMode } from "./scriptView";
 import { TextBuffer } from "./textBuffer";
-
-type Mode = "steps" | "code";
 
 interface ScriptPaneProps {
   buffer: TextBuffer;
-  fileId?: string;
-  apps: App[];
   readOnly: boolean;
   phone: boolean;
   viewState?: EditorViewState;
@@ -22,112 +16,74 @@ interface ScriptPaneProps {
   onGoToDefinition: onGoToDefinition;
 }
 
-function readMode(buffer: TextBuffer): Mode {
-  return opensOnSteps(readSteps(buffer.getValue())) ? "steps" : "code";
-}
-
 /**
- * A script's own pane: its steps, with its code behind them. The editor stays mounted
- * under the steps, since it is what holds the undo history and what a refused run
- * takes the caret into.
+ * A script's code. The window hides it while the steps are read rather than dropping it,
+ * since it is what holds the undo history and what a refused run takes the caret into.
  */
-export function ScriptPane({ buffer, fileId, apps, readOnly, phone, viewState, onMount, onUserEdit, onContentHeight, onGoToDefinition }: ScriptPaneProps) {
-  const [mode, setMode] = useState<Mode>(() => readMode(buffer));
-  // Until somebody picks, the pane follows the text: a blank script or a lone call is code,
-  // and a script written into it from outside is steps to read.
-  const chosen = useRef(false);
-  const stepsOrigin = useRef({});
-  const editor = useRef<EditorHandle | undefined>(undefined);
+export function ScriptPane({ buffer, readOnly, phone, viewState, onMount, onUserEdit, onContentHeight, onGoToDefinition }: ScriptPaneProps) {
+  const mode = useScriptMode(buffer);
 
-  useEffect(
-    () =>
-      buffer.onDidChange((origin) => {
-        if (chosen.current) return;
-        if (origin === undefined) setMode(readMode(buffer));
-        // Typing in the code is choosing it.
-        else if (origin !== stepsOrigin.current) chosen.current = true;
-      }),
-    [buffer],
-  );
-
-  const choose = useCallback((next: Mode) => {
-    chosen.current = true;
-    setMode(next);
-  }, []);
-
-  const heights = useRef<{ steps?: number; code?: number }>({});
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
+  // A hidden editor measures nothing worth keeping, so a height counts once it is drawn.
+  const height = useRef<number | undefined>(undefined);
+  const shown = useRef(mode === "code");
+  shown.current = mode === "code";
   const reportHeight = useRef(onContentHeight);
   reportHeight.current = onContentHeight;
-  const report = useCallback((of: Mode, height: number) => {
-    heights.current[of] = height;
-    if (modeRef.current === of) reportHeight.current(height);
+  const report = useCallback((next: number) => {
+    height.current = next;
+    if (shown.current) reportHeight.current(next);
   }, []);
   useEffect(() => {
-    const height = heights.current[mode];
-    if (height !== undefined) reportHeight.current(height);
+    if (mode === "code" && height.current !== undefined) reportHeight.current(height.current);
   }, [mode]);
-
-  // The editor measures itself once it is drawn, so the caret is placed a frame after
-  // the code is shown.
-  const inCode = useCallback(
-    (act: (handle: EditorHandle) => void) => {
-      choose("code");
-      requestAnimationFrame(() => editor.current && act(editor.current));
-    },
-    [choose],
-  );
 
   const mount = useCallback(
     (handle: EditorHandle) => {
-      editor.current = handle;
+      // The editor measures itself once it is drawn, so the caret is placed a frame after
+      // the code is shown.
+      const inCode = (act: () => void) => {
+        chooseScriptMode(buffer, "code");
+        requestAnimationFrame(act);
+      };
       onMount({
         ...handle,
-        reveal: (offset) => inCode((shown) => shown.reveal(offset)),
-        refuseRun: (refusal) => inCode((shown) => shown.refuseRun(refusal)),
+        reveal: (offset) => inCode(() => handle.reveal(offset)),
+        refuseRun: (refusal) => inCode(() => handle.refuseRun(refusal)),
       });
     },
-    [onMount, inCode],
+    [onMount, buffer],
   );
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-background">
-      {/* Floating over the corner rather than a row of its own, which the script would
-          otherwise give up a line to on every screen. */}
-      <div
-        role="group"
-        aria-label="Script view"
-        className="absolute right-3 bottom-3 z-10 flex gap-0.5 rounded-lg border border-border bg-card p-[3px] shadow-lg max-sm:right-4 max-sm:bottom-[calc(16px+env(safe-area-inset-bottom))] max-sm:rounded-xl max-sm:p-1"
-      >
-        <ModeButton icon={List} label="Steps" selected={mode === "steps"} onClick={() => choose("steps")} testId="script-view-steps" />
-        <ModeButton icon={Code} label="Code" selected={mode === "code"} onClick={() => choose("code")} testId="script-view-code" />
-      </div>
-      <div className={cn("flex min-h-0 flex-1 flex-col", mode !== "steps" && "hidden")}>
-        <Steps
-          buffer={buffer}
-          fileId={fileId}
-          apps={apps}
-          readOnly={readOnly}
-          active={mode === "steps"}
-          origin={stepsOrigin.current}
-          onEdit={onUserEdit}
-          onShowCode={(offset) => (offset === undefined ? choose("code") : inCode((shown) => shown.reveal(offset)))}
-          onContentHeight={(height) => report("steps", height)}
-        />
-      </div>
-      <div className={cn("flex min-h-0 flex-1 flex-col", mode !== "code" && "hidden")}>
-        <Editor
-          buffer={buffer}
-          onMount={mount}
-          onUserEdit={onUserEdit}
-          onContentHeight={(height) => report("code", height)}
-          onGoToDefinition={onGoToDefinition}
-          viewState={viewState}
-          readOnly={readOnly}
-          phone={phone}
-        />
-      </div>
+      {!phone && <ScriptViewSwitch buffer={buffer} mode="code" />}
+      <Editor
+        buffer={buffer}
+        onMount={mount}
+        onUserEdit={onUserEdit}
+        onContentHeight={report}
+        onGoToDefinition={onGoToDefinition}
+        viewState={viewState}
+        readOnly={readOnly}
+        phone={phone}
+      />
+    </div>
+  );
+}
+
+/**
+ * Steps or Code, floating over the corner of whichever of them is on screen rather than
+ * a row of its own, which the script would otherwise give up a line to.
+ */
+export function ScriptViewSwitch({ buffer, mode, className }: { buffer: TextBuffer; mode: ScriptMode; className?: string }) {
+  return (
+    <div
+      role="group"
+      aria-label="Script view"
+      className={cn("absolute bottom-3 right-3 z-10 flex gap-0.5 rounded-lg border border-border bg-card p-[3px] shadow-lg", className)}
+    >
+      <ModeButton icon={List} label="Steps" selected={mode === "steps"} onClick={() => chooseScriptMode(buffer, "steps")} testId="script-view-steps" />
+      <ModeButton icon={Code} label="Code" selected={mode === "code"} onClick={() => chooseScriptMode(buffer, "code")} testId="script-view-code" />
     </div>
   );
 }
@@ -154,11 +110,11 @@ function ModeButton({
       data-testid={testId}
       onClick={onClick}
       className={cn(
-        "flex h-[26px] w-[30px] items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:size-11 max-sm:rounded-lg",
+        "flex h-[26px] w-[30px] items-center justify-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring",
         selected ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
       )}
     >
-      <Icon className="size-[15px] max-sm:size-5" />
+      <Icon size={15} />
     </button>
   );
 }

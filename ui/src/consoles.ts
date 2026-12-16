@@ -378,7 +378,7 @@ export class FileConsole {
   }
 
   recordLogs(runId: string, logs: Log[], now: number): void {
-    this.#append(runId, { id: newItemId(), runId, timestamp: now, logs });
+    this.#append(runId, { id: newItemId(), runId, timestamp: now, logs, at: this.#groups.get(runId)?.run.steps?.last });
   }
 
   // One line to an item rather than gathered: the calls view draws a row per line,
