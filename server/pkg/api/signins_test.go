@@ -44,6 +44,41 @@ func TestASignInIsKeptForTheServer(t *testing.T) {
 	}
 }
 
+// A sign-in outlives the app it was made for, so it is stated until it is forgotten,
+// and adding the app back takes it up again.
+func TestASignInNoAppUsesIsStated(t *testing.T) {
+	app := `{"id": "w", "apps": [{"name": "one", "mcp": {"url": "https://example.com/mcp", "auth": "oauth"}}]}`
+	grant := func(resource string) string {
+		return `{"resource":"` + resource + `","server":{"issuer":"https://example.com"},"token":{"access_token":"t"}}`
+	}
+	store := &fakeStore{available: true, values: map[string]string{
+		"w#signin:https://example.com/mcp":    grant("https://example.com/mcp"),
+		"other#signin:https://other.com/mcp":  grant("https://other.com/mcp"),
+		"w#TOKEN":                             "t",
+		"w#signin:https://unreadable.com/mcp": "not a grant",
+	}}
+
+	used := NewApiService(writeWorkspace(t, app), true, "", "", store)
+	defer used.Close()
+	if got := used.workspaceResponse(context.Background()).SignIns; len(got) != 1 || got[0].App != "one" || !got[0].SignedIn {
+		t.Fatalf("sign-ins = %v, want the app's alone", got)
+	}
+
+	service := NewApiService(writeWorkspace(t, `{"id": "w"}`), true, "", "", store)
+	defer service.Close()
+	got := service.workspaceResponse(context.Background()).SignIns
+	if len(got) != 1 || got[0].App != "" || got[0].Resource != "https://example.com/mcp" || !got[0].SignedIn {
+		t.Fatalf("sign-ins = %v, want the unused one", got)
+	}
+
+	if _, err := service.ForgetSignIn(context.Background(), &ForgetSignInRequest{Resource: got[0].Resource}); err != nil {
+		t.Fatalf("ForgetSignIn: %v", err)
+	}
+	if got := service.workspaceResponse(context.Background()).SignIns; len(got) != 0 {
+		t.Errorf("sign-ins = %v, want none once forgotten", got)
+	}
+}
+
 // The token a sign-in handed out is masked out of what a call reports sending.
 func TestASignedInTokenIsRedacted(t *testing.T) {
 	path := writeWorkspace(t, `{}`)

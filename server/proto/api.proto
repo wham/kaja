@@ -22,6 +22,9 @@ service Api {
   // knows the issuer. It streams for the reason AuthorizeMcp does.
   rpc AuthorizeOpenApi(AuthorizeOpenApiRequest) returns (stream AuthorizeOpenApiResponse);
   rpc ForgetOpenApiAuthorization(ForgetOpenApiAuthorizationRequest) returns (ForgetOpenApiAuthorizationResponse);
+  // ForgetSignIn drops a sign-in by the server it is for, which is how the Variables
+  // view signs out: a sign-in no app uses any more has no app to be named by.
+  rpc ForgetSignIn(ForgetSignInRequest) returns (ForgetSignInResponse);
   rpc InspectGraphql(InspectGraphqlRequest) returns (InspectGraphqlResponse);
   // AuthorizeGraphql signs kaja in to a GraphQL server. It streams for the reason
   // AuthorizeMcp does.
@@ -524,18 +527,26 @@ message GetWorkspaceResponse {
   // already holds, so a change made while it was away is applied and the same
   // state said twice is not.
   string generation = 5;
-  // One entry per app that signs in, saying whether this device holds its sign-in.
+  // One entry per app that signs in, saying whether this device holds its sign-in,
+  // then one per sign-in this device holds that no app uses.
   repeated SignInStatus sign_ins = 6;
 }
 
 // SignInStatus is one app's sign-in as the Variables view states it. A sign-in is
 // kept for the server rather than the app, so two apps calling one server share it.
 message SignInStatus {
+  // Empty for a sign-in no app uses.
   string app = 1;
   // The server the token is for, in the canonical form it is kept under.
   string resource = 2;
   bool signed_in = 3;
 }
+
+message ForgetSignInRequest {
+  string resource = 1;
+}
+
+message ForgetSignInResponse {}
 
 // Runtime is the kaja that is running, as opposed to the workspace it serves.
 // Everything here is settled when the process starts and holds until it exits,

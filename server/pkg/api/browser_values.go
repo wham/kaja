@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"maps"
+	"slices"
 	"sync"
 )
 
@@ -88,6 +90,15 @@ func (b *BrowserValues) Delete(workspaceID string, name string) error {
 	delete(b.values, name)
 	b.written[name] = nil
 	return nil
+}
+
+func (b *BrowserValues) Names(workspaceID string) []string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if workspaceID != b.workspace {
+		return nil
+	}
+	return slices.Collect(maps.Keys(b.values))
 }
 
 // adopt files the values under the workspace a write names, which is how the first

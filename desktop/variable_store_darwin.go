@@ -122,6 +122,50 @@ static int kajaKeychainRelax(const char* service) {
     return (int)err;
 }
 
+// kajaKeychainAccounts lists the account of every kaja item, each followed by a
+// newline. It asks for attributes alone, so no value is read to list them.
+static char* kajaKeychainAccounts(const char* service, int* status) {
+    CFMutableDictionaryRef query = CFDictionaryCreateMutable(NULL, 0,
+        &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+    CFStringRef serviceRef = CFStringCreateWithCString(NULL, service, kCFStringEncodingUTF8);
+    CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
+    CFDictionarySetValue(query, kSecAttrService, serviceRef);
+    CFDictionarySetValue(query, kSecUseDataProtectionKeychain, kCFBooleanTrue);
+    CFDictionarySetValue(query, kSecAttrSynchronizable, kSecAttrSynchronizableAny);
+    CFDictionarySetValue(query, kSecReturnAttributes, kCFBooleanTrue);
+    CFDictionarySetValue(query, kSecMatchLimit, kSecMatchLimitAll);
+    CFRelease(serviceRef);
+
+    CFTypeRef result = NULL;
+    OSStatus err = SecItemCopyMatching(query, &result);
+    CFRelease(query);
+
+    *status = (int)err;
+    if (err != errSecSuccess || result == NULL) {
+        return NULL;
+    }
+
+    CFMutableStringRef joined = CFStringCreateMutable(NULL, 0);
+    CFArrayRef items = (CFArrayRef)result;
+    for (CFIndex i = 0; i < CFArrayGetCount(items); i++) {
+        CFDictionaryRef item = (CFDictionaryRef)CFArrayGetValueAtIndex(items, i);
+        CFTypeRef account = CFDictionaryGetValue(item, kSecAttrAccount);
+        if (account != NULL && CFGetTypeID(account) == CFStringGetTypeID()) {
+            CFStringAppend(joined, (CFStringRef)account);
+            CFStringAppend(joined, CFSTR("\n"));
+        }
+    }
+    CFRelease(result);
+
+    CFIndex size = CFStringGetMaximumSizeForEncoding(CFStringGetLength(joined), kCFStringEncodingUTF8) + 1;
+    char* accounts = malloc(size);
+    if (!CFStringGetCString(joined, accounts, size, kCFStringEncodingUTF8)) {
+        accounts[0] = '\0';
+    }
+    CFRelease(joined);
+    return accounts;
+}
+
 static int kajaKeychainDelete(const char* service, const char* account) {
     CFMutableDictionaryRef query = keychainQuery(service, account);
     OSStatus err = SecItemDelete(query);
@@ -134,6 +178,7 @@ import "C"
 import (
 	"fmt"
 	"log/slog"
+	"strings"
 	"unsafe"
 )
 
@@ -189,6 +234,25 @@ func keychainDelete(account string) error {
 		return fmt.Errorf("keychain delete failed (OSStatus %d)", status)
 	}
 	return nil
+}
+
+func keychainAccounts() []string {
+	cService := C.CString(keychainService)
+	defer C.free(unsafe.Pointer(cService))
+
+	var status C.int
+	accounts := C.kajaKeychainAccounts(cService, &status)
+	if accounts == nil {
+		if int(status) == errSecInteractionNotAllowed {
+			keychainRefused.Add(1)
+		}
+		if int(status) != errSecItemNotFound {
+			slog.Warn("Failed to list the stored values", "status", int(status))
+		}
+		return nil
+	}
+	defer C.free(unsafe.Pointer(accounts))
+	return strings.Split(strings.TrimSuffix(C.GoString(accounts), "\n"), "\n")
 }
 
 // probeKeychain asks for an item that isn't there. Being told so is the

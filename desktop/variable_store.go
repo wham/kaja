@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"sync"
 	"sync/atomic"
 )
@@ -60,4 +61,14 @@ func (s *keychainStore) Set(workspaceID string, name string, value string) error
 
 func (s *keychainStore) Delete(workspaceID string, name string) error {
 	return keychainDelete(keychainAccount(workspaceID, name))
+}
+
+func (s *keychainStore) Names(workspaceID string) []string {
+	var names []string
+	for _, account := range keychainAccounts() {
+		if name, ok := strings.CutPrefix(account, keychainAccount(workspaceID, "")); ok {
+			names = append(names, name)
+		}
+	}
+	return names
 }

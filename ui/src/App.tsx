@@ -2443,14 +2443,11 @@ export function App() {
 
   // A sign-in is the server's, so signing out of one app signs out of every app calling
   // that server. The watch stream says so once the store has let go of it.
-  const onSignOut = useCallback(async (appName: string) => {
-    const app = appStore.app(appName)?.configuration.app;
+  const onSignOut = useCallback(async (resource: string) => {
     try {
-      if (app?.oneofKind === "mcp") await getApiClient().forgetMcpAuthorization({ mcp: app.mcp });
-      else if (app?.oneofKind === "openapi") await getApiClient().forgetOpenApiAuthorization({ openapi: app.openapi });
-      else if (app?.oneofKind === "graphql") await getApiClient().forgetGraphqlAuthorization({ graphql: app.graphql });
+      await getApiClient().forgetSignIn({ resource });
     } catch (error) {
-      console.error(`Signing out of ${appName} failed: ${rpcErrorMessage(error)}`);
+      console.error(`Signing out of ${resource} failed: ${rpcErrorMessage(error)}`);
     }
   }, []);
 

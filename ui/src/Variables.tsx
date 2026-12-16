@@ -1,4 +1,4 @@
-import { Braces, Check, ChevronDown, CircleAlert, Copy, Plus, Search, Trash2 } from "lucide-react";
+import { Braces, Check, ChevronDown, CircleAlert, Copy, Globe, Plus, Search, Trash2 } from "lucide-react";
 import { storedLabel, storedWhere } from "./browserValues";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Script } from "./apps";
@@ -16,6 +16,7 @@ import { Input } from "./components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "./components/popover";
 import { Spinner } from "./components/spinner";
 import { ReadOnlyBanner } from "./ReadOnlyBanner";
+import { knownGraphqlServers, knownServerFor } from "./knownServers";
 import { rpcErrorMessage } from "./rpcMessage";
 import { AppTypeIcon } from "./AppTypeIcon";
 import { appType } from "./appTypes";
@@ -65,11 +66,11 @@ interface VariablesProps {
   onRevealApp: (name: string) => void;
   // Opens an app's settings, which is where a sign-in is made.
   onEditApp: (name: string) => void;
-  // One per app that signs in. A sign-in is kept for the app's server rather than
-  // under a name, so it is listed by the app and is not a variable.
+  // One per app that signs in, then one per sign-in kept that no app uses. A sign-in is
+  // kept for the app's server rather than under a name, so it is not a variable.
   signIns: SignInStatus[];
   apps: WorkspaceApp[];
-  onSignOut: (app: string) => Promise<void>;
+  onSignOut: (resource: string) => Promise<void>;
   // One-shot: the variable something elsewhere said was missing, which is brought into
   // view with what fixes it already open.
   reveal?: { name: string };
@@ -573,12 +574,12 @@ export function Variables({
         <PhoneGroup heading="Sign-ins">
           {signIns.map((signIn) => (
             <PhoneSignInRow
-              key={signIn.app}
+              key={`${signIn.app} ${signIn.resource}`}
               signIn={signIn}
               type={appTypes.get(signIn.app) ?? ""}
               canSignIn={!readOnly && storeAvailable}
               onSignIn={() => onEditApp(signIn.app)}
-              onSignOut={() => onSignOut(signIn.app)}
+              onSignOut={() => onSignOut(signIn.resource)}
             />
           ))}
         </PhoneGroup>
@@ -1046,11 +1047,10 @@ function SourceItem({ selected, label, description, onSelect }: { selected: bool
   );
 }
 
-function SectionHeading({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+function SectionHeading({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-7 shrink-0 items-baseline justify-between gap-4 px-1 pt-1">
+    <div className="flex h-7 shrink-0 items-baseline px-1 pt-1">
       <span className="text-xs font-medium text-foreground">{children}</span>
-      {aside && <span className="truncate text-xs text-muted-foreground max-sm:hidden">{aside}</span>}
     </div>
   );
 }
@@ -1072,21 +1072,21 @@ function SignIns({
   storeAvailable: boolean;
   readOnly: boolean;
   onSignIn: (app: string) => void;
-  onSignOut: (app: string) => Promise<void>;
+  onSignOut: (resource: string) => Promise<void>;
   onRevealApp: (app: string) => void;
 }) {
   const types = new Map(apps.map((app) => [app.name, appType(app)]));
   return (
     <div className="flex shrink-0 flex-col pb-6">
-      <SectionHeading aside={`Kept ${storedWhere()}. Nothing is written to kaja.json.`}>Sign-ins</SectionHeading>
+      <SectionHeading>Sign-ins</SectionHeading>
       {signIns.map((signIn) => (
         <SignInRow
-          key={signIn.app}
+          key={`${signIn.app} ${signIn.resource}`}
           signIn={signIn}
           type={types.get(signIn.app) ?? ""}
           canSignIn={!readOnly && storeAvailable}
           onSignIn={() => onSignIn(signIn.app)}
-          onSignOut={() => onSignOut(signIn.app)}
+          onSignOut={() => onSignOut(signIn.resource)}
           onRevealApp={() => onRevealApp(signIn.app)}
         />
       ))}
@@ -1111,16 +1111,22 @@ function SignInRow({
 }) {
   const [signingOut, setSigningOut] = useState(false);
   const host = resourceHost(signIn.resource);
+  const name = (
+    <>
+      <SignInIcon signIn={signIn} type={type} size={15} />
+      <span className="truncate">{signInName(signIn)}</span>
+    </>
+  );
+  const nameClassName = "flex w-[216px] shrink-0 items-center gap-2 px-2.5 text-left text-sm max-sm:w-full";
   return (
     <div className="flex min-h-[44px] shrink-0 items-center gap-3 border-t border-border px-1 py-1.5 max-sm:flex-wrap max-sm:gap-y-1">
-      <button
-        type="button"
-        onClick={onRevealApp}
-        className="flex w-[216px] shrink-0 items-center gap-2 rounded-md px-2.5 text-left text-sm transition-colors hover:text-foreground max-sm:w-full"
-      >
-        <AppTypeIcon type={type} size={15} className="shrink-0 text-muted-foreground" />
-        <span className="truncate">{signIn.app}</span>
-      </button>
+      {signIn.app ? (
+        <button type="button" onClick={onRevealApp} className={cn(nameClassName, "rounded-md transition-colors hover:text-foreground")}>
+          {name}
+        </button>
+      ) : (
+        <span className={nameClassName}>{name}</span>
+      )}
       {signIn.signedIn ? (
         <div className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border border-input bg-background px-2.5 shadow-sm">
           <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-emerald-500" />
@@ -1154,7 +1160,7 @@ function SignInRow({
           </span>
         </ValueField>
       )}
-      <span className="w-[132px] shrink-0 max-sm:hidden" />
+      <span className="w-[132px] shrink-0 text-xs text-muted-foreground/60 max-sm:hidden">{!signIn.app && "Unused"}</span>
       <span className="ml-1 w-6 shrink-0 max-sm:hidden" />
     </div>
   );
@@ -1175,7 +1181,7 @@ function PhoneSignInRow({
 }) {
   const [signingOut, setSigningOut] = useState(false);
   const host = resourceHost(signIn.resource);
-  const icon = <AppTypeIcon type={type} size={16} />;
+  const icon = <SignInIcon signIn={signIn} type={type} size={16} />;
   if (!signIn.signedIn) {
     return (
       <PhoneRow
@@ -1190,8 +1196,8 @@ function PhoneSignInRow({
   return (
     <PhoneRow
       icon={icon}
-      title={signIn.app}
-      subtitle={<span className="truncate">{host}</span>}
+      title={signInName(signIn)}
+      subtitle={<span className="truncate">{[signInName(signIn) !== host && host, !signIn.app && "Unused"].filter(Boolean).join(" · ")}</span>}
       trailing={
         canSignIn ? (
           <button
@@ -1211,6 +1217,21 @@ function PhoneSignInRow({
       }
     />
   );
+}
+
+// A sign-in no app uses has no app to be named by, so it goes by its server.
+function unusedServer(signIn: SignInStatus) {
+  return signIn.app ? undefined : (knownServerFor(signIn.resource) ?? knownServerFor(signIn.resource, knownGraphqlServers));
+}
+
+function signInName(signIn: SignInStatus): string {
+  return signIn.app || (unusedServer(signIn)?.name ?? resourceHost(signIn.resource));
+}
+
+function SignInIcon({ signIn, type, size }: { signIn: SignInStatus; type: string; size: number }) {
+  if (signIn.app) return <AppTypeIcon type={type} size={size} className="shrink-0 text-muted-foreground" />;
+  const Mark = unusedServer(signIn)?.mark ?? Globe;
+  return <Mark size={size} className="shrink-0 text-muted-foreground" />;
 }
 
 function resourceHost(resource: string): string {

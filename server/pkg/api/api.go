@@ -584,6 +584,16 @@ func (s *ApiService) AuthorizeMcp(req *AuthorizeMcpRequest, stream grpc.ServerSt
 	return stream.Send(&AuthorizeMcpResponse{Authorized: true})
 }
 
+// ForgetSignIn drops the sign-in kept for a server, whichever apps use it.
+func (s *ApiService) ForgetSignIn(ctx context.Context, req *ForgetSignInRequest) (*ForgetSignInResponse, error) {
+	if s.authorizer != nil {
+		if err := s.authorizer.Forget(ctx, req.Resource); err != nil {
+			return nil, err
+		}
+	}
+	return &ForgetSignInResponse{}, nil
+}
+
 // ForgetMcpAuthorization drops the sign-in kept for the app's server.
 func (s *ApiService) ForgetMcpAuthorization(ctx context.Context, req *ForgetMcpAuthorizationRequest) (*ForgetMcpAuthorizationResponse, error) {
 	if req.Mcp == nil {

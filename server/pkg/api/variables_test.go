@@ -34,6 +34,16 @@ func (s *fakeStore) Delete(workspaceID string, name string) error {
 	return nil
 }
 
+func (s *fakeStore) Names(workspaceID string) []string {
+	var names []string
+	for account := range s.values {
+		if name, ok := strings.CutPrefix(account, workspaceID+"#"); ok {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 func statusFor(t *testing.T, resolver *Resolver, name string) *VariableStatus {
 	t.Helper()
 	for _, status := range resolver.Statuses() {

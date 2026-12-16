@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/wham/kaja/v2/pkg/apps/graphql"
@@ -110,10 +111,17 @@ func (s *ApiService) redact(resolver *Resolver, reported map[string]string, sent
 }
 
 // signInStatuses states, for every app that signs in, whether the store holds its
-// sign-in. Which server an app signs in to is read off its parameters, expanded the
-// way it opens with them.
+// sign-in, and then every sign-in it holds that no app uses: one outlives the app it
+// was made for, and would otherwise be kept with nothing saying so. Which server an
+// app signs in to is read off its parameters, expanded the way it opens with them.
 func signInStatuses(workspace *Workspace, apps map[string]*snapshotApp, store VariableStore) []*SignInStatus {
 	var statuses []*SignInStatus
+	holds := store != nil && store.Available() && workspace.GetId() != ""
+	signedIn := func(resource string) bool {
+		held, ok := store.Get(workspace.GetId(), oauth.Slot(resource))
+		return ok && oauth.GrantResource(held) == resource
+	}
+	used := map[string]bool{}
 	for _, app := range workspace.GetApps() {
 		entry := apps[app.Name]
 		if entry == nil {
@@ -123,13 +131,19 @@ func signInStatuses(workspace *Workspace, apps map[string]*snapshotApp, store Va
 		if resource == "" {
 			continue
 		}
-		status := &SignInStatus{App: app.Name, Resource: resource}
-		if store != nil && store.Available() && workspace.GetId() != "" {
-			if held, ok := store.Get(workspace.GetId(), oauth.Slot(resource)); ok {
-				status.SignedIn = oauth.GrantResource(held) == resource
-			}
+		used[resource] = true
+		statuses = append(statuses, &SignInStatus{App: app.Name, Resource: resource, SignedIn: holds && signedIn(resource)})
+	}
+	if !holds {
+		return statuses
+	}
+	names := store.Names(workspace.GetId())
+	slices.Sort(names)
+	for _, name := range names {
+		resource, ok := oauth.SlotResource(name)
+		if ok && !used[resource] && signedIn(resource) {
+			statuses = append(statuses, &SignInStatus{Resource: resource, SignedIn: true})
 		}
-		statuses = append(statuses, status)
 	}
 	return statuses
 }
