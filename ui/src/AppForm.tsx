@@ -56,6 +56,7 @@ interface AppFormProps {
   // What the agent that opened the form read up on about the API.
   agentNotes?: AgentNotes;
   kaja?: CustomFormProps["kaja"];
+  onReload?: () => void;
   // The experimental built-ins are offered only under the Apps feature preview.
   appsPreviewEnabled?: boolean;
   // A new app's type is asked here. Absent where the type was handed over with the
@@ -173,6 +174,7 @@ export function AppForm({
   onDelete,
   agentNotes,
   kaja,
+  onReload,
   appsPreviewEnabled = false,
   onTypeChange,
 }: AppFormProps) {
@@ -318,6 +320,7 @@ export function AppForm({
                   onSurfaceChange={setSurface}
                   onReadyChange={setCustomReady}
                   kaja={readOnly ? undefined : kaja}
+                  onReload={mode === "edit" ? onReload : undefined}
                 />
               ) : (
                 <>

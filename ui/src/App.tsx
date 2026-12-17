@@ -2880,6 +2880,7 @@ export function App() {
           onSaveControlChange={(control) => reportAppFormSave(view.id, control)}
           agentNotes={view.agentNotes}
           kaja={kajaMcp}
+          onReload={view.mode === "edit" && view.initialData ? () => onRecompile(view.initialData!.name) : undefined}
           appsPreviewEnabled={previewApps}
           onTypeChange={view.mode === "create" && !view.agentRequest ? (type) => applyViews((views) => setAppFormType(views, view.id, type)) : undefined}
         />

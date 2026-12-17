@@ -217,15 +217,7 @@ export const PhoneSidebar = memo(function PhoneSidebar({
                   icon={<AppTypeIcon type={appType(candidate.configuration)} size={PHONE_ICON} />}
                   opens
                   onClick={() => setLevel({ app: appName })}
-                  trailing={
-                    <AppMenu
-                      appName={appName}
-                      canUpdateWorkspace={canUpdateWorkspace}
-                      onEditApp={onEditApp}
-                      onRecompileApp={onRecompileApp}
-                      onDeleteApp={onDeleteApp}
-                    />
-                  }
+                  trailing={<AppMenu appName={appName} canUpdateWorkspace={canUpdateWorkspace} onEditApp={onEditApp} onDeleteApp={onDeleteApp} />}
                 >
                   <span className="truncate">{appName}</span>
                   <AppCompileMarker app={candidate} size={16} />
@@ -380,13 +372,11 @@ function AppMenu({
   appName,
   canUpdateWorkspace,
   onEditApp,
-  onRecompileApp,
   onDeleteApp,
 }: {
   appName: string;
   canUpdateWorkspace: boolean;
   onEditApp: (appName: string) => void;
-  onRecompileApp: (appName: string) => void;
   onDeleteApp: (appName: string) => void;
 }) {
   return (
@@ -406,10 +396,6 @@ function AppMenu({
           <DropdownMenuItem onSelect={() => onEditApp(appName)}>
             <Settings size={16} />
             Settings
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => onRecompileApp(appName)}>
-            <RotateCw size={16} />
-            Recompile
           </DropdownMenuItem>
           {canUpdateWorkspace && (
             <DropdownMenuItem variant="danger" onSelect={() => onDeleteApp(appName)}>

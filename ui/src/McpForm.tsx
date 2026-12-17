@@ -113,6 +113,7 @@ export function McpForm({
   onSurfaceChange,
   onReadyChange,
   kaja,
+  onReload,
 }: CustomFormProps) {
   const phone = useMediaQuery(PHONE_QUERY);
   const [state, setState] = useState<ReadState>({ status: "idle" });
@@ -371,6 +372,10 @@ export function McpForm({
               setState({ status: "idle" });
             }}
             onRetry={() => read({ fresh: true })}
+            onRefresh={() => {
+              read({ fresh: true });
+              onReload?.();
+            }}
           />
         </div>
       </FormSection>
@@ -421,10 +426,11 @@ interface EndpointStatusProps {
   readOnly: boolean;
   onCancel: () => void;
   onRetry: () => void;
+  onRefresh: () => void;
 }
 
 // EndpointStatus is the one slot under the endpoint carrying every state: the read in progress, the server that answered, and each way reaching it can fail.
-function EndpointStatus({ state, readOnly, onCancel, onRetry }: EndpointStatusProps) {
+function EndpointStatus({ state, readOnly, onCancel, onRetry, onRefresh }: EndpointStatusProps) {
   if (state.status === "idle") return null;
 
   if (state.status === "reading") {
@@ -432,7 +438,7 @@ function EndpointStatus({ state, readOnly, onCancel, onRetry }: EndpointStatusPr
   }
 
   if (state.status === "read") {
-    return <ServerSummary server={state.server} onRefresh={onRetry} />;
+    return <ServerSummary server={state.server} onRefresh={onRefresh} />;
   }
 
   return <ProblemBanner problem={state.problem} readOnly={readOnly} onRetry={onRetry} />;
@@ -453,7 +459,7 @@ function ServerSummary({ server, onRefresh }: { server: McpServer; onRefresh: ()
         <span className="text-foreground">{parts.join(" · ")}</span> from {server.name || "the server"} · {eraLabel(server.protocolVersion, server.handshake)}
         {server.version && ` · ${server.version}`}
       </span>
-      <IconButton icon={RefreshCw} aria-label="Read the server again" variant="ghost" size="xs" className="ml-auto shrink-0" onClick={onRefresh} />
+      <IconButton icon={RefreshCw} aria-label="Reload from server" variant="ghost" size="xs" className="ml-auto shrink-0" onClick={onRefresh} />
     </div>
   );
 }
