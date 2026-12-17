@@ -78,6 +78,12 @@ export function openInBrowser(url: string): void {
     .catch((error) => console.error("Could not open the browser:", error));
 }
 
+/** Opens a page outside Kaja, whichever build this is. */
+export function openExternal(url: string): void {
+  if (isWailsEnvironment()) openInBrowser(url);
+  else window.open(url, "_blank", "noopener,noreferrer");
+}
+
 /** Puts text on the system clipboard, saying whether it landed. */
 export function setClipboardText(text: string): Promise<boolean> {
   return runtime()

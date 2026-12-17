@@ -33,6 +33,7 @@ describe("blockLabel", () => {
 
   it("takes the first line of a block of text", () => {
     expect(blockLabel({ kind: "text", text: "Reconciling 42 accounts\nagainst the June ledger" })).toBe("Reconciling 42 accounts");
+    expect(blockLabel({ kind: "text", text: "Read `state` **first**" })).toBe("Read state first");
   });
 
   it("names an ask by the question it asked", () => {

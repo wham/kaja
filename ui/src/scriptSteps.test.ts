@@ -58,7 +58,7 @@ describe("readSteps", () => {
     const steps = readSteps(
       `${HEAD}if (rows.length > 0) {\n  const top = rows[0];\n  kaja.text(\`Top: \${top.name}\`);\n}\nfor (const row of rows) {\n  await Things.Get({ id: row.id });\n}\n`,
     );
-    expect(outline(steps)).toEqual(["If <rows.length > 0>", "  {1} -> top", "  Text Top: <top.name>", "Each <row of rows>", "  Things.Get id <row.id>"]);
+    expect(outline(steps)).toEqual(["If <rows.length > 0>", "  {1} -> top", "  Text Top:  <top.name>", "Each <row of rows>", "  Things.Get id <row.id>"]);
   });
 
   it("reads an approval as the call it holds and a load test as its body", () => {

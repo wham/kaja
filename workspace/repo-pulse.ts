@@ -12,7 +12,7 @@ const [about, commits, pulls] = await Promise.all([
 ]);
 
 kaja.text(
-  `${about.fullName}: ${count(about.stargazersCount, "star")}, ${count(about.forksCount, "fork")}, ${count(commits.items.length, "commit")} in the last week.`,
+  `**${about.fullName}**: ${count(about.stargazersCount, "star")}, ${count(about.forksCount, "fork")}, ${count(commits.items.length, "commit")} in the last week.`,
 );
 
 const byAuthor = new Map<string, number>();

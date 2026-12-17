@@ -1,4 +1,5 @@
 import { AskAnswerType } from "./ask";
+import { plainText } from "./inlineMarkdown";
 import { RateLimitState } from "./rateLimit";
 
 /**
@@ -283,7 +284,7 @@ export function abandoned(block: Block): Block {
 export function blockLabel(block: Block): string {
   switch (block.kind) {
     case "text":
-      return firstLine(block.text) || "Text";
+      return firstLine(plainText(block.text)) || "Text";
     case "code":
       return firstLine(block.code) || "Code";
     case "table": {
