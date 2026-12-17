@@ -2,6 +2,7 @@ import { memo, useState, useEffect, useLayoutEffect, useRef } from "react";
 import { cn } from "./cn";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuCursorAnchor, DropdownMenuItem } from "./components/dropdown-menu";
 import { IconButton } from "./components/icon-button";
+import { afterSidebarToggle } from "./SidebarToggle";
 import { SimpleTooltip } from "./components/tooltip";
 import { TreeView } from "./components/tree-view";
 import {
@@ -61,8 +62,8 @@ import {
  * in the band above. The magnifier there is the finder's, not a filter of the panel's
  * own: `⌘P` is the one search, and it reaches strictly more than a filter could.
  *
- * The left of the band belongs to the platform: the traffic lights on macOS, the
- * Kaja mark everywhere else. Where there is more than one workspace to be in, its name
+ * The left of the band belongs to the platform, then to the sidebar's toggle, which
+ * the window draws over it; the Kaja mark follows where there are no traffic lights. Where there is more than one workspace to be in, its name
  * follows, since everything under the band belongs to it. The tools sit flush right.
  */
 
@@ -71,11 +72,6 @@ export type SidebarTab = "apps" | "scripts";
 // Apps first: it is the list a session starts in, and the tabs are numbered by
 // position, so ⌘1 is the tree.
 export const SIDEBAR_TABS: SidebarTab[] = ["apps", "scripts"];
-
-// The desktop window hides its title bar, so whatever sits in that corner has to
-// clear the traffic lights. They are the system's own and are drawn in the screen's
-// pixels however the window is zoomed, so the room left for them is stated in those.
-export const TRAFFIC_LIGHTS_INSET = "calc(78px / var(--zoom, 1))";
 
 // An app's row, and the one row the empty list draws in its place.
 const SECTION_ROW = "flex h-7 cursor-pointer select-none items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground";
@@ -566,7 +562,7 @@ export const Sidebar = memo(function Sidebar({
  * window's left corner. It says nothing about the lists below it; the tab row does.
  */
 function GlobalBand({
-  reserveTrafficLights,
+  reserveTrafficLights = false,
   workspace,
   onFinderClick,
   onVariablesClick,
@@ -587,15 +583,15 @@ function GlobalBand({
   return (
     <div
       className="flex h-10 shrink-0 items-center gap-1 pr-[15px]"
-      style={reserveTrafficLights ? ({ paddingLeft: TRAFFIC_LIGHTS_INSET, "--wails-draggable": "drag" } as React.CSSProperties) : undefined}
+      style={{ paddingLeft: afterSidebarToggle(reserveTrafficLights), "--wails-draggable": reserveTrafficLights ? "drag" : undefined } as React.CSSProperties}
     >
       {workspace ? (
-        <div className={cn("flex min-w-0 items-center", reserveTrafficLights ? "pl-1" : "pl-1.5")} style={noDrag}>
+        <div className="flex min-w-0 items-center" style={noDrag}>
           <WorkspaceMenu control={workspace} withMark={!reserveTrafficLights} />
         </div>
       ) : (
         !reserveTrafficLights && (
-          <div className="flex shrink-0 select-none items-center gap-1.5 pl-2.5">
+          <div className="flex shrink-0 select-none items-center gap-1.5 pl-1">
             <KajaTrace width={18} height={11} />
             <span className="text-[13px] font-semibold text-foreground">Kaja</span>
           </div>

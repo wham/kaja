@@ -1,15 +1,9 @@
-import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "./cn";
-import { IconButton } from "./components/icon-button";
-import { SimpleTooltip } from "./components/tooltip";
-import { useShortcutLabel } from "./shortcuts";
 
 interface CommandRowProps {
-  // Room the macOS traffic lights need when this row is what the window's left
-  // corner lands on.
+  // Room for the sidebar toggle, and the macOS traffic lights before it, when this
+  // row is what the window's left corner lands on.
   leftInset: number | string;
-  sidebarCollapsed: boolean;
-  onToggleSidebar: () => void;
   // The finder's trigger; it owns its own popover.
   finder: React.ReactNode;
   // Save and discard for the file being edited, next to its name. Absent
@@ -25,10 +19,10 @@ interface CommandRowProps {
   editorWidth?: number;
 }
 
-// One 40px row instead of a top bar and a tab strip: sidebar toggle · finder ·
-// the file's own save/discard · spacer · action. Nothing
-// else may be added to it — new controls go on the band of the sidebar section
-// they are about, or in the console header.
+// One 40px row instead of a top bar and a tab strip: finder · the file's own
+// save/discard · spacer · action. Nothing else may be added to it —
+// new controls go on the band of the sidebar section they are about, or in the
+// console header.
 //
 // There is no search icon here. It said nothing the finder trigger beside it
 // doesn't already say, and once the sidebar's band grew a search of its own —
@@ -40,9 +34,7 @@ interface CommandRowProps {
 // console header's do: the keyboard hint on Run first, there being no keyboard
 // on the screen this narrows for. The finder truncates through all of it,
 // because with the sidebar collapsed it is the only thing saying where you are.
-export function CommandRow({ leftInset, sidebarCollapsed, onToggleSidebar, finder, fileActions, action, editorWidth }: CommandRowProps) {
-  const sidebarKey = useShortcutLabel("toggleSidebar");
-  const sidebarHint = sidebarKey === "" ? "" : ` (${sidebarKey})`;
+export function CommandRow({ leftInset, finder, fileActions, action, editorWidth }: CommandRowProps) {
   const split = editorWidth !== undefined;
 
   return (
@@ -58,17 +50,6 @@ export function CommandRow({ leftInset, sidebarCollapsed, onToggleSidebar, finde
             truncates: the right side is buttons, and a button that has given up
             room is a button drawn over its neighbour. */}
         <div className="flex min-w-0 flex-1 items-center gap-2" style={{ "--wails-draggable": "no-drag" } as React.CSSProperties}>
-          <SimpleTooltip text={sidebarCollapsed ? `Show sidebar${sidebarHint}` : `Hide sidebar${sidebarHint}`} side="bottom">
-            <IconButton
-              icon={sidebarCollapsed ? PanelLeftOpen : PanelLeftClose}
-              aria-label={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
-              onClick={onToggleSidebar}
-              size="sm"
-              variant="ghost"
-              className="size-[26px] shrink-0"
-              tooltip="none"
-            />
-          </SimpleTooltip>
           {finder}
           {fileActions}
         </div>

@@ -79,7 +79,8 @@ import { unsupportedReason } from "./streaming";
 import { RunButton } from "./RunButton";
 import { checkScript, ScriptDiagnostic } from "./scriptDiagnostics";
 import { runRefusal } from "./runRefusal";
-import { Sidebar, type PendingApp, type SidebarTab, TRAFFIC_LIGHTS_INSET } from "./Sidebar";
+import { Sidebar, type PendingApp, type SidebarTab } from "./Sidebar";
+import { afterSidebarToggle, SidebarToggle } from "./SidebarToggle";
 import { ScriptsRegion } from "./ScriptsRegion";
 import { SidebarFoot, ColorMode, FeaturePreview } from "./SidebarFoot";
 import { WorkspaceControl } from "./WorkspaceMenu";
@@ -783,7 +784,8 @@ export function App() {
   // iOS has no file browser to reveal a path in (desktop/reveal_ios.go).
   const canReveal = isWailsEnvironment() && !isIOSApp();
   const overflow = isNarrow ? "auto" : "hidden";
-  const sidebarMinWidth = isNarrow ? 250 : 100;
+  // What the band's controls and a workspace's name need, the traffic lights being a different width at every zoom.
+  const sidebarMinWidth = isNarrow ? 250 : isDesktopMac ? Math.ceil(202 + 7800 / zoom) : 220;
   const mainMinWidth = isNarrow ? 300 : 0;
 
   const disposeBuffersForApp = useCallback((appName: string) => {
@@ -2161,7 +2163,7 @@ export function App() {
     applyViews((views) => showDefinition(views, buffer, startLineNumber, startColumn));
   };
 
-  const sidebarCollapseThreshold = 60;
+  const sidebarCollapseThreshold = sidebarMinWidth / 2;
 
   const onSidebarResize = (delta: number) => {
     if (sidebarCollapsedRef.current) {
@@ -2639,7 +2641,7 @@ export function App() {
     [applyWorkspace],
   );
 
-  const commandRowInset = isDesktopMac && sidebarCollapsed ? TRAFFIC_LIGHTS_INSET : 12;
+  const commandRowInset = sidebarCollapsed ? afterSidebarToggle(isDesktopMac) : 12;
 
   const currentIsEditor = currentView?.type === "draft" || currentView?.type === "script";
   const currentScriptMode = useScriptMode(currentIsEditor ? currentView.buffer : undefined);
@@ -3218,6 +3220,7 @@ export function App() {
             overscrollBehavior: isNarrow ? "contain" : "none",
           }}
         >
+          <SidebarToggle reserveTrafficLights={isDesktopMac} collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed((collapsed) => !collapsed)} />
           <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
             {!sidebarCollapsed && (
               <div
@@ -3243,8 +3246,6 @@ export function App() {
             >
               <CommandRow
                 leftInset={commandRowInset}
-                sidebarCollapsed={sidebarCollapsed}
-                onToggleSidebar={() => setSidebarCollapsed((collapsed) => !collapsed)}
                 finder={
                   <Finder
                     recent={recent}
