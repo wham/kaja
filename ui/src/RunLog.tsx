@@ -77,9 +77,8 @@ export interface RunLogProps {
   onTabChange: (tab: ConsoleTab) => void;
   onToggleString: (key: string) => void;
   onShowLogs: () => void;
-  // Absent where the log is the output, with nothing beside it to go to.
   onGoToOutput?: () => void;
-  // Absent where the picked row has no step, or its step is on screen already.
+  // Absent where the picked row has no step, or the steps stand beside the log.
   onShowInSteps?: () => void;
   // A call walked into on a phone, held above the log because what is over it makes way.
   opened: boolean;
@@ -262,7 +261,7 @@ export const RunLog = memo(function RunLog({
           className="flex h-11 shrink-0 items-center gap-0.5 border-b border-border pr-4 pl-1 text-left text-[17px] text-muted-foreground active:bg-accent/60"
         >
           <ChevronLeft size={24} className="shrink-0" />
-          <span className="shrink-0">Calls</span>
+          <span className="shrink-0">Log</span>
           <span className="ml-3 min-w-0 flex-1 truncate text-right font-mono text-[13px] text-foreground">
             {selectedItem?.call ? callLabel(selectedItem.call) : selectedItem?.printed ? logLevelLabel(printedLevel(selectedItem)) : ""}
           </span>

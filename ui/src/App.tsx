@@ -3,37 +3,22 @@ import { PHONE_QUERY, isIPhone, methodTag } from "./phone";
 import { PhoneFinder, PhoneLocation } from "./PhoneFinder";
 import { PhoneFrame } from "./PhoneFrame";
 import { ScriptPane } from "./ScriptPane";
-import { chooseScriptMode, useScriptMode } from "./scriptView";
+import { Pane, showPane, useScriptPanes } from "./scriptView";
+import { PaneGrid } from "./Panes";
 import { StepsScript } from "./Steps";
 import { PhoneSidebar } from "./PhoneSidebar";
 import { Dialog } from "./components/dialog";
 import { Button } from "./components/button";
 import { FormControl } from "./components/form-control";
 import { IconButton } from "./components/icon-button";
-import { SimpleTooltip } from "./components/tooltip";
 import { Checkbox } from "./components/checkbox";
 import { Input } from "./components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./components/select";
-import {
-  Braces,
-  Columns2,
-  FileCode,
-  Folder,
-  FolderOpen,
-  Keyboard,
-  PenLine,
-  Plug,
-  Plus,
-  Rows2,
-  Save as SaveIcon,
-  Settings2,
-  TriangleAlert,
-  X,
-} from "lucide-react";
+import { Braces, FileCode, Folder, FolderOpen, Keyboard, PenLine, Plug, Plus, Save as SaveIcon, Settings2, TriangleAlert, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "./cn";
 import { CommandRow } from "./CommandRow";
-import { Console, RunPresentation } from "./Console";
+import { Console, ConsoleScreen, RunPresentation } from "./Console";
 import { newRunId, Run } from "./runs";
 import { consoles } from "./consoles";
 import { dropStoredFile, flushDeferredSaves, loadRuns, renameStoredFile, saveRunsLater } from "./runStore";
@@ -170,9 +155,8 @@ function persistedDrafts(): Draft[] {
 
 // No label a script writes starts with NUL, so this item is never mistaken for a choice.
 const OTHER_CHOICE = "\u0000other";
-const MIN_EDITOR_HEIGHT = 120;
-const MAX_EDITOR_HEIGHT_RATIO = 0.55;
-const SIDE_BY_SIDE_MIN_WIDTH = 1600;
+
+const RUN_ONLY: readonly Pane[] = ["steps"];
 
 const subscribeConsoleFlags = (notify: () => void) => consoles.subscribeFlags(notify);
 const consoleFlagsVersion = () => consoles.flagsVersion();
@@ -286,18 +270,9 @@ export function App() {
     setSidebarCollapsed(false);
     sidebarCollapsedRef.current = false;
   };
-  const [editorHeight, setEditorHeight] = usePersistedState("editorHeight", 400);
-  // Until the gutter is dragged the editor pane is sized to its content; dragging
-  // switches to the manual editorHeight for good.
-  const [editorHeightAuto, setEditorHeightAuto] = usePersistedState("editorHeightAuto", true);
-  const editorHeightAutoRef = useRef(editorHeightAuto);
-  editorHeightAutoRef.current = editorHeightAuto;
-  const [editorContentHeights, setEditorContentHeights] = useState<{ [viewId: string]: number }>({});
-  const [windowHeight, setWindowHeight] = useState(() => window.innerHeight);
-  const [editorWidth, setEditorWidth] = usePersistedState("editorWidth", 600);
-  const [editorLayout, setEditorLayout] = usePersistedState<"vertical" | "horizontal">("editorLayout", () =>
-    window.innerWidth >= SIDE_BY_SIDE_MIN_WIDTH ? "horizontal" : "vertical",
-  );
+  // The script and its run given the whole window, which is a size and lasts as long as
+  // the file is the one being read.
+  const [screen, setScreen] = useState<ConsoleScreen>();
   const [colorMode, setColorMode] = usePersistedState<ColorMode>("colorMode", "night");
   const [zoom, setZoom] = usePersistedState<number>("zoom", DEFAULT_ZOOM);
   useSyncExternalStore(subscribeConsoleFlags, consoleFlagsVersion);
@@ -525,7 +500,6 @@ export function App() {
       if (view.type !== "draft" && view.type !== "script") return;
       flushScriptWrite(view);
       editorRegistryRef.current.delete(view.id);
-      setEditorContentHeights(({ [view.id]: _removed, ...rest }) => rest);
       view.buffer.dispose();
     },
     [flushScriptWrite],
@@ -742,28 +716,6 @@ export function App() {
   const onClearConsole = useCallback((fileId: string) => {
     consoles.clearFile(fileId, Date.now());
     dropStoredFile(fileId);
-  }, []);
-
-  // Kept in sync during render so the first drag picks up wherever the gutter
-  // currently sits instead of jumping to the stale manual height.
-  const effectiveEditorHeightRef = useRef(editorHeight);
-
-  const onEditorResize = useCallback((delta: number) => {
-    if (editorHeightAutoRef.current) {
-      editorHeightAutoRef.current = false;
-      setEditorHeightAuto(false);
-      setEditorHeight(Math.max(MIN_EDITOR_HEIGHT, effectiveEditorHeightRef.current + delta));
-      return;
-    }
-    setEditorHeight((height) => Math.max(MIN_EDITOR_HEIGHT, height + delta));
-  }, []);
-
-  const onEditorWidthResize = useCallback((delta: number) => {
-    setEditorWidth((width) => Math.max(200, width + delta));
-  }, []);
-
-  const onToggleEditorLayout = useCallback(() => {
-    setEditorLayout((layout) => (layout === "vertical" ? "horizontal" : "vertical"));
   }, []);
 
   const onToggleColorMode = useCallback(() => {
@@ -1132,12 +1084,6 @@ export function App() {
   useEffect(() => {
     refreshScripts();
   }, [refreshScripts]);
-
-  useEffect(() => {
-    const onResize = () => setWindowHeight(window.innerHeight);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -2192,12 +2138,6 @@ export function App() {
     editorRegistryRef.current.set(viewId, handle);
   }, []);
 
-  // How tall the code is as drawn, wrapped lines counted for what they take, so the
-  // layout can give a short script a short pane.
-  const onEditorContentHeight = useCallback((viewId: string, height: number) => {
-    setEditorContentHeights((heights) => (heights[viewId] === height ? heights : { ...heights, [viewId]: height }));
-  }, []);
-
   // Only an edit somebody made writes a draft back: text written into its buffer from
   // outside (a method click, an agent's run) is written to the store by whoever wrote it.
   const onEditorUserEdit = useCallback(
@@ -2645,17 +2585,9 @@ export function App() {
   const commandRowInset = sidebarCollapsed ? afterSidebarToggle(isDesktopMac) : 12;
 
   const currentIsEditor = currentView?.type === "draft" || currentView?.type === "script";
-  const currentScriptMode = useScriptMode(currentIsEditor ? currentView.buffer : undefined);
-  const showsCode = currentIsEditor && currentScriptMode === "code";
-  const isHorizontalLayout = editorLayout === "horizontal" && showsCode;
-
-  const currentEditorContentHeight = currentIsEditor ? editorContentHeights[currentView.id] : undefined;
-  const autoEditorHeight =
-    currentEditorContentHeight === undefined
-      ? undefined
-      : Math.min(Math.max(currentEditorContentHeight, MIN_EDITOR_HEIGHT), Math.max(MIN_EDITOR_HEIGHT, Math.round(windowHeight * MAX_EDITOR_HEIGHT_RATIO)));
-  const effectiveEditorHeight = editorHeightAuto && autoEditorHeight !== undefined ? autoEditorHeight : editorHeight;
-  effectiveEditorHeightRef.current = effectiveEditorHeight;
+  const currentBuffer = currentIsEditor ? currentView.buffer : undefined;
+  const scriptPanes = useScriptPanes(currentBuffer, isPhone);
+  const panes = !isPhone && screen === "run" ? RUN_ONLY : scriptPanes;
 
   const recent: Destination[] = views.map((view) => ({
     ...viewIdentity(view, drafts),
@@ -2881,19 +2813,24 @@ export function App() {
   const otherBodies = bodies.filter((view) => !isEditorView(view));
 
   const isReadOnly = (view: View) => (view.type === "script" && !canWriteFiles) || (view.type === "draft" && agentViewName(view.draftId) !== undefined);
-  const stepsScript: StepsScript | undefined =
-    currentIsEditor && (isPhone || !showsCode)
-      ? {
-          buffer: currentView.buffer,
-          apps,
-          readOnly: isReadOnly(currentView),
-          onEdit: () => onEditorUserEdit(currentView.id),
-          onShowCode: (offset) => {
-            if (offset === undefined) chooseScriptMode(currentView.buffer, "code");
-            else editorRegistryRef.current.get(currentView.id)?.reveal(offset);
-          },
-        }
-      : undefined;
+  const stepsScript: StepsScript | undefined = currentIsEditor
+    ? {
+        buffer: currentView.buffer,
+        apps,
+        readOnly: isReadOnly(currentView),
+        onEdit: () => onEditorUserEdit(currentView.id),
+        onShowCode: (offset) => {
+          if (offset === undefined) showPane(currentView.buffer, "code", isPhone);
+          else editorRegistryRef.current.get(currentView.id)?.reveal(offset);
+        },
+      }
+    : undefined;
+  const currentEditorId = currentIsEditor ? currentView.id : undefined;
+  const onMarkCode = useCallback(
+    (range: { from: number; to: number } | undefined, scroll: boolean) =>
+      currentEditorId !== undefined && editorRegistryRef.current.get(currentEditorId)?.mark(range, scroll),
+    [currentEditorId],
+  );
   // Somebody else is writing in this one, so it follows rather than pretending you can
   // type into a buffer that is being rewritten under you.
   const agentNotice =
@@ -2920,7 +2857,6 @@ export function App() {
             buffer={view.buffer}
             onMount={(handle) => onEditorReady(view.id, handle)}
             onUserEdit={() => onEditorUserEdit(view.id)}
-            onContentHeight={(height) => onEditorContentHeight(view.id, height)}
             onGoToDefinition={onGoToDefinition}
             viewState={view.viewState}
             readOnly={isReadOnly(view)}
@@ -3189,25 +3125,28 @@ export function App() {
             notice={agentNotice}
             onScript={phoneScriptView !== undefined && phoneScriptView.id === currentView?.id}
             editor={<div className="flex min-h-0 flex-1 flex-col">{editorBodies.map((view) => bodyOf(view, phoneScriptView?.id))}</div>}
-            console={(phone) => (
-              <Console
-                fileId={currentFileId}
-                onAnswer={onAnswerAsk}
-                onCancelAsk={onCancelAsk}
-                onDecide={onDecideApproval}
-                tableViews={tableViews}
-                onTableView={onTableView}
-                onTablePull={onTablePull}
-                onTableCells={onTableCells}
-                onRunScript={onRunScriptCell}
-                onRevealVariable={onRevealVariable}
-                onClear={currentFileId ? () => onClearConsole(currentFileId) : undefined}
-                present={present}
-                onPresented={() => setPresent(undefined)}
-                phone={phone}
-                script={stepsScript}
-              />
-            )}
+            console={
+              stepsScript && (
+                <Console
+                  fileId={currentFileId}
+                  onAnswer={onAnswerAsk}
+                  onCancelAsk={onCancelAsk}
+                  onDecide={onDecideApproval}
+                  tableViews={tableViews}
+                  onTableView={onTableView}
+                  onTablePull={onTablePull}
+                  onTableCells={onTableCells}
+                  onRunScript={onRunScriptCell}
+                  onRevealVariable={onRevealVariable}
+                  onClear={currentFileId ? () => onClearConsole(currentFileId) : undefined}
+                  present={present}
+                  onPresented={() => setPresent(undefined)}
+                  phone
+                  panes={panes}
+                  script={stepsScript}
+                />
+              )
+            }
           >
             {otherBodies.map((view) => bodyOf(view))}
           </PhoneFrame>
@@ -3258,81 +3197,41 @@ export function App() {
                 }
                 fileActions={fileActions}
                 action={action}
-                editorWidth={isHorizontalLayout ? editorWidth : undefined}
               />
               {agentNotice}
-              <div style={{ flex: 1, display: "flex", flexDirection: isHorizontalLayout ? "row" : "column", minHeight: 0 }}>
+              <PaneGrid panes={currentIsEditor ? panes : undefined} fullScreen={currentIsEditor && screen !== undefined}>
                 <div
-                  style={{
-                    height: currentIsEditor && !isHorizontalLayout ? effectiveEditorHeight : undefined,
-                    width: currentIsEditor && isHorizontalLayout ? editorWidth : undefined,
-                    flexGrow: currentIsEditor ? 0 : 1,
-                    flexShrink: 0,
-                    flexBasis: currentIsEditor ? "auto" : 0,
-                    // Hidden rather than dropped: an editor unmounted is an editor disposed.
-                    display: currentIsEditor && !showsCode ? "none" : "flex",
-                    flexDirection: "column",
-                    minHeight: 0,
-                    minWidth: 0,
-                    overflow,
-                  }}
+                  className="min-h-0 min-w-0 flex-col"
+                  // Hidden rather than dropped: an editor unmounted is an editor disposed.
+                  style={{ gridArea: "code", display: currentIsEditor && !panes.includes("code") ? "none" : "flex", overflow }}
                 >
                   {bodies.map((view) => bodyOf(view))}
                 </div>
-                {currentIsEditor && (
-                  <>
-                    {showsCode && (
-                      <Splitter
-                        orientation={isHorizontalLayout ? "vertical" : "horizontal"}
-                        onResize={isHorizontalLayout ? onEditorWidthResize : onEditorResize}
-                      />
-                    )}
-                    <div
-                      style={{
-                        flex: 1,
-                        minHeight: isHorizontalLayout ? 0 : 100,
-                        minWidth: isHorizontalLayout ? 100 : 0,
-                        display: "flex",
-                        flexDirection: "column",
-                      }}
-                    >
-                      <Console
-                        fileId={currentFileId}
-                        reserveTrafficLights={isDesktopMac}
-                        onAnswer={onAnswerAsk}
-                        onCancelAsk={onCancelAsk}
-                        onDecide={onDecideApproval}
-                        tableViews={tableViews}
-                        onTableView={onTableView}
-                        onTablePull={onTablePull}
-                        onTableCells={onTableCells}
-                        onRunScript={onRunScriptCell}
-                        onRevealVariable={onRevealVariable}
-                        onClear={currentFileId ? () => onClearConsole(currentFileId) : undefined}
-                        present={present}
-                        onPresented={() => setPresent(undefined)}
-                        runControl={runButton}
-                        script={stepsScript}
-                        layoutControl={
-                          showsCode && (
-                            <SimpleTooltip text={editorLayout === "vertical" ? "Side-by-side layout" : "Top-bottom layout"}>
-                              <IconButton
-                                icon={editorLayout === "vertical" ? Columns2 : Rows2}
-                                aria-label={editorLayout === "vertical" ? "Switch to side-by-side layout" : "Switch to top-bottom layout"}
-                                onClick={onToggleEditorLayout}
-                                size="sm"
-                                variant="ghost"
-                                className="h-6 w-6 rounded-md hover:bg-accent hover:text-foreground"
-                                tooltip="none"
-                              />
-                            </SimpleTooltip>
-                          )
-                        }
-                      />
-                    </div>
-                  </>
+                {stepsScript && (
+                  <Console
+                    fileId={currentFileId}
+                    reserveTrafficLights={isDesktopMac}
+                    onAnswer={onAnswerAsk}
+                    onCancelAsk={onCancelAsk}
+                    onDecide={onDecideApproval}
+                    tableViews={tableViews}
+                    onTableView={onTableView}
+                    onTablePull={onTablePull}
+                    onTableCells={onTableCells}
+                    onRunScript={onRunScriptCell}
+                    onRevealVariable={onRevealVariable}
+                    onClear={currentFileId ? () => onClearConsole(currentFileId) : undefined}
+                    present={present}
+                    onPresented={() => setPresent(undefined)}
+                    runControl={runButton}
+                    script={stepsScript}
+                    panes={panes}
+                    screen={screen}
+                    onScreen={setScreen}
+                    onMarkCode={onMarkCode}
+                  />
                 )}
-              </div>
+              </PaneGrid>
             </div>
           </div>
         </div>

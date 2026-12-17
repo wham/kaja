@@ -444,6 +444,26 @@ function isDefinitionModifier(event: MouseEvent | KeyboardEvent): boolean {
   return isMacPlatform() ? event.metaKey : event.ctrlKey;
 }
 
+const showCall = StateEffect.define<{ from: number; to: number } | undefined>();
+const callLine = Decoration.line({ class: "cm-marked-call" });
+
+const markedCall = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(lines, transaction) {
+    for (const effect of transaction.effects) {
+      if (!effect.is(showCall)) continue;
+      if (!effect.value) return Decoration.none;
+      const { doc } = transaction.state;
+      const last = doc.lineAt(Math.min(effect.value.to, doc.length)).number;
+      const starts = [];
+      for (let line = doc.lineAt(Math.min(effect.value.from, doc.length)).number; line <= last; line++) starts.push(callLine.range(doc.line(line).from));
+      return Decoration.set(starts);
+    }
+    return lines.map(transaction.changes);
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
 const showLink = StateEffect.define<{ from: number; to: number } | null>();
 const linkMark = Decoration.mark({ class: "cm-definition-link" });
 
@@ -595,6 +615,8 @@ export interface EditorHandle {
   saveViewState(): EditorViewState;
   // Puts the caret at an offset and scrolls to it.
   reveal(offset: number): void;
+  // Lights the lines of a call picked elsewhere, scrolling to them only when asked.
+  mark(range: { from: number; to: number } | undefined, scroll: boolean): void;
   // Takes the caret to what stops the script from running and says what it is.
   refuseRun(refusal: RunRefusal): void;
 }
@@ -618,7 +640,6 @@ interface EditorProps {
   onMount?: (handle: EditorHandle) => void;
   // A change somebody made in this editor, rather than one written into its buffer.
   onUserEdit?: () => void;
-  onContentHeight?: (height: number) => void;
   onGoToDefinition: onGoToDefinition;
   startLineNumber?: number;
   startColumn?: number;
@@ -645,12 +666,6 @@ function minimalChange(before: string, after: string): { from: number; to: numbe
 
 const phoneMargins = EditorView.theme({ ".cm-content": { padding: "12px 16px calc(12px + env(safe-area-inset-bottom))" } });
 
-// The pane is sized by this, and the room past the end is sized by the pane.
-function fittedHeight(view: EditorView): number {
-  const { top, bottom } = view.documentPadding;
-  return view.contentHeight - bottom + top;
-}
-
 function gutterExtensions(phone: boolean): Extension {
   return phone ? phoneMargins : [lineNumbers(), foldGutter({ markerDOM: foldMarker }), scrollPastEnd()];
 }
@@ -673,7 +688,6 @@ export function Editor({
   buffer,
   onMount,
   onUserEdit,
-  onContentHeight,
   onGoToDefinition,
   readOnly = false,
   format = false,
@@ -685,8 +699,8 @@ export function Editor({
   const containerRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   // Read through refs, so the editor is created once per buffer rather than per render.
-  const callbacks = useRef({ onUserEdit, onContentHeight, onGoToDefinition, phone });
-  callbacks.current = { onUserEdit, onContentHeight, onGoToDefinition, phone };
+  const callbacks = useRef({ onUserEdit, onGoToDefinition, phone });
+  callbacks.current = { onUserEdit, onGoToDefinition, phone };
   const editsValues = phone && !readOnly;
 
   useEffect(() => {
@@ -772,6 +786,7 @@ export function Editor({
         typescriptHover(buffer),
         tooltipBounds(),
         definitionLinks(buffer),
+        markedCall,
         EditorView.domEventHandlers({
           mousedown: (event, view) => {
             if (!isDefinitionModifier(event) || event.button !== 0) return false;
@@ -799,7 +814,6 @@ export function Editor({
               callbacks.current.onUserEdit?.();
             }
           }
-          if (update.geometryChanged || update.heightChanged) callbacks.current.onContentHeight?.(fittedHeight(update.view));
         }),
       ],
     });
@@ -864,9 +878,12 @@ export function Editor({
       getValue: () => view.state.doc.toString(),
       saveViewState: () => ({ anchor: view.state.selection.main.anchor, head: view.state.selection.main.head, scrollTop: view.scrollDOM.scrollTop }),
       refuseRun: (refusal) => void refuseRun(refusal),
+      mark: (range, scroll) =>
+        view.dispatch({
+          effects: [showCall.of(range), ...(range && scroll ? [EditorView.scrollIntoView(Math.min(range.from, view.state.doc.length), { yMargin: 48 })] : [])],
+        }),
       reveal: (offset) => reveal(Math.min(offset, view.state.doc.length)),
     });
-    callbacks.current.onContentHeight?.(fittedHeight(view));
 
     return () => {
       disposed = true;

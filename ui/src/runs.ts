@@ -80,13 +80,6 @@ export type RunStatus = "pending" | "streaming" | "success" | "error";
 export type ConsoleTab = "request" | "response" | "headers";
 
 /**
- * What a run's output is drawn as. A run that drew and called is a `stream` of both in
- * the order they happened; the log is what is left with the drawing taken out, and the
- * canvas what is left without the calls.
- */
-export type OutputBody = "stream" | "log" | "canvas";
-
-/**
  * How much of what the script printed the calls view mixes in. A floor rather than
  * independent switches, because the levels are ordered (`LEVEL_DEBUG` 0 …
  * `LEVEL_ERROR` 3). Remembered per file, like the view.
@@ -367,12 +360,7 @@ export function choosesOutput(group: RunGroup | undefined): boolean {
   return group !== undefined && group.drew && group.calls.length > 0;
 }
 
-export function outputBody(group: RunGroup | undefined): OutputBody {
-  if (!group?.drew) return "log";
-  return choosesOutput(group) ? "stream" : "canvas";
-}
-
-/** What the way to a run's calls says: `12 calls`, `12 calls, 1 failed`, `3 lines printed`. */
+/** What a run's log holds, in words: `12 calls`, `12 calls, 1 failed`, `3 lines printed`. */
 export function callsLabel(group: Pick<RunGroup, "calls" | "printed" | "tally">): string {
   const calls = group.calls.length;
   const failed = group.tally.failures;

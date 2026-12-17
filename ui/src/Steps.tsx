@@ -279,12 +279,12 @@ export function Steps({ script, reading, onRead, group, fullScreen, note, blocks
       onWheel={touch}
       onTouchMove={touch}
       onPointerDown={() => (following.current = undefined)}
-      className="min-h-0 flex-1 overflow-auto bg-background [overflow-anchor:none]"
+      className="@container/steps min-h-0 flex-1 overflow-auto bg-background [overflow-anchor:none]"
     >
       <div
         ref={content}
         className={cn(
-          "mx-auto flex w-full flex-col gap-2 px-7 pb-24 pt-5 max-sm:px-4 max-sm:pb-10 max-sm:pt-4",
+          "mx-auto flex w-full flex-col gap-2 px-7 pb-24 pt-5 @max-[520px]/steps:px-4 max-sm:px-4 max-sm:pb-10 max-sm:pt-4",
           fullScreen ? "max-w-[1200px]" : "max-w-[940px]",
           group?.run.stale && "opacity-70",
         )}
@@ -705,7 +705,7 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
       <div
         data-item={shown?.id}
         className={cn(
-          "group/row flex min-w-0 items-start gap-x-2.5 gap-y-1 rounded-md outline outline-1 outline-offset-4 transition-[outline-color] duration-500 max-sm:flex-wrap",
+          "group/row flex min-w-0 items-start gap-x-2.5 gap-y-1 rounded-md outline outline-1 outline-offset-4 transition-[outline-color] duration-500 @max-[520px]/steps:flex-wrap max-sm:flex-wrap",
           shown !== undefined && (context.lit === shown.id || context.marked === shown.id) ? "outline-ring" : "outline-transparent",
           dim && "opacity-50",
         )}
@@ -713,7 +713,7 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
         <Square color="var(--code-type)" />
         <span
           className={cn(
-            "flex min-w-0 shrink-0 items-center gap-1.5 truncate font-mono text-[13px] leading-[22px] max-sm:shrink max-sm:text-[14px] max-sm:leading-7",
+            "flex min-w-0 shrink-0 items-center gap-1.5 truncate font-mono text-[13px] leading-[22px] @max-[520px]/steps:shrink max-sm:shrink max-sm:text-[14px] max-sm:leading-7",
             method?.deprecated && "line-through",
           )}
         >
@@ -727,7 +727,8 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
         <div
           className={cn(
             "flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 py-px",
-            step.parts.length > 0 && "max-sm:order-last max-sm:basis-full max-sm:pl-5",
+            step.parts.length > 0 &&
+              "@max-[520px]/steps:order-last @max-[520px]/steps:basis-full @max-[520px]/steps:pl-5 max-sm:order-last max-sm:basis-full max-sm:pl-5",
           )}
         >
           <Parts step={step} context={context} sent={sent} />

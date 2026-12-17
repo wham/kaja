@@ -109,6 +109,13 @@ export function opensOnSteps(steps: Step[] | undefined): boolean {
   return countSteps(steps ?? []) > 1;
 }
 
+const CALLS = new Set<StepKind>(["call", "fetch", "code", "group"]);
+
+/** Whether a run of it leaves anything to see beyond its calls. */
+export function drawsSteps(steps: Step[] | undefined): boolean {
+  return (steps ?? []).some((step) => !CALLS.has(step.kind) || drawsSteps(step.children));
+}
+
 function countSteps(steps: Step[]): number {
   return steps.reduce((count, step) => count + (step.kind === "code" || step.kind === "group" ? 0 : 1) + countSteps(step.children ?? []), 0);
 }
