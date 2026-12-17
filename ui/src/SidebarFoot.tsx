@@ -31,6 +31,7 @@ interface SidebarFootProps {
   phone?: boolean;
 }
 
+const REPO_URL = "https://github.com/wham/kaja";
 const FEEDBACK_URL = "https://github.com/wham/kaja/issues/new?template=feedback.yml";
 
 /**
@@ -151,7 +152,7 @@ export const SidebarFoot = memo(function SidebarFoot({
                 <button
                   type="button"
                   className={cn(row, "h-7 text-xs text-muted-foreground hover:text-foreground")}
-                  onClick={close(() => openExternal(`https://github.com/wham/kaja/tree/${gitRef}`))}
+                  onClick={close(() => openExternal(REPO_URL))}
                 >
                   <GitBranch size={13} />
                   <span className="truncate font-mono">{shortRef}</span>
@@ -313,7 +314,7 @@ function PhoneSettings({
                     <ExternalLink size={15} className="ml-auto text-muted-foreground" />
                   </button>
                   {gitRef && shortRef && (
-                    <button type="button" className={phoneRow} onClick={close(() => openExternal(`https://github.com/wham/kaja/tree/${gitRef}`))}>
+                    <button type="button" className={phoneRow} onClick={close(() => openExternal(REPO_URL))}>
                       <GitBranch size={18} className="text-muted-foreground" />
                       View on GitHub
                       <span className="ml-auto truncate font-mono text-sm text-muted-foreground">{shortRef}</span>
