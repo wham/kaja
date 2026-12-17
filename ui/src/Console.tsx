@@ -13,7 +13,7 @@ import { callLabel } from "./kaja";
 import { PhoneConsole } from "./PhoneFrame";
 import { RunLog } from "./RunLog";
 import { lastRunInput, runInputLabel } from "./runInput";
-import { TRAFFIC_LIGHTS_INSET } from "./Sidebar";
+import { TRAFFIC_LIGHTS_INSET } from "./SidebarToggle";
 import { scheduleNote, Stats } from "./Stats";
 import {
   callRows,
