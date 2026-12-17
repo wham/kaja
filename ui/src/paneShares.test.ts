@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { movedShares } from "./paneShares";
+import { movedHeight, movedShares } from "./paneShares";
 
 const EVEN = { code: 1, canvas: 1, log: 1 };
 
@@ -19,5 +19,25 @@ describe("movedShares", () => {
 
   it("holds still where there is no room to give", () => {
     expect(movedShares(EVEN, ["code", "log"], 0, 50, 300)).toEqual(EVEN);
+  });
+});
+
+describe("movedHeight", () => {
+  it("gives the log what the seam over it moves up by", () => {
+    expect(movedHeight(0.4, -100, 1000)).toBeCloseTo(0.5);
+    expect(movedHeight(0.4, 100, 1000)).toBeCloseTo(0.3);
+  });
+
+  it("stops where either side would be too short to read", () => {
+    expect(movedHeight(0.4, 5000, 1000)).toBeCloseTo(0.12);
+    expect(movedHeight(0.4, -5000, 1000)).toBeCloseTo(0.88);
+  });
+
+  it("splits evenly where there is no room to give", () => {
+    expect(movedHeight(0.4, 50, 200)).toBe(0.5);
+  });
+
+  it("holds still before there is a height to share", () => {
+    expect(movedHeight(0.4, 50, 0)).toBe(0.4);
   });
 });
