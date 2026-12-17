@@ -1,7 +1,21 @@
 import { describe, expect, it } from "bun:test";
 import { MethodCall } from "./kaja";
 import { Block } from "./blocks";
-import { callRows, callStatus, ConsoleItem, failedCallsLabel, ItemStats, itemStatus, presentRun, printedCounts, printedLevel, RunGroup, slowestOf, worstStatus } from "./runs";
+import {
+  callRows,
+  callsLabel,
+  callStatus,
+  ConsoleItem,
+  failedCallsLabel,
+  ItemStats,
+  itemStatus,
+  presentRun,
+  printedCounts,
+  printedLevel,
+  RunGroup,
+  slowestOf,
+  worstStatus,
+} from "./runs";
 import { LogLevel } from "./server/api";
 
 const NOW = 1_700_000_000_000;
@@ -303,5 +317,22 @@ describe("failedCallsLabel", () => {
 
   it("states no total while the total is still moving", () => {
     expect(failedCallsLabel(run(2, 5, true))).toBe("2 failed");
+  });
+});
+
+describe("callsLabel", () => {
+  const label = (calls: number, failures = 0, printed = 0) =>
+    callsLabel({ calls: new Array(calls), printed: new Array(printed), tally: { failures } } as unknown as RunGroup);
+
+  it("counts the calls, and the failed ones where there are any", () => {
+    expect(label(1)).toBe("1 call");
+    expect(label(12)).toBe("12 calls");
+    expect(label(12, 1)).toBe("12 calls, 1 failed");
+    expect(label(1, 1)).toBe("1 call failed");
+  });
+
+  it("counts what was printed by a run that called nothing", () => {
+    expect(label(0, 0, 1)).toBe("1 line printed");
+    expect(label(0, 0, 3)).toBe("3 lines printed");
   });
 });
