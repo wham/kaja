@@ -129,6 +129,13 @@ describe("an app's page", () => {
     expect(renamed.map((v) => (v.type === "app" ? v.appName : v.type))).toEqual(["gh"]);
     expect(followApps(views, new Map(), new Set(["github", "linear"]))).toBe(views);
   });
+
+  it("takes an open settings form with an app that is gone", () => {
+    const github = buildApp("github", "openapi", {}, {});
+    const views = showAppForm(showApp([startView()], "github", "openapi"), "edit", github);
+    expect(followApps(views, new Map(), new Set()).map((v) => v.type)).toEqual(["start"]);
+    expect(followApps(views, new Map(), new Set(["github"]))).toBe(views);
+  });
 });
 
 describe("Start", () => {
