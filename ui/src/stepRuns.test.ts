@@ -3,7 +3,7 @@ import { FileConsole } from "./consoles";
 import { MethodCall, StepRef } from "./kaja";
 import { RunGroup } from "./runs";
 import { placedMarks, readMarks, readSteps } from "./scriptSteps";
-import { drewInOrder, leadItem, loopDrew, loopRun, nextFailedPass, openPass, readsOnto, sentValue, stepItems, tickPasses } from "./stepRuns";
+import { drewInOrder, isOutdated, leadItem, loopDrew, loopRun, nextFailedPass, openPass, readsOnto, sentValue, stepItems, tickPasses } from "./stepRuns";
 
 const HEAD = `import { kaja } from "kaja";\nimport { Things } from "things";\n`;
 // Marks: 0 the outer loop, 1 the inner loop, 2 Things.Get, 3 Things.List.
@@ -51,6 +51,27 @@ describe("readsOnto", () => {
     expect(readsOnto(group, readMarks(CODE.replace("Things.List({})", "Things.Get({})")))).toBe(false);
     expect(readsOnto(ran([], {}, "call Things.Get"), marks)).toBe(false);
     expect(readsOnto(undefined, marks)).toBe(false);
+  });
+});
+
+describe("isOutdated", () => {
+  const read = (code: string) => readMarks(code);
+
+  it("is a run whose steps the script no longer has, until they are back", () => {
+    expect(isOutdated(group, read(CODE.replace("await Things.List({});", "")))).toBe(true);
+    expect(isOutdated(group, read(HEAD))).toBe(true);
+    expect(isOutdated(group, read(CODE.replace("Things.List({})", 'Things.List({ name: "a" })')))).toBe(false);
+    expect(isOutdated(group, read(CODE))).toBe(false);
+  });
+
+  it("is not a run still going, nor one that recorded no steps", () => {
+    const file = new FileConsole();
+    file.startRun({ id: "run", title: "run", startedAt: 0 });
+    file.recordSteps("run", { shape: marks.shape, passes: {} });
+    expect(isOutdated(file.group("run"), read(HEAD))).toBe(false);
+    const unmarked = new FileConsole();
+    unmarked.startRun({ id: "run", title: "run", startedAt: 0, durationMs: 1 });
+    expect(isOutdated(unmarked.group("run"), marks)).toBe(false);
   });
 });
 

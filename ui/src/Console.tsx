@@ -33,7 +33,7 @@ import {
 import { hasSteps } from "./scriptSteps";
 import { offerPane, Pane, runPane, showPane, togglePane } from "./scriptView";
 import { matchesShortcut, useShortcutLabel } from "./shortcuts";
-import { drewInOrder, readsOnto } from "./stepRuns";
+import { drewInOrder, isOutdated, readsOnto } from "./stepRuns";
 import { Stream } from "./Stream";
 import { CellRef, TableView } from "./tableView";
 
@@ -222,6 +222,8 @@ export function Console({
   const live = newest?.running ? newest.run : undefined;
   useLayoutEffect(() => {
     if (live === undefined) return;
+    // Run pressed right after an edit is a run of steps that haven't been read yet.
+    read();
     if (phone) showPane(buffer, runPane(buffer), true);
     else offerPane(buffer, runPane(buffer));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -245,6 +247,7 @@ export function Console({
   const [reading, read] = useScriptReading(buffer);
   const stepped = hasSteps(reading?.steps);
   const marks = reading?.marks;
+  const outdated = isOutdated(selectedGroup, marks);
   // Asked of every run of this script the file has kept, so one that draws from its
   // helpers is not laid out as steps until the moment it proves that it does.
   const outOfOrder = stepped && marks !== undefined && groups.some((group) => readsOnto(group, marks) && !drewInOrder(group, marks, reading!.placed));
@@ -253,18 +256,11 @@ export function Console({
   const flip = flipped !== undefined && flipped === selectedGroup?.run.id;
   // A run that arrived on its own is there for what it made, so its calls stay out of it.
   const [quiet, setQuiet] = useState<string>();
-  const hushed = quiet !== undefined && quiet === selectedGroup?.run.id && drewAndCalled(selectedGroup);
+  const hushed = quiet !== undefined && quiet === selectedGroup?.run.id && !outdated && drewAndCalled(selectedGroup);
   const sameScript: boolean = readsOnto(selectedGroup, marks);
-  const fits: "steps" | "otherScript" | "run" =
-    !stepped || !selectedGroup || sameScript
-      ? "steps"
-      : selectedGroup.run.steps
-        ? "otherScript"
-        : selectedGroup.running && selectedGroup.items.length === 0
-          ? "steps"
-          : "run";
-  const onSteps = fits === "steps" ? outOfOrder === flip : fits === "otherScript" && !flip;
-  const ranInOrder = stepped ? !onSteps : selectedGroup?.drew === true;
+  const starting = selectedGroup?.running === true && selectedGroup.run.steps === undefined && selectedGroup.items.length === 0;
+  const fitsSteps = !selectedGroup || sameScript || outdated || starting;
+  const ranInOrder = !outdated && (stepped ? !fitsSteps || outOfOrder !== flip : selectedGroup?.drew === true);
   const body: "drawn" | "stream" | "steps" = hushed ? "drawn" : selectedGroup && ranInOrder ? "stream" : "steps";
   const statsOpen = file.statsOpen;
   const onCode = panes.includes("code");
@@ -301,7 +297,10 @@ export function Console({
     [show, fileId],
   );
   const placed = reading?.placed;
-  const hasStep = useCallback((item: ConsoleItem | undefined) => item?.at !== undefined && placed?.has(item.at.mark) === true, [placed]);
+  const hasStep = useCallback(
+    (item: ConsoleItem | undefined) => sameScript && item?.at !== undefined && placed?.has(item.at.mark) === true,
+    [sameScript, placed],
+  );
   const onShowOnCanvas = useCallback(() => selectedItem && showOnCanvas(selectedItem), [selectedItem, showOnCanvas]);
   // What stopped the run, or what it is stopped on.
   const onGoToCanvas = useCallback(() => {
@@ -440,7 +439,7 @@ export function Console({
         script={script}
         reading={reading}
         onRead={read}
-        group={selectedGroup}
+        group={outdated ? undefined : selectedGroup}
         fullScreen={fullScreen}
         note={note}
         payload={payload}
@@ -466,20 +465,20 @@ export function Console({
       </Blank>
     );
 
+  // The log is the one view with anything to say about a run the steps have outgrown.
+  const namesRun = groups.length > 0 && (onLog || groups.some((group) => !isOutdated(group, marks)));
   // Run repeats these, and with no run on screen nothing else says so.
-  const repeated = groups.length > 0 || fileId === undefined ? undefined : runInputLabel(lastRunInput(fileId));
+  const repeated = namesRun || fileId === undefined ? undefined : runInputLabel(lastRunInput(fileId));
   const said =
     !selectedGroup || (hushed && !phone)
       ? undefined
       : hushed
         ? { text: "Its calls are left out.", flip: stepped ? "Show the whole script" : "Show its calls" }
-        : fits === "otherScript"
-          ? { text: `${runName(selectedGroup, groups)} was made on another version of this script.`, flip: flip ? "Show the script" : "Show what it did" }
-          : fits === "steps" && outOfOrder
-            ? flip
-              ? { text: "The script draws from its functions, so it ran in another order.", flip: "Show as it ran" }
-              : { text: "Shown in the order it ran.", flip: "Show in script order" }
-            : undefined;
+        : fitsSteps && !outdated && outOfOrder
+          ? flip
+            ? { text: "The script draws from its functions, so it ran in another order.", flip: "Show as it ran" }
+            : { text: "Shown in the order it ran.", flip: "Show in script order" }
+          : undefined;
   const note = said && (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
       {said.text}
@@ -566,7 +565,7 @@ export function Console({
             onTabChange={onTabChange}
             onToggleString={onToggleString}
             onShowLogs={onShowLogs}
-            onGoToCanvas={onGoToCanvas}
+            onGoToCanvas={outdated ? undefined : onGoToCanvas}
             onRevealVariable={onRevealVariable}
             revealed={revealed}
           />
@@ -591,7 +590,7 @@ export function Console({
       Waiting for you
     </button>
   );
-  const runSelect = groups.length > 0 && (
+  const runSelect = namesRun && (
     <Console.RunSelect
       groups={groups}
       selectedGroup={selectedGroup}
