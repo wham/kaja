@@ -3,7 +3,7 @@ import { Block } from "./blocks";
 import { freshReveal, Consoles } from "./consoles";
 import { MethodCall } from "./kaja";
 import { shelf } from "./payloadArchive";
-import { followSelection, itemStatus, Run, RunSelection, outputBody, slowestOf, streamEntries, STREAM_CALLS, worstStatus } from "./runs";
+import { followSelection, itemStatus, Run, RunSelection, slowestOf, streamEntries, STREAM_CALLS, worstStatus } from "./runs";
 import { LogLevel } from "./server/api";
 
 const NOW = 1_700_000_000_000;
@@ -645,19 +645,16 @@ describe("adoptStoredRuns", () => {
   });
 });
 
-describe("selection, tab and whether the calls are open", () => {
+describe("selection and tab", () => {
   it("are kept per file, so coming back finds the console as it was left", () => {
     start("a.ts");
     start("b.ts");
     store.setSelection("a.ts", { runId: "run-a.ts", itemId: "i1" }, NOW);
     store.setTab("a.ts", "request", NOW);
-    store.setCalls("a.ts", true, NOW);
 
     expect(store.file("a.ts").selection).toEqual({ runId: "run-a.ts", itemId: "i1" });
     expect(store.file("a.ts").tab).toBe("request");
-    expect(store.file("a.ts").callsOpen).toBe(true);
     expect(store.file("b.ts").tab).toBe("response");
-    expect(store.file("b.ts").callsOpen).toBeUndefined();
   });
 
   it("start on the response tab with nothing selected", () => {
@@ -665,14 +662,6 @@ describe("selection, tab and whether the calls are open", () => {
 
     expect(store.file("a.ts").tab).toBe("response");
     expect(store.file("a.ts").selection).toBeNull();
-  });
-
-  it("sticks to the file across later runs", () => {
-    start("a.ts", "run-1");
-    store.setCalls("a.ts", true, NOW);
-    start("a.ts", "run-2");
-
-    expect(store.file("a.ts").callsOpen).toBe(true);
   });
 });
 
@@ -725,7 +714,7 @@ describe("renaming, taking and dropping a file", () => {
   });
 });
 
-describe("what a run's output is drawn as", () => {
+describe("a run drawn in the order it ran", () => {
   function drewAndCalled(calls = 1) {
     const created = start("a.ts");
     for (let i = 0; i < calls; i++) store.recordCall("a.ts", created.id, call("Get"), NOW);
@@ -733,30 +722,6 @@ describe("what a run's output is drawn as", () => {
     paint();
     return store.file("a.ts").groups[0];
   }
-
-  it("is a stream of both for a run that drew and called", () => {
-    expect(outputBody(drewAndCalled())).toBe("stream");
-  });
-
-  it("is the canvas for a run that only drew", () => {
-    const created = start("a.ts");
-    store.recordBlock("a.ts", created.id, "b1", { kind: "text", text: "hello" }, NOW);
-    paint();
-
-    expect(outputBody(store.file("a.ts").groups[0])).toBe("canvas");
-  });
-
-  it("is the log for a run that only made calls", () => {
-    const created = start("a.ts");
-    store.recordCall("a.ts", created.id, call("Get"), NOW);
-    paint();
-
-    expect(outputBody(store.file("a.ts").groups[0])).toBe("log");
-  });
-
-  it("is the log when there is no run at all", () => {
-    expect(outputBody(undefined)).toBe("log");
-  });
 
   it("folds a long stretch of calls into one entry naming the first it left out", () => {
     const group = drewAndCalled(STREAM_CALLS + 3);
@@ -866,17 +831,12 @@ describe("what a script printed", () => {
     expect(group.items).toHaveLength(2);
   });
 
-  /**
-   * A script whose only output is `console.log` would otherwise open on a canvas
-   * with nothing on it. Printing is not drawing.
-   */
   it("does not count as something drawn", () => {
     const created = start("a.ts");
     store.recordPrinted("a.ts", created.id, LogLevel.LEVEL_INFO, "42 repos", NOW);
     paint();
 
     expect(store.file("a.ts").groups[0].drew).toBe(false);
-    expect(outputBody(store.file("a.ts").groups[0])).toBe("log");
   });
 
   it("does not fail a run, even at error level", () => {

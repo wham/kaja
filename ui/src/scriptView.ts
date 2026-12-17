@@ -1,61 +1,98 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { opensOnSteps, readSteps } from "./scriptSteps";
+import { drawsSteps, opensOnSteps, readSteps } from "./scriptSteps";
 import { TextBuffer } from "./textBuffer";
 
 /**
- * Whether a script is being read as its steps or as its code. The window's layout turns
- * on it as much as the pane does, so it is held by the text rather than by a view.
+ * The three views of a script, in the order they always stand in. The window has any of
+ * them on at once and a phone has room for one, its `page`. Held by the text rather than
+ * by a view, since the window's layout turns on it as much as the panes do.
  */
-export type ScriptMode = "steps" | "code";
+export type Pane = "code" | "steps" | "log";
+
+export const PANES: readonly Pane[] = ["code", "steps", "log"];
 
 /** What a write made from the steps hands the buffer, so it is not read as typing in the code. */
 export const STEPS_ORIGIN = {};
 
 interface ScriptView {
-  mode: ScriptMode;
-  // Until somebody picks, the view follows the text: a blank script or a lone call is
-  // code, and a script written into it from outside is steps to read.
-  chosen: boolean;
+  panes: readonly Pane[];
+  page: readonly Pane[];
+  // Until somebody picks or types, the panes follow the text: a script written into a
+  // blank one from outside is steps to read.
+  follows: boolean;
+  // Set once somebody has turned a pane on or off, which is the arrangement they want.
+  arranged: boolean;
   listeners: Set<() => void>;
 }
 
 const views = new WeakMap<TextBuffer, ScriptView>();
 
-function modeOf(buffer: TextBuffer): ScriptMode {
-  return opensOnSteps(readSteps(buffer.getValue())) ? "steps" : "code";
+function panesFor(buffer: TextBuffer): Pick<ScriptView, "panes" | "page"> {
+  const ran = runPane(buffer);
+  return opensOnSteps(readSteps(buffer.getValue())) ? { panes: ["steps"], page: ["steps"] } : { panes: ["code", ran], page: ["code"] };
+}
+
+/** Where a run of the script is read: a lone call that draws nothing is all in its log. */
+export function runPane(buffer: TextBuffer): Pane {
+  const steps = readSteps(buffer.getValue());
+  return opensOnSteps(steps) || drawsSteps(steps) ? "steps" : "log";
 }
 
 function viewOf(buffer: TextBuffer): ScriptView {
   const known = views.get(buffer);
   if (known) return known;
-  const view: ScriptView = { mode: modeOf(buffer), chosen: false, listeners: new Set() };
+  const view: ScriptView = { ...panesFor(buffer), follows: true, arranged: false, listeners: new Set() };
   views.set(buffer, view);
   buffer.onDidChange((origin) => {
-    if (view.chosen) return;
-    if (origin === undefined) show(view, modeOf(buffer));
-    // Typing in the code is choosing it.
-    else if (origin !== STEPS_ORIGIN) view.chosen = true;
+    if (!view.follows) return;
+    if (origin === undefined) arrange(view, panesFor(buffer));
+    else if (origin !== STEPS_ORIGIN) view.follows = false;
   });
   return view;
 }
 
-function show(view: ScriptView, mode: ScriptMode): void {
-  if (view.mode === mode) return;
-  view.mode = mode;
+function arrange(view: ScriptView, next: Partial<Pick<ScriptView, "panes" | "page">>): void {
+  const { panes = view.panes, page = view.page } = next;
+  const same = (a: readonly Pane[], b: readonly Pane[]) => a.join() === b.join();
+  if (same(panes, view.panes) && same(page, view.page)) return;
+  view.panes = panes;
+  view.page = page;
   for (const listener of [...view.listeners]) listener();
 }
 
-export function scriptMode(buffer: TextBuffer): ScriptMode {
-  return viewOf(buffer).mode;
-}
+const withPane = (panes: readonly Pane[], pane: Pane) => PANES.filter((each) => each === pane || panes.includes(each));
 
-export function chooseScriptMode(buffer: TextBuffer, mode: ScriptMode): void {
+export function scriptPanes(buffer: TextBuffer, phone = false): readonly Pane[] {
   const view = viewOf(buffer);
-  view.chosen = true;
-  show(view, mode);
+  return phone ? view.page : view.panes;
 }
 
-export function useScriptMode(buffer: TextBuffer | undefined): ScriptMode {
+/** Puts a view on screen beside the ones that are, or on a phone in place of the one that is. */
+export function showPane(buffer: TextBuffer, pane: Pane, phone = false): void {
+  const view = viewOf(buffer);
+  view.follows = false;
+  arrange(view, phone ? { page: [pane] } : { panes: withPane(view.panes, pane) });
+}
+
+/** Turns a view on for a run, unless somebody has arranged them and can see the run as it is. */
+export function offerPane(buffer: TextBuffer, pane: Pane): void {
+  const view = viewOf(buffer);
+  if (view.arranged && view.panes.some((each) => each !== "code")) return;
+  arrange(view, { panes: withPane(view.panes, pane) });
+}
+
+/** The last view on stays on, there being nothing to show in its place. */
+export function togglePane(buffer: TextBuffer, pane: Pane): void {
+  const view = viewOf(buffer);
+  view.follows = false;
+  view.arranged = true;
+  const left = view.panes.filter((each) => each !== pane);
+  arrange(view, { panes: left.length === view.panes.length ? withPane(view.panes, pane) : left.length > 0 ? left : view.panes });
+}
+
+const CODE_ONLY: readonly Pane[] = ["code"];
+
+export function useScriptPanes(buffer: TextBuffer | undefined, phone = false): readonly Pane[] {
   return useSyncExternalStore(
     useCallback(
       (notify: () => void) => {
@@ -66,6 +103,6 @@ export function useScriptMode(buffer: TextBuffer | undefined): ScriptMode {
       },
       [buffer],
     ),
-    useCallback(() => (buffer === undefined ? "code" : scriptMode(buffer)), [buffer]),
+    useCallback(() => (buffer === undefined ? CODE_ONLY : scriptPanes(buffer, phone)), [buffer, phone]),
   );
 }

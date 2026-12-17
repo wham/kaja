@@ -1,12 +1,11 @@
 import { TextAlignStart } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "./cn";
 import { SegmentedControl } from "./components/segmented-control";
 import { consoles } from "./consoles";
+import { PaneLabel } from "./Panes";
 import { snapDrawer } from "./phone";
-import { opensOnSteps } from "./scriptSteps";
-import { chooseScriptMode, useScriptMode } from "./scriptView";
-import { useScriptReading } from "./Steps";
+import { PANES, showPane, useScriptPanes } from "./scriptView";
 import { TextBuffer } from "./textBuffer";
 
 // How far in from the left edge a swipe has to start to open the drawer.
@@ -30,14 +29,6 @@ interface DrawerTrack {
 
 const SEGMENT = "h-[26px] flex-1 justify-center px-2.5 py-0 text-xs max-sm:min-h-0";
 
-/** What the console is handed on a phone: the one gesture it asks the frame for. */
-export interface PhoneConsole {
-  // Full screen on a phone is leaving the code for the run.
-  onShowRun: () => void;
-  // The run's calls are over its output, and their way back stands where the switch was.
-  onCovered: (covered: boolean) => void;
-}
-
 export interface PhoneScript {
   fileId: string;
   buffer: TextBuffer;
@@ -60,14 +51,14 @@ interface PhoneFrameProps {
   notice?: React.ReactNode;
   // The mounted editors, whichever view is current; they live in the code pane.
   editor: React.ReactNode;
-  console: (phone: PhoneConsole) => React.ReactNode;
+  console: React.ReactNode;
   // Every other view's body.
   children: React.ReactNode;
 }
 
 /**
  * The window under 640px: the sidebar as a drawer under the page, and a page that is
- * the sidebar toggle, where you are and the action, the view under them, and on a script, its steps and its code as the two halves of one switch. The page slides right to show
+ * the sidebar toggle, where you are and the action, the view under them, and on a script, its code, its steps and its log, one at a time. The page slides right to show
  * the drawer, from the toggle or from a swipe at the left edge, and follows the
  * finger while it does.
  */
@@ -81,50 +72,19 @@ export function PhoneFrame({
   onScript,
   notice,
   editor,
-  console: renderConsole,
+  console: run,
   children,
 }: PhoneFrameProps) {
   const fileId = script?.fileId;
   const buffer = script?.buffer;
-  const code = useScriptMode(buffer) === "code";
-  const [reading] = useScriptReading(buffer);
-  // A script with no steps worth reading has its output on the other half.
-  const stepped = opensOnSteps(reading?.steps);
-
-  const showRun = useCallback(() => buffer && chooseScriptMode(buffer, "steps"), [buffer]);
-
-  // A file with runs opens on them. One without opens on whichever half says more.
-  useLayoutEffect(() => {
-    if (fileId !== undefined && consoles.file(fileId).groups.length > 0) showRun();
-  }, [fileId, showRun]);
+  const [page] = useScriptPanes(buffer, true);
+  const code = page === "code";
 
   useSyncExternalStore(
     useCallback((notify: () => void) => (fileId === undefined ? () => {} : consoles.subscribeFile(fileId, notify)), [fileId]),
     useCallback(() => consoles.fileVersion(fileId), [fileId]),
   );
-  const file = consoles.file(fileId);
-
-  // A run starting is a request to watch it. Only a live one: the runs a file kept
-  // from last time arrive settled.
-  const newest = file.groups.at(-1);
-  const newestRunId = newest?.run.id;
-  const newestRunning = newest?.running === true;
-  useLayoutEffect(() => {
-    if (newestRunId !== undefined && newestRunning) showRun();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [newestRunId]);
-
-  // Being asked back to a question is a request to see the run.
-  const revealSeq = file.revealed?.seq;
-  const seenReveal = useRef({ fileId, seq: revealSeq });
-  useLayoutEffect(() => {
-    const fresh = seenReveal.current.fileId === fileId && seenReveal.current.seq !== revealSeq;
-    seenReveal.current = { fileId, seq: revealSeq };
-    if (fresh) showRun();
-  }, [fileId, revealSeq, showRun]);
-
-  const [covered, setCovered] = useState(false);
-  const phone = useMemo<PhoneConsole>(() => ({ onShowRun: showRun, onCovered: setCovered }), [showRun]);
+  const group = consoles.file(fileId).selectedGroup;
 
   // The app gives the keyboard no bar of its own (keyboard_accessory_ios.m), so while
   // the script has it the header's action is the way to put it away. A value edited
@@ -333,22 +293,25 @@ export function PhoneFrame({
         </div>
         <div className="relative flex min-h-0 flex-1 flex-col">
           {onScript && notice}
-          {onScript && (code || !covered) && (
+          {onScript && (
             <div className="flex h-[44px] shrink-0 items-center px-3">
               <SegmentedControl className="flex h-[32px] w-full p-[2px]" aria-label="Script view">
-                <SegmentedControl.Button selected={!code} className={cn(SEGMENT, "gap-1.5")} onClick={showRun} data-testid="phone-steps">
-                  {stepped ? "Steps" : "Output"}
-                  {/* A run parked on a question the code's side of the switch can't show. */}
-                  {code && file.selectedGroup?.awaiting !== undefined && <span data-testid="steps-badge" className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
-                </SegmentedControl.Button>
-                <SegmentedControl.Button
-                  selected={code}
-                  className={SEGMENT}
-                  onClick={() => buffer && chooseScriptMode(buffer, "code")}
-                  data-testid="phone-code"
-                >
-                  Code
-                </SegmentedControl.Button>
+                {PANES.map((pane) => (
+                  <SegmentedControl.Button
+                    key={pane}
+                    selected={page === pane}
+                    className={cn(SEGMENT, "gap-1.5")}
+                    onClick={() => buffer && showPane(buffer, pane, true)}
+                    data-testid={`phone-${pane}`}
+                  >
+                    <PaneLabel
+                      pane={pane}
+                      calls={group?.calls.length ?? 0}
+                      failed={(group?.tally.failures ?? 0) > 0}
+                      asking={page !== "steps" && group?.awaiting !== undefined}
+                    />
+                  </SegmentedControl.Button>
+                ))}
               </SegmentedControl>
             </div>
           )}
@@ -358,7 +321,7 @@ export function PhoneFrame({
               className={cn("flex min-h-0 flex-1 flex-col", code && "hidden")}
               style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
             >
-              {renderConsole(phone)}
+              {run}
             </div>
           )}
           {/* Always in the document, because an editor unmounted is an editor disposed, and

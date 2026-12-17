@@ -1,4 +1,4 @@
-import { Bot, ChevronRight, ChevronsUpDown, Maximize2, Minimize2, Trash2 } from "lucide-react";
+import { Bot, ChevronsUpDown, Maximize2, Minimize2, Trash2 } from "lucide-react";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ApproveGesture, CellRun } from "./blocks";
 import { Calls } from "./Calls";
@@ -11,7 +11,7 @@ import { IconButton } from "./components/icon-button";
 import { Spinner } from "./components/spinner";
 import { consoles } from "./consoles";
 import { callLabel } from "./kaja";
-import { PhoneConsole } from "./PhoneFrame";
+import { PaneToggles } from "./Panes";
 import { lastRunInput, runInputLabel } from "./runInput";
 import { TRAFFIC_LIGHTS_INSET } from "./SidebarToggle";
 import { scheduleNote } from "./Stats";
@@ -23,8 +23,6 @@ import {
   failedCallsLabel,
   followSelection,
   LogFloor,
-  outputBody,
-  OutputBody,
   presentRun,
   printedCounts,
   RunGroup,
@@ -33,8 +31,8 @@ import {
   isScriptError,
   streamEntries,
 } from "./runs";
-import { hasSteps, opensOnSteps } from "./scriptSteps";
-import { ScriptViewSwitch } from "./ScriptPane";
+import { hasSteps } from "./scriptSteps";
+import { offerPane, Pane, runPane, showPane, togglePane } from "./scriptView";
 import { matchesShortcut, useShortcutLabel } from "./shortcuts";
 import { drewInOrder, readsOnto } from "./stepRuns";
 import { Steps, StepsScript, useScriptReading } from "./Steps";
@@ -46,9 +44,6 @@ export type { ConsoleItem } from "./runs";
 // never turns the console header into a full-height surface.
 const RUN_ROW_HEIGHT = 32;
 const MAX_VISIBLE_RUN_ROWS = 8;
-// Under this the calls cover the output: the steps and a payload are both lines of code wide.
-const BESIDE_WIDTH = 860;
-
 // Utilities carry no resting chrome: they are worth no more weight than the tabs
 // beside them.
 const utilityButtonClass = "h-6 w-6 rounded-md hover:bg-accent hover:text-foreground";
@@ -69,6 +64,12 @@ export interface RunPresentation {
    */
   fullScreen?: boolean;
 }
+
+/**
+ * The window given over to the script: the views it has on, or for a run that arrived on
+ * its own, what that run drew.
+ */
+export type ConsoleScreen = "panes" | "run";
 
 interface ConsoleProps {
   // The whole scope: the runs are that file's runs, and changing it swaps consoles
@@ -96,18 +97,20 @@ interface ConsoleProps {
   // So a run can be started again from full screen rather than only from the command
   // row the canvas covers.
   runControl?: React.ReactNode;
-  // Whether the console sits beside the editor or under it, beside the other
-  // control about the room the console is shown in.
-  layoutControl?: React.ReactNode;
-  // On a phone the console is the screen, beside the script's own: full screen is
-  // nothing more than leaving the script for it.
-  phone?: PhoneConsole;
-  // Set while the script is read as its steps, which is then what the output is drawn on.
-  script?: StepsScript;
+  // The views on screen, of which the code is the window's own to draw.
+  panes: readonly Pane[];
+  // Absent on a phone, where a view is the screen already.
+  screen?: ConsoleScreen;
+  onScreen?: (screen: ConsoleScreen | undefined) => void;
+  // Lights a call's lines in the code, scrolling to them for one somebody picked.
+  onMarkCode?: (range: { from: number; to: number } | undefined, scroll: boolean) => void;
+  phone?: boolean;
+  script: StepsScript;
 }
 
 /**
- * A console belongs to a script and holds its runs, and a run is read as one output.
+ * A console belongs to a script and holds its runs, each read as the script's steps and as
+ * the log of its calls. What it draws is cells of the grid the code stands in (`PaneGrid`).
  * What it reads is not React state — a run is a buffer the store appends to, and this is the
  * only thing in the window that subscribes to it, so a thousand calls repaint the
  * console and nothing else.
@@ -128,8 +131,11 @@ export function Console({
   present,
   onPresented,
   runControl,
-  layoutControl,
-  phone,
+  panes,
+  screen,
+  onScreen,
+  onMarkCode,
+  phone = false,
   script,
 }: ConsoleProps) {
   useSyncExternalStore(
@@ -137,6 +143,7 @@ export function Console({
     useCallback(() => consoles.fileVersion(fileId), [fileId]),
   );
 
+  const { buffer } = script;
   const runLabel = useShortcutLabel("run");
   const file = consoles.file(fileId);
   const groups = file.groups;
@@ -161,13 +168,8 @@ export function Console({
     setTailingState(next);
   }, []);
 
-  /**
-   * Whether the console has the whole window. A size rather than a mode — the run keeps
-   * running, the log keeps recording — so it belongs to the run being read and nothing
-   * about it survives a restart. Whatever the output is showing is shown at it: the
-   * room is worth as much to a thousand-row log as it is to the canvas.
-   */
-  const [fullScreen, setFullScreen] = useState(false);
+  // A size rather than a mode: the run keeps running, and the views that are on stay on.
+  const fullScreen = screen !== undefined;
   // Carried across entering and leaving, so the way back lands where you left.
   const canvasScroll = useRef(0);
   const canvasFollow = useRef<string | undefined>(undefined);
@@ -183,34 +185,14 @@ export function Console({
   }, [ticking]);
 
   const revealed = file.revealed;
-  // How wide the output is, which is whether the calls have room beside it. A hidden one
-  // measures nothing, and keeps what it last was.
-  const [room, setRoom] = useState(0);
-  const measureRoom = useCallback((element: HTMLDivElement | null) => {
-    if (!element) return;
-    const measure = () => element.clientWidth > 0 && setRoom(element.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  const beside = !phone && room >= BESIDE_WIDTH;
-
   const onSelect = useCallback((next: RunSelection | null) => consoles.setSelection(fileId, next, Date.now()), [fileId]);
   const onTabChange = useCallback((tab: ConsoleTab) => consoles.setTab(fileId, tab, Date.now()), [fileId]);
   const onToggleString = useCallback((key: string) => consoles.toggleString(fileId, key, Date.now()), [fileId]);
-  const onCalls = useCallback((open: boolean) => consoles.setCalls(fileId, open, Date.now()), [fileId]);
+  const show = useCallback((pane: Pane) => showPane(buffer, pane, phone), [buffer, phone]);
   const onStats = useCallback((open: boolean) => consoles.setStats(fileId, open, Date.now()), [fileId]);
 
-  const enterFullScreen = useCallback(() => {
-    // The output already has the phone's whole screen; taking it means leaving the
-    // script for the run.
-    if (phone) {
-      phone.onShowRun();
-      return;
-    }
-    setFullScreen(true);
-  }, [phone]);
+  // A phone's view is its screen already.
+  const enterFullScreen = useCallback(() => (phone ? show("steps") : onScreen?.("panes")), [phone, show, onScreen]);
 
   // What tells a run arriving apart from a call arriving inside the one already on
   // screen, and both apart from the console being handed a different file.
@@ -223,14 +205,33 @@ export function Console({
     followedRef.current = { fileId, runId: newest?.run.id };
     // Pressing Run is a request to watch what it does, and so is opening another file.
     if (arrived) setTailing(true);
-    // Calls covering the output would cover the run that was just asked for.
-    if (isNewRun && !beside && file.callsOpen) onCalls(false);
     // Arriving at another file is not a run arriving: its own selection has just been
     // restored.
     const next = followSelection(selection, groups, isNewRun, tailingRef.current);
     if (next?.runId !== selection?.runId || next?.itemId !== selection?.itemId) onSelect(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fileId, file.version, tailing]);
+
+  // A phone opens a file that has been run on its run.
+  useLayoutEffect(() => {
+    if (phone && groups.length > 0) showPane(buffer, runPane(buffer), true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phone, buffer]);
+
+  // A run starting is a request to watch it. Only a live one: the runs a file kept from
+  // last time arrive settled.
+  const live = newest?.running ? newest.run : undefined;
+  useLayoutEffect(() => {
+    if (live === undefined) return;
+    if (phone) showPane(buffer, runPane(buffer), true);
+    else offerPane(buffer, runPane(buffer));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phone, buffer, live?.id]);
+  // A perf test is run for its numbers, which are the log's.
+  const measuring = live?.perf !== undefined;
+  useLayoutEffect(() => {
+    if (measuring && !phone) offerPane(buffer, "log");
+  }, [measuring, phone, buffer, live?.id]);
 
   const selectedGroup = file.selectedGroup;
   const logFloor = file.logFloor;
@@ -242,12 +243,12 @@ export function Console({
     [selectedGroup, selectedGroup?.calls.length, selectedGroup?.printed.length, logFloor],
   );
   const printed = useMemo(() => (selectedGroup ? printedCounts(selectedGroup) : { lines: 0, errors: 0 }), [selectedGroup, selectedGroup?.printed.length]);
-  const [reading, read] = useScriptReading(script?.buffer);
-  const stepped = reading !== undefined && (phone ? opensOnSteps(reading.steps) : hasSteps(reading.steps));
+  const [reading, read] = useScriptReading(buffer);
+  const stepped = hasSteps(reading?.steps);
   const marks = reading?.marks;
   // Asked of every run of this script the file has kept, so one that draws from its
   // helpers is not laid out as steps until the moment it proves that it does.
-  const outOfOrder = stepped && marks !== undefined && groups.some((group) => readsOnto(group, marks) && !drewInOrder(group, marks, reading.placed));
+  const outOfOrder = stepped && marks !== undefined && groups.some((group) => readsOnto(group, marks) && !drewInOrder(group, marks, reading!.placed));
   // A run shown the other way than it would be, which is picked for the run on screen.
   const [flipped, setFlipped] = useState<string>();
   const flip = flipped !== undefined && flipped === selectedGroup?.run.id;
@@ -264,15 +265,12 @@ export function Console({
           ? "steps"
           : "run";
   const onSteps = fits === "steps" ? outOfOrder === flip : fits === "otherScript" && !flip;
-  const logged = selectedGroup !== undefined && selectedGroup.calls.length + selectedGroup.printed.length > 0;
-  const body: OutputBody | "steps" = hushed ? "canvas" : stepped && onSteps ? "steps" : outputBody(selectedGroup);
+  const ranInOrder = stepped ? !onSteps : selectedGroup?.drew === true;
+  const body: "canvas" | "stream" | "steps" = hushed ? "canvas" : selectedGroup && ranInOrder ? "stream" : "steps";
   const statsOpen = file.statsOpen;
-  // A run that drew nothing has its log for an output, and nothing to open over it.
-  const opensCalls = logged && body !== "log";
-  const callsOpen = opensCalls && (file.callsOpen ?? (beside && selectedGroup.run.perf !== undefined));
-  const covered = callsOpen && !beside;
-  const onCovered = phone?.onCovered;
-  useLayoutEffect(() => onCovered?.(covered), [onCovered, covered]);
+  const onCode = panes.includes("code");
+  const onStepsPane = panes.includes("steps");
+  const onLog = panes.includes("log");
   const streamed = body === "stream" ? selectedGroup : undefined;
   const entries = useMemo(
     () => (streamed ? streamEntries(streamed, logFloor) : undefined),
@@ -280,38 +278,37 @@ export function Console({
     [streamed, streamed?.items.length, logFloor],
   );
   // A log of one call has nothing to choose between, so the run names the call and the
-  // log draws no row. It comes back the moment a second row lands, and at full screen,
-  // whose bar names the run without a pill.
-  const soleCall = !fullScreen && (body === "log" || phone !== undefined) && rows.length === 1 && rows[0].call ? rows[0] : undefined;
+  // log draws no row. It comes back the moment a second row lands.
+  const soleCall = onLog && rows.length === 1 && rows[0].call ? rows[0] : undefined;
   const selectedItem = (selection?.itemId !== undefined ? rows.find((item) => item.id === selection.itemId) : undefined) ?? soleCall;
-  const runCall = body === "log" && soleCall?.call ? { name: callLabel(soleCall.call), errorCode: callErrorCode(soleCall.call) } : undefined;
+  const runCall = soleCall?.call ? { name: callLabel(soleCall.call), errorCode: callErrorCode(soleCall.call) } : undefined;
   const waiting = selectedGroup?.awaiting;
   const onLogFloorChange = useCallback((floor: LogFloor) => consoles.setLogFloor(fileId, floor, Date.now()), [fileId]);
   const onShowLogs = useCallback(() => onLogFloorChange("all"), [onLogFloorChange]);
   const onShowPrinted = useCallback(() => {
     onLogFloorChange("all");
-    onCalls(true);
-  }, [onLogFloorChange, onCalls]);
+    show("log");
+  }, [onLogFloorChange, show]);
   const onOpenStats = useCallback(() => {
     onStats(true);
-    onCalls(true);
-  }, [onStats, onCalls]);
+    show("log");
+  }, [onStats, show]);
 
-  const showInOutput = useCallback(
+  const showInSteps = useCallback(
     (item: ConsoleItem) => {
-      if (!beside) onCalls(false);
+      show("steps");
       consoles.reveal(fileId, item, "output", Date.now());
     },
-    [beside, onCalls, fileId],
+    [show, fileId],
   );
   const placed = reading?.placed;
   const hasStep = useCallback((item: ConsoleItem | undefined) => item?.at !== undefined && placed?.has(item.at.mark) === true, [placed]);
-  const onShowInSteps = useCallback(() => selectedItem && showInOutput(selectedItem), [selectedItem, showInOutput]);
+  const onShowInSteps = useCallback(() => selectedItem && showInSteps(selectedItem), [selectedItem, showInSteps]);
   // What stopped the run, or what it is stopped on.
   const onGoToOutput = useCallback(() => {
     const item = selectedGroup?.awaiting ?? selectedGroup?.drawn.find(isScriptError);
-    if (item) showInOutput(item);
-  }, [selectedGroup, showInOutput]);
+    if (item) showInSteps(item);
+  }, [selectedGroup, showInSteps]);
 
   const selectRun = useCallback(
     (group: RunGroup) => {
@@ -345,22 +342,22 @@ export function Console({
       if (!item) return;
       setTailing(false);
       consoles.reveal(fileId, item, "calls", Date.now());
-      onCalls(true);
+      show("log");
     },
-    [selectedGroup, fileId, onCalls, setTailing],
+    [selectedGroup, fileId, show, setTailing],
   );
 
   // Full screen belongs to the run you were reading. Before the paint rather than
   // after it, so the file being handed over is never drawn at the size of the one
   // before it — which is also what lets a size be carried across, below.
   useLayoutEffect(() => {
-    setFullScreen(false);
-  }, [fileId]);
+    onScreen?.(undefined);
+  }, [fileId, onScreen]);
 
   const leaveFullScreen = useCallback(() => {
-    setFullScreen(false);
+    onScreen?.(undefined);
     setQuiet(undefined);
-  }, []);
+  }, [onScreen]);
 
   // A click is made at a size, and the size is part of what was clicked.
   const onRunScriptCell = useCallback((run: CellRun) => onRunScript(run, fullScreen), [onRunScript, fullScreen]);
@@ -382,9 +379,10 @@ export function Console({
     if (presentation === "wait") return;
     if (presentation === "present" && group) {
       if (selection?.runId !== group.run.id) onSelect({ runId: group.run.id, itemId: group.calls[group.calls.length - 1]?.id });
-      if (present.screen === "keep") setFullScreen(present.fullScreen === true);
+      if (present.screen === "keep") onScreen?.(present.fullScreen === true ? "panes" : undefined);
       else {
-        enterFullScreen();
+        if (phone) show("steps");
+        else onScreen?.("run");
         setQuiet(group.run.id);
       }
     }
@@ -395,7 +393,7 @@ export function Console({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (matchesShortcut(event, "fullScreenRun")) {
-        if (!selectedGroup || phone) return;
+        if (phone || (!selectedGroup && !fullScreen)) return;
         event.preventDefault();
         if (fullScreen) leaveFullScreen();
         else enterFullScreen();
@@ -412,23 +410,32 @@ export function Console({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [selectedGroup, fullScreen, enterFullScreen, leaveFullScreen, phone]);
 
-  const besideSteps = callsOpen && beside && body === "steps";
+  // Set by a row somebody picked, which is worth scrolling the code for where following
+  // the run is not.
+  const picked = useRef<string | undefined>(undefined);
   // Picking a row is a decision to read it, so the log stops moving under it.
   const selectRow = useCallback(
     (itemId: string) => {
       if (!selectedGroup) return;
       setTailing(false);
       onSelect({ runId: selectedGroup.run.id, itemId });
-      const item = besideSteps ? selectedGroup.calls.find((call) => call.id === itemId) : undefined;
+      picked.current = itemId;
+      const item = onStepsPane && !phone ? selectedGroup.calls.find((call) => call.id === itemId) : undefined;
       if (item && hasStep(item)) consoles.reveal(fileId, item, "output", Date.now());
     },
-    [selectedGroup, onSelect, besideSteps, hasStep, fileId],
+    [selectedGroup, onSelect, onStepsPane, phone, hasStep, fileId],
   );
+
+  const called = onCode && onLog && !phone && !soleCall && sameScript ? selectedItem?.at?.mark : undefined;
+  const { at: from, end: to } = (called !== undefined && marks?.list[called]) || {};
+  useEffect(() => {
+    onMarkCode?.(from !== undefined && to !== undefined ? { from, to } : undefined, picked.current === selectedItem?.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onMarkCode, from, to, selectedItem?.id]);
 
   const payload = { activeTab, closedStrings, onTabChange, onToggleString, onRevealVariable };
   const steps = (note: React.ReactNode) =>
-    script &&
-    reading && (
+    reading ? (
       <Steps
         key={fileId}
         script={script}
@@ -439,7 +446,7 @@ export function Console({
         note={note}
         payload={payload}
         revealed={revealed}
-        marked={besideSteps ? selection?.itemId : undefined}
+        marked={onLog && !phone ? selection?.itemId : undefined}
         onOpenLog={selectFromCanvas}
         onShowPrinted={onShowPrinted}
         blocks={{
@@ -454,71 +461,21 @@ export function Console({
           onRunScript: onRunScriptCell,
         }}
       />
+    ) : (
+      <Blank>
+        <div>This script has to parse before it can be read as steps.</div>
+      </Blank>
     );
-  const viewSwitch = script && !phone && !fullScreen && (
-    <ScriptViewSwitch buffer={script.buffer} mode="steps" className={body === "log" ? "bottom-10" : undefined} />
-  );
 
-  // A selected Response over an empty panel implies a state the console doesn't have.
-  if (groups.length === 0) {
-    // Run repeats these, and with no run on screen nothing else says so.
-    const repeated = fileId === undefined ? undefined : runInputLabel(lastRunInput(fileId));
-    if (script && reading && (stepped || !phone)) {
-      return (
-        <div className="relative flex min-h-0 flex-1 flex-col bg-background">
-          {steps(repeated && <div className="truncate font-mono text-xs text-muted-foreground">Last run with {repeated}</div>)}
-          {viewSwitch}
-        </div>
-      );
-    }
-    return (
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 bg-background px-4 text-xs text-muted-foreground">
-        <div>Run a script to see its calls here. {!phone && <span className="ml-1 font-mono">{runLabel}</span>}</div>
-        {repeated && <div className="max-w-full truncate">Last run with {repeated}</div>}
-      </div>
-    );
-  }
-
-  const back = covered ? { label: stepped ? "Steps" : "Output", onBack: () => onCalls(false) } : undefined;
-  const calls = selectedGroup && (
-    <Calls
-      back={back}
-      statsOpen={statsOpen}
-      onStats={onStats}
-      onLogFloorChange={onLogFloorChange}
-      onShowInSteps={covered && body === "steps" && hasStep(selectedItem) ? onShowInSteps : undefined}
-      group={selectedGroup}
-      rows={rows}
-      selectedItemId={selection?.itemId}
-      activeTab={activeTab}
-      closedStrings={closedStrings}
-      selectedItem={selectedItem}
-      sole={soleCall !== undefined}
-      waiting={waiting !== undefined}
-      logFloor={logFloor}
-      printed={printed}
-      now={now}
-      version={file.version}
-      tailing={tailing}
-      tailingRef={tailingRef}
-      onTailingChange={setTailing}
-      onSelectRow={selectRow}
-      onTabChange={onTabChange}
-      onToggleString={onToggleString}
-      onShowLogs={onShowLogs}
-      onGoToOutput={body === "log" ? undefined : onGoToOutput}
-      onRevealVariable={onRevealVariable}
-      revealed={revealed}
-    />
-  );
-
+  // Run repeats these, and with no run on screen nothing else says so.
+  const repeated = groups.length > 0 || fileId === undefined ? undefined : runInputLabel(lastRunInput(fileId));
   const said =
     !selectedGroup || (hushed && !phone)
       ? undefined
       : hushed
         ? { text: "Its calls are left out.", flip: stepped ? "Show as steps" : "Show its calls" }
         : fits === "otherScript"
-          ? { text: `${runName(selectedGroup, groups)} was made on another version of this script.`, flip: flip ? "Show steps" : "Show its output" }
+          ? { text: `${runName(selectedGroup, groups)} was made on another version of this script.`, flip: flip ? "Show steps" : "Show what it did" }
           : fits === "steps" && outOfOrder
             ? flip
               ? { text: "The script draws from its functions, so it ran in another order.", flip: "Show as it ran" }
@@ -536,269 +493,186 @@ export function Console({
       </button>
     </div>
   );
-  const output = !selectedGroup ? null : body === "log" ? (
-    calls
-  ) : body === "steps" ? (
-    steps(note)
-  ) : (
-    <Canvas
-      group={selectedGroup}
-      fullScreen={fullScreen}
-      entries={entries}
-      now={now}
-      payload={payload}
-      onAnswer={onAnswer}
-      onCancelAsk={onCancelAsk}
-      onDecide={onDecide}
-      onSelectCall={selectFromCanvas}
-      onFullScreen={enterFullScreen}
-      onOpenStats={onOpenStats}
-      scrollRef={canvasScroll}
-      followRef={canvasFollow}
-      revealed={revealed}
-      tableViews={tableViews}
-      onTableView={onTableView}
-      onRunScript={onRunScriptCell}
-      onTablePull={onTablePull}
-      onTableCells={onTableCells}
-    />
-  );
-  const view = (
-    <div ref={measureRoom} className="relative flex min-h-0 flex-1">
-      {/* Kept under the calls that cover it, so going back finds it as it was. */}
-      <div inert={covered} className="relative flex min-w-0 flex-1 flex-col">
-        {body !== "steps" && note && <div className="shrink-0 px-3 pt-3">{note}</div>}
-        {output}
-        {viewSwitch}
+  // Kept once it has been on screen, so going back finds it as it was.
+  const kept = useRef<{ fileId?: string; panes: Set<Pane> }>({ panes: new Set() });
+  if (kept.current.fileId !== fileId) kept.current = { fileId, panes: new Set() };
+  for (const pane of panes) kept.current.panes.add(pane);
+  const cell = (pane: Pane, body: React.ReactNode) =>
+    kept.current.panes.has(pane) && (
+      <div
+        data-testid={`console-${pane}`}
+        className={cn("relative min-h-0 min-w-0 flex-col bg-background", panes.includes(pane) ? "flex" : "hidden", phone && "flex-1")}
+        style={{ gridArea: pane }}
+      >
+        {body}
       </div>
-      {callsOpen && (
-        <div className={cn("flex flex-col", beside ? "w-2/5 min-w-[400px] max-w-[640px] shrink-0 border-l border-border" : "absolute inset-0 z-20")}>
-          {calls}
-        </div>
+    );
+  const cells = (
+    <>
+      {cell(
+        "steps",
+        body === "steps" || !selectedGroup ? (
+          steps(note ?? (repeated && <div className="truncate font-mono text-xs text-muted-foreground">Last run with {repeated}</div>))
+        ) : (
+          <>
+            {note && <div className="shrink-0 px-3 pt-3">{note}</div>}
+            <Canvas
+              group={selectedGroup}
+              fullScreen={fullScreen}
+              entries={entries}
+              now={now}
+              payload={payload}
+              onAnswer={onAnswer}
+              onCancelAsk={onCancelAsk}
+              onDecide={onDecide}
+              onSelectCall={selectFromCanvas}
+              onFullScreen={enterFullScreen}
+              onOpenStats={onOpenStats}
+              scrollRef={canvasScroll}
+              followRef={canvasFollow}
+              revealed={revealed}
+              tableViews={tableViews}
+              onTableView={onTableView}
+              onRunScript={onRunScriptCell}
+              onTablePull={onTablePull}
+              onTableCells={onTableCells}
+            />
+          </>
+        ),
       )}
-    </div>
+      {cell(
+        "log",
+        selectedGroup ? (
+          <Calls
+            statsOpen={statsOpen}
+            onStats={onStats}
+            onLogFloorChange={onLogFloorChange}
+            onShowInSteps={phone && hasStep(selectedItem) ? onShowInSteps : undefined}
+            group={selectedGroup}
+            rows={rows}
+            selectedItemId={selection?.itemId}
+            activeTab={activeTab}
+            closedStrings={closedStrings}
+            selectedItem={selectedItem}
+            sole={soleCall !== undefined}
+            waiting={waiting !== undefined}
+            logFloor={logFloor}
+            printed={printed}
+            now={now}
+            version={file.version}
+            tailing={tailing}
+            tailingRef={tailingRef}
+            onTailingChange={setTailing}
+            onSelectRow={selectRow}
+            onTabChange={onTabChange}
+            onToggleString={onToggleString}
+            onShowLogs={onShowLogs}
+            onGoToOutput={onGoToOutput}
+            onRevealVariable={onRevealVariable}
+            revealed={revealed}
+          />
+        ) : (
+          <Blank>
+            <div>Run a script to see its calls here. {!phone && <span className="ml-1 font-mono">{runLabel}</span>}</div>
+            {repeated && !onStepsPane && <div className="max-w-full truncate">Last run with {repeated}</div>}
+          </Blank>
+        ),
+      )}
+    </>
   );
-  const controls = opensCalls && (
-    <Console.CallsButton
-      group={selectedGroup}
-      open={callsOpen}
-      page={phone !== undefined}
-      onToggle={selectedGroup.calls.length === 0 && !callsOpen ? onShowPrinted : () => onCalls(!callsOpen)}
-    />
-  );
-  const question = selectedGroup?.awaiting && stepped && (
+
+  const question = selectedGroup?.awaiting && (
     <button
       type="button"
       data-testid="console-waiting"
-      onClick={() => selectedGroup.awaiting && showInOutput(selectedGroup.awaiting)}
+      onClick={() => selectedGroup.awaiting && showInSteps(selectedGroup.awaiting)}
       className="flex h-[26px] shrink-0 items-center gap-1.5 rounded-md bg-amber-500/[0.12] px-2.5 text-xs text-amber-600 outline-none hover:bg-amber-500/20 focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400 max-sm:h-8"
     >
       <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
       Waiting for you
     </button>
   );
+  const runSelect = groups.length > 0 && (
+    <Console.RunSelect
+      groups={groups}
+      selectedGroup={selectedGroup}
+      onSelect={selectRun}
+      onClear={onClear}
+      now={now}
+      call={runCall}
+      compact={phone}
+      asking={Boolean(question)}
+    />
+  );
 
   if (phone) {
     return (
       <div className="flex min-h-0 flex-1 flex-col bg-background">
-        <div className={cn("flex h-10 shrink-0 items-center gap-3 border-y border-border px-3", covered && "hidden")}>
-          <Console.RunSelect
-            groups={groups}
-            selectedGroup={selectedGroup}
-            onSelect={selectRun}
-            onClear={onClear}
-            now={now}
-            call={runCall}
-            compact
-            asking={Boolean(question)}
-            counted={opensCalls}
-          />
-          {question}
-          {controls}
-        </div>
-        {view}
-      </div>
-    );
-  }
-
-  if (fullScreen && selectedGroup) {
-    return (
-      <Console.FullScreen
-        group={selectedGroup}
-        reserveTrafficLights={reserveTrafficLights}
-        now={now}
-        controls={controls}
-        runControl={runControl}
-        question={question}
-        onLeave={leaveFullScreen}
-      >
-        {view}
-      </Console.FullScreen>
-    );
-  }
-
-  return (
-    <div className="relative flex min-h-0 flex-1 flex-col bg-background">
-      {/* One row spanning the full console width, and it holds its shape: which
-          run, what of it is shown, and the room it is shown in. Stepping through
-          the runs is the picker's and the two run keys' — a pair of arrows beside a
-          picker that already lists every run is the same verb twice, at the
-          cost of the room the pill truncates for. Everything leaves in order of
-          what it is worth as the panel narrows, and the run pill truncates
-          through all of it. */}
-      <div className="@container flex h-[35px] shrink-0 items-center gap-3 overflow-hidden border-b border-border px-3">
-        <Console.RunSelect
-          groups={groups}
-          selectedGroup={selectedGroup}
-          onSelect={selectRun}
-          onClear={onClear}
-          now={now}
-          call={runCall}
-          asking={Boolean(question)}
-          counted={opensCalls}
-        />
-        {question}
-        {/* What the run was told to do, beside the numbers it shaped. */}
-        {statsOpen && selectedGroup?.run.perf !== undefined && (
-          <span className="min-w-0 truncate font-mono text-xs text-muted-foreground @max-[620px]:hidden">{scheduleNote(selectedGroup.run.perf)}</span>
-        )}
-        {controls}
-        {(layoutControl || selectedGroup) && (
-          <div className={cn("flex shrink-0 items-center gap-1 @max-[430px]:hidden", !controls && "ml-auto")}>
-            {layoutControl}
-            {selectedGroup && (
-              <IconButton
-                icon={Maximize2}
-                aria-label="Full screen"
-                variant="ghost"
-                size="sm"
-                className={utilityButtonClass}
-                data-testid="console-fullscreen"
-                onClick={enterFullScreen}
-              />
-            )}
+        {runSelect && (
+          <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-y border-border px-3">
+            {runSelect}
+            {question}
           </div>
         )}
+        {cells}
       </div>
-      {view}
-    </div>
-  );
-}
+    );
+  }
 
-/** The way to every call the run made, saying how many there were and how many failed. */
-Console.CallsButton = function ({ group, open, page, onToggle }: { group: RunGroup; open: boolean; page: boolean; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      data-testid="console-calls-toggle"
-      aria-pressed={page ? undefined : open}
-      title={group.tally.methodLabel}
-      onClick={onToggle}
-      className={cn(
-        "ml-auto flex h-[26px] shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 text-xs tabular-nums outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring max-sm:-mr-1 max-sm:h-9 max-sm:px-1",
-        open && !page ? "border-border bg-muted" : "border-transparent",
-        group.tally.failures > 0 ? "text-destructive" : "text-foreground",
-      )}
-    >
-      {callsLabel(group)}
-      {page && <ChevronRight size={15} className="text-muted-foreground" />}
-    </button>
-  );
-};
-
-interface FullScreenProps {
-  group: RunGroup;
-  reserveTrafficLights?: boolean;
-  now: number;
-  // The header's own, so taking the screen takes nothing of the run with it.
-  controls: React.ReactNode;
-  // The command row's own button, rendered here rather than reimplemented, so the two
-  // can never disagree about whether the file can run or why it can't.
-  runControl?: React.ReactNode;
-  // The way back to what the run stopped to ask.
-  question?: React.ReactNode;
-  onLeave: () => void;
-  children: React.ReactNode;
-}
-
-/**
- * The run with the whole window. A view state rather than a second window — the run
- * keeps running and the log keeps recording behind it — so the only chrome left is a
- * 40px bar: which script, which run, what of it is shown, Run, and the way out.
- */
-Console.FullScreen = function ({ group, reserveTrafficLights, now, controls, runControl, question, onLeave, children }: FullScreenProps) {
-  const waiting = group.awaiting !== undefined;
-  const time = formatClockTime(group.run.startedAt);
-  const input = runInputLabel(group.run.input);
+  const onToggle = (pane: Pane) => {
+    if (screen !== "run") return togglePane(buffer, pane);
+    // The run had the screen to itself, so a view picked there joins the ones that are on.
+    setQuiet(undefined);
+    onScreen?.("panes");
+    show(pane);
+  };
+  const title = fullScreen && selectedGroup?.run.title;
 
   return (
-    <div data-testid="console-fullscreen-view" className="fixed inset-0 z-50 flex flex-col bg-background">
+    <>
+      {/* What every view on screen shares: which of them are on, and the run two of them read. */}
       <div
-        className="flex h-[40px] shrink-0 items-center gap-3 border-b border-border pr-3"
-        style={{ paddingLeft: reserveTrafficLights ? TRAFFIC_LIGHTS_INSET : 12 }}
+        className={cn("@container flex min-w-0 items-center gap-3 overflow-hidden border-b border-border px-3", fullScreen ? "h-[40px]" : "h-[35px]")}
+        style={{ gridArea: "header", paddingLeft: fullScreen && reserveTrafficLights ? TRAFFIC_LIGHTS_INSET : undefined }}
       >
-        <div className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate font-mono text-xs text-foreground">{group.run.title}</span>
-          <span className="shrink-0 whitespace-nowrap font-mono text-xs text-muted-foreground">
-            Run {group.run.number} · {time}
-          </span>
-          {input && (
-            <span className="min-w-0 truncate font-mono text-xs text-muted-foreground" title={input}>
-              {input}
-            </span>
+        {title && <span className="min-w-0 max-w-[30%] truncate font-mono text-xs text-foreground">{title}</span>}
+        <PaneToggles
+          panes={panes}
+          calls={selectedGroup?.calls.length ?? 0}
+          failed={(selectedGroup?.tally.failures ?? 0) > 0}
+          asking={selectedGroup?.awaiting !== undefined}
+          title={selectedGroup && callsLabel(selectedGroup)}
+          onToggle={onToggle}
+        />
+        <div className="ml-auto flex min-w-0 items-center gap-3">
+          {/* What the run was told to do, beside the numbers it shaped. */}
+          {onLog && statsOpen && selectedGroup?.run.perf !== undefined && (
+            <span className="min-w-0 truncate font-mono text-xs text-muted-foreground @max-[620px]:hidden">{scheduleNote(selectedGroup.run.perf)}</span>
+          )}
+          {question}
+          {runSelect}
+          {fullScreen && runControl}
+          {(selectedGroup || fullScreen) && (
+            <IconButton
+              icon={fullScreen ? Minimize2 : Maximize2}
+              aria-label={fullScreen ? "Leave full screen" : "Full screen"}
+              variant="ghost"
+              size="sm"
+              className={cn(utilityButtonClass, "shrink-0", !fullScreen && "@max-[430px]:hidden")}
+              data-testid={fullScreen ? "console-fullscreen-leave" : "console-fullscreen"}
+              onClick={fullScreen ? leaveFullScreen : enterFullScreen}
+            />
           )}
         </div>
-        {waiting && question ? (
-          question
-        ) : waiting ? (
-          <div className="flex h-[20px] shrink-0 items-center gap-1.5 rounded-md bg-amber-500/[0.12] px-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-            <span className="font-mono text-xs text-amber-600 dark:text-amber-400">waiting for you</span>
-          </div>
-        ) : group.running ? (
-          // The Run button in this bar is Stop mid-run, with the same spinner and counter, so
-          // the chip is only drawn when it isn't there.
-          runControl ? null : (
-            <div className="flex h-[20px] shrink-0 items-center gap-1.5 rounded-md bg-muted px-2">
-              <Spinner className="size-3" />
-              <span className="font-mono text-xs tabular-nums text-muted-foreground">{formatElapsed(now - group.run.startedAt)}</span>
-            </div>
-          )
-        ) : (
-          <span
-            className={cn(
-              "shrink-0 font-mono text-xs",
-              group.scriptFailed || (!controls && group.status === "error") ? "text-destructive" : "text-muted-foreground",
-            )}
-          >
-            {(controls ? undefined : failedCallsLabel(group)) ?? (group.scriptFailed ? "failed" : formatDuration(group.run.durationMs))}
-          </span>
-        )}
-        <div className="ml-auto flex shrink-0 items-center gap-3">
-          {controls}
-          <div className="h-4 w-px bg-border" />
-          {/* Running a script again used to mean leaving full screen and coming
-              back, which is two gestures around the one thing this screen is
-              for. It is the command row's own button, so Run repeats the values
-              the run in this bar was launched with and the caret is where they
-              are changed. */}
-          {runControl}
-          {runControl && <div className="h-4 w-px bg-border" />}
-          <IconButton
-            icon={Minimize2}
-            aria-label="Leave full screen"
-            variant="ghost"
-            size="sm"
-            className={utilityButtonClass}
-            data-testid="console-fullscreen-leave"
-            onClick={onLeave}
-          />
-        </div>
       </div>
-      {children}
-    </div>
+      {cells}
+    </>
   );
-};
+}
+
+function Blank({ children }: { children: React.ReactNode }) {
+  return <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 px-4 text-center text-xs text-muted-foreground">{children}</div>;
+}
 
 interface RunSelectProps {
   groups: RunGroup[];
@@ -812,19 +686,17 @@ interface RunSelectProps {
   compact?: boolean;
   // The question it is waiting on is said beside it, so the pill only says when it ran.
   asking?: boolean;
-  // The calls are counted at the other end of the row, the failed ones with them.
-  counted?: boolean;
 }
 
 // The pill inherits the status of the run it names, so a waiting or failed run is
 // legible without opening the menu.
-Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, call, compact, asking, counted }: RunSelectProps) {
+Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, call, compact, asking }: RunSelectProps) {
   const [open, setOpen] = useState(false);
   const summary = selectedGroup ? runSummary(selectedGroup, groups, now) : undefined;
-  const failed = counted ? undefined : summary?.failed;
+  const failed = summary?.failed;
   // A strip has no room for the clock, which the menu says.
   const time = compact && !selectedGroup?.run.stale ? undefined : summary?.time;
-  const outcome = asking ? undefined : (summary?.outcome ?? (counted ? formatDuration(selectedGroup?.run.durationMs) : undefined));
+  const outcome = asking ? undefined : summary?.outcome;
   const said = [time, outcome].filter(Boolean).join(" · ");
   const detail = said && failed ? `${said} ·` : said;
 

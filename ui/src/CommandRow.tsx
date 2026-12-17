@@ -1,5 +1,3 @@
-import { cn } from "./cn";
-
 interface CommandRowProps {
   // Room for the sidebar toggle, and the macOS traffic lights before it, when this
   // row is what the window's left corner lands on.
@@ -13,10 +11,6 @@ interface CommandRowProps {
   // What you do with the current view: Run for a script, the view's own verb for
   // anything else. Each view has at most one, so the row keeps its shape.
   action?: React.ReactNode;
-  // Where the editor ends when the console sits beside it. The row splits at the
-  // same x, so the action lands at the editor's own corner rather than the
-  // window's, which on a wide screen is a long way from the code it runs.
-  editorWidth?: number;
 }
 
 // One 40px row instead of a top bar and a tab strip: finder · the file's own
@@ -34,18 +28,13 @@ interface CommandRowProps {
 // console header's do: the keyboard hint on Run first, there being no keyboard
 // on the screen this narrows for. The finder truncates through all of it,
 // because with the sidebar collapsed it is the only thing saying where you are.
-export function CommandRow({ leftInset, finder, fileActions, action, editorWidth }: CommandRowProps) {
-  const split = editorWidth !== undefined;
-
+export function CommandRow({ leftInset, finder, fileActions, action }: CommandRowProps) {
   return (
     <div
       className="@container flex h-[40px] shrink-0 items-center border-b border-border/70 bg-background"
       style={{ "--wails-draggable": "drag" } as React.CSSProperties}
     >
-      <div
-        className={cn("flex min-w-0 items-center gap-2 pr-3", !split && "flex-1")}
-        style={{ paddingLeft: leftInset, width: editorWidth } as React.CSSProperties}
-      >
+      <div className="flex min-w-0 flex-1 items-center gap-2 pr-3" style={{ paddingLeft: leftInset } as React.CSSProperties}>
         {/* The left side is what may shrink, and the finder inside it is what
             truncates: the right side is buttons, and a button that has given up
             room is a button drawn over its neighbour. */}

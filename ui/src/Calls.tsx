@@ -1,48 +1,26 @@
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Logs } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Logs } from "lucide-react";
 import { useMemo, useState } from "react";
 import { cn } from "./cn";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/dropdown-menu";
-import { callLabel } from "./kaja";
 import { RunLog, RunLogProps } from "./RunLog";
-import { callsLabel, LogFloor, RunGroup } from "./runs";
+import { LogFloor, RunGroup } from "./runs";
 import { Stats } from "./Stats";
 import { formatMs } from "./statsChart";
 
 interface CallsProps extends Omit<RunLogProps, "opened" | "onOpenedChange"> {
-  // Set while the calls cover the output, naming what is under them.
-  back?: { label: string; onBack: () => void };
   statsOpen: boolean;
   onStats: (open: boolean) => void;
   onLogFloorChange: (floor: LogFloor) => void;
 }
 
 /** Every call a run made: what they add up to, the log of them, and the one picked in it. */
-export function Calls({ back, statsOpen, onStats, onLogFloorChange, ...log }: CallsProps) {
-  const { group, printed, logFloor, sole, selectedItem } = log;
+export function Calls({ statsOpen, onStats, onLogFloorChange, ...log }: CallsProps) {
+  const { group, printed, logFloor, sole } = log;
   const [opened, setOpened] = useState(false);
   const several = group.calls.length > 1;
 
   return (
     <div data-testid="console-calls" className="flex min-h-0 flex-1 flex-col bg-background">
-      {back && (
-        <button
-          type="button"
-          data-testid="console-calls-back"
-          onClick={back.onBack}
-          className={cn(
-            "flex h-8 shrink-0 items-center gap-1 border-b border-border pr-3 pl-2 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            "max-sm:h-12 max-sm:gap-0.5 max-sm:pr-4 max-sm:pl-1 max-sm:text-[17px] max-sm:active:bg-accent/60",
-            // A call walked into on a phone has a way back of its own.
-            opened && !sole && "max-sm:hidden",
-          )}
-        >
-          <ChevronLeft className="size-4 shrink-0 max-sm:size-6" />
-          <span className="shrink-0">{back.label}</span>
-          <span className={cn("ml-auto min-w-0 truncate pl-3 text-foreground max-sm:text-[15px]", !sole && "sm:hidden")}>
-            {sole && selectedItem?.call ? <span className="font-mono text-[13px]">{callLabel(selectedItem.call)}</span> : callsLabel(group)}
-          </span>
-        </button>
-      )}
       {(several || printed.lines > 0) && (
         <div className={cn("flex shrink-0 items-center gap-2 border-b border-border pr-2", opened && !sole && "max-sm:hidden")}>
           {several && <StatsToggle group={group} open={statsOpen} onToggle={() => onStats(!statsOpen)} />}
