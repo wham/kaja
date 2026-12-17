@@ -659,19 +659,24 @@ Canvas.Table = function ({ id, block, view, onView, onPull, onCells, onRun }: Ta
           hard to tell which table it belongs to. Everything in it is 28px,
           which is what a pointer wants and what a 12px glyph never was. */}
       {block.title !== undefined && !controls && (
-        <div className="flex h-10 items-center border-b border-border bg-card px-3 font-medium text-foreground">
+        <div className={cn("flex h-[30px] items-center bg-muted dark:bg-card px-3 font-medium text-foreground", asList ? "border-b border-border" : "pt-1")}>
           <span className="min-w-0 truncate">{block.title}</span>
         </div>
       )}
       {controls && (
-        <div className="relative flex h-10 items-center gap-2 border-b border-border bg-card px-2 max-sm:h-auto max-sm:flex-wrap max-sm:py-1.5">
+        <div
+          className={cn(
+            "relative flex h-[38px] items-center gap-2 bg-muted dark:bg-card px-1.5 max-sm:h-auto max-sm:flex-wrap max-sm:py-1.5",
+            asList && "border-b border-border",
+          )}
+        >
           {block.title !== undefined && (
-            <span className="min-w-0 shrink truncate pl-1 font-medium text-foreground max-sm:basis-full max-sm:py-1">{block.title}</span>
+            <span className="min-w-0 shrink truncate pl-1.5 font-medium text-foreground max-sm:basis-full max-sm:py-1">{block.title}</span>
           )}
           <div
             className={cn(
-              "flex h-7 w-[200px] min-w-0 shrink items-center gap-1.5 rounded-md border border-input bg-background px-2 focus-within:border-ring max-sm:h-9 max-sm:w-auto max-sm:flex-1",
-              refused && "cursor-not-allowed opacity-60",
+              "flex h-7 w-[200px] min-w-0 shrink items-center gap-1.5 rounded-md border border-transparent px-1.5 focus-within:border-ring focus-within:bg-background max-sm:h-9 max-sm:w-auto max-sm:flex-1",
+              refused ? "cursor-not-allowed opacity-60" : "hover:not-focus-within:border-input",
             )}
             title={refused ? "Run to search" : undefined}
           >
@@ -717,10 +722,10 @@ Canvas.Table = function ({ id, block, view, onView, onPull, onCells, onRun }: Ta
                 gap between them can't be missed into. The loader is also where
                 the click was — the pressed one holds a spinner in place of its
                 chevron, rather than the toolbar reporting it somewhere else. */}
-            <div className="flex shrink-0 overflow-hidden rounded-md border border-input">
+            <div className="flex shrink-0 overflow-hidden rounded-md">
               <button
                 type="button"
-                className="flex h-7 w-7 items-center justify-center border-r border-input text-muted-foreground max-sm:h-9 max-sm:w-11 disabled:opacity-40 enabled:hover:bg-accent enabled:hover:text-accent-foreground"
+                className="flex h-7 w-7 items-center justify-center text-muted-foreground max-sm:h-9 max-sm:w-11 disabled:opacity-40 enabled:hover:bg-accent enabled:hover:text-accent-foreground"
                 disabled={!shown.hasPrevious}
                 aria-label="Previous page"
                 onClick={() => {
@@ -805,7 +810,7 @@ Canvas.Table = function ({ id, block, view, onView, onPull, onCells, onRun }: Ta
         <div className={cn("overflow-x-auto", asList && "hidden")}>
           <table className="w-full border-collapse">
             <thead>
-              <tr className="bg-muted">
+              <tr className="bg-muted dark:bg-card">
                 {block.columns.map((column, index) => (
                   <th
                     key={index}
