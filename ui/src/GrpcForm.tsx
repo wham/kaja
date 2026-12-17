@@ -41,7 +41,6 @@ import {
   AUTH_NONE,
   DEFAULT_API_KEY_NAME,
   SOURCE_PROTO_DIR,
-  SOURCE_REFLECTION,
   TLS_AUTO,
   TLS_OFF,
   TLS_ON,
@@ -477,12 +476,8 @@ function ServerSummary({ server, onRefresh }: { server: GrpcServer; onRefresh: (
     <div className="flex flex-col gap-2">
       <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
         <CircleCheck size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-        <span className="min-w-0 truncate">
-          <span className="text-foreground">
-            {pluralCount(server.services.length, "service")} · {pluralCount(server.methodCount, "method")}
-          </span>{" "}
-          {server.source === SOURCE_REFLECTION ? `from reflection ${server.reflectionVersion}` : `from ${pluralCount(server.fileCount, "proto file")}`}
-          {server.services.length > 0 && ` · ${server.services.map((service) => service.name).join(" · ")}`}
+        <span className="min-w-0 truncate text-foreground">
+          {pluralCount(server.services.length, "service")} · {pluralCount(server.methodCount, "method")}
         </span>
         <IconButton icon={RefreshCw} aria-label="Reload from server" variant="ghost" size="xs" className="ml-auto shrink-0" onClick={onRefresh} />
       </div>
