@@ -676,20 +676,9 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
   const sent = shown?.call && !shown.call.http ? shown.call.input : undefined;
   const adds = step.kind === "call" && step.at !== undefined && context.takesFields.has(step.at);
 
-  const toggle = shown && (() => context.setOpen(shown.id, !open));
-
   return (
     <>
-      <div
-        data-item={shown?.id}
-        data-testid="step-call"
-        onClick={toggle && ((event) => pressedRow(event) && toggle())}
-        className={cn(
-          "group/row -mx-2 flex min-w-0 items-start gap-x-2.5 gap-y-1 rounded-md px-2 max-sm:flex-wrap",
-          toggle && "cursor-pointer [@media(hover:hover)]:hover:bg-accent/40",
-          dim && "opacity-50",
-        )}
-      >
+      <div data-item={shown?.id} className={cn("group/row flex min-w-0 items-start gap-x-2.5 gap-y-1 max-sm:flex-wrap", dim && "opacity-50")}>
         <Square color="var(--code-type)" />
         <span
           className={cn(
@@ -721,7 +710,7 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
             </span>
           )}
         </div>
-        {shown && <Verdict items={calls} shown={shown} open={open} onToggle={toggle!} />}
+        {shown && <Verdict items={calls} shown={shown} open={open} onToggle={() => context.setOpen(shown.id, !open)} />}
       </div>
       {shown && open && (
         <div className="@container overflow-hidden rounded-lg border border-border bg-background">
@@ -734,14 +723,6 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
       )}
     </>
   );
-}
-
-// The row opens its call from anywhere but the values and menus on it, whose own menus
-// are portaled and still bubble here, and not at the end of a drag selecting its text.
-function pressedRow(event: React.MouseEvent<HTMLElement>): boolean {
-  const target = event.target as Element;
-  if (!event.currentTarget.contains(target) || target.closest("button, input, textarea, select")) return false;
-  return window.getSelection()?.isCollapsed !== false;
 }
 
 function CallStepper({ calls, shown, onShow }: { calls: ConsoleItem[]; shown: ConsoleItem; onShow: (item: ConsoleItem) => void }) {
@@ -777,7 +758,7 @@ function Verdict({ items, shown, open, onToggle }: { items: ConsoleItem[]; shown
       aria-label={open ? "Hide the call" : "Show the call"}
       data-testid="step-verdict"
       className={cn(
-        "group/verdict -mr-1.5 ml-auto flex h-[22px] shrink-0 items-center gap-2 rounded-md px-1.5 font-mono text-xs tabular-nums text-muted-foreground outline-none group-hover/row:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:h-7",
+        "group/verdict -mr-1.5 ml-auto flex h-[22px] shrink-0 items-center gap-2 rounded-md px-1.5 font-mono text-xs tabular-nums text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:h-7",
         open && "text-foreground",
       )}
     >
