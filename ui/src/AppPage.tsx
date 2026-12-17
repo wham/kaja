@@ -12,6 +12,7 @@ import { Button } from "./components/button";
 import { Spinner } from "./components/spinner";
 import { agentLabel, Draft, shortAge } from "./drafts";
 import { FileName } from "./FileName";
+import { pluralCount } from "./plural";
 import { lastRunTimes, storedRuns } from "./runStore";
 import { topScripts } from "./scriptShape";
 import { AppCompileMarker } from "./Sidebar";
@@ -120,7 +121,11 @@ export function AppPage({
               <AppCompileMarker app={app} size={14} />
             </h1>
             <span className="truncate text-xs text-muted-foreground">
-              {[appTypeLabel(type), appAddress(app.configuration), ready && methods > 0 && `${methods} ${methods === 1 ? "method" : "methods"}`]
+              {[
+                appTypeLabel(type),
+                appAddress(app.configuration),
+                ready && methods > 0 && `${pluralCount(app.services.length, "service")} · ${pluralCount(methods, "method")}`,
+              ]
                 .filter(Boolean)
                 .join(" · ")}
             </span>
