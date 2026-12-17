@@ -9,14 +9,15 @@ import { isCall, keyName, parseScript, walk } from "./scriptSyntax";
 import { resolveMethod } from "./valueCompletions";
 
 /**
- * The fields a call's request could send and doesn't, and the two edits that change
+ * The fields a call's request could send and which of them it does, and the two edits that change
  * which it does. Like a value, each is a splice of the source: a field is added as
  * the property a generated call would have written, and removed as that property.
  */
 
 interface Request {
-  app: App;
-  message: IMessageType<any>;
+  // Undefined where the call's method did not resolve, whose written fields are still listed.
+  app?: App;
+  message?: IMessageType<any>;
   call: CallExpression | OptionalCallExpression;
   // Undefined where the call is written with no request at all.
   object?: ObjectExpression;
@@ -31,36 +32,38 @@ function requestAt(code: string, apps: App[], call: number): Request | undefined
     const resolved = resolveMethod(file, node, apps);
     const argument = node.arguments[0] as Node | undefined;
     const object = argument && unwrap(argument);
-    if (!resolved || (object && object.type !== "ObjectExpression")) return;
-    found = { app: resolved.app, message: resolved.method.I, call: node, object: object as ObjectExpression | undefined };
+    if (object && object.type !== "ObjectExpression") return;
+    found = { app: resolved?.app, message: resolved?.method.I, call: node, object: object as ObjectExpression | undefined };
   });
   return found;
 }
 
-/** Where each call the steps can add a field to is written. */
-export function callsTakingFields(code: string, apps: App[]): Set<number> {
+/** Where each call is written whose fields the steps can list: what it could send, or what it writes. */
+export function callsListingFields(code: string, apps: App[]): Set<number> {
   const calls = new Set<number>();
   const file = parseScript(code);
   if (!file) return calls;
   walk(file.program, (node) => {
     if (!isCall(node)) return;
-    const resolved = resolveMethod(file, node, apps);
     const argument = node.arguments[0] as Node | undefined;
-    if (!resolved || (argument && unwrap(argument).type !== "ObjectExpression")) return;
-    if (resolved.method.I.fields.some((field) => !field.oneof)) calls.add(node.start!);
+    const object = argument && unwrap(argument);
+    if (object && object.type !== "ObjectExpression") return;
+    const takes = resolveMethod(file, node, apps)?.method.I.fields.some((field) => !field.oneof);
+    const writes = object?.type === "ObjectExpression" && object.properties.some((member) => member.type === "ObjectProperty" && !member.computed);
+    if (takes || writes) calls.add(node.start!);
   });
   return calls;
 }
 
 interface Level {
-  message: IMessageType<any>;
+  message?: IMessageType<any>;
   object?: ObjectExpression;
 }
 
 function levelAt(request: Request, path: string[]): Level | undefined {
   let level: Level = { message: request.message, object: request.object };
   for (const name of path) {
-    const field = level.message.fields.find((candidate) => candidate.localName === name);
+    const field = level.message?.fields.find((candidate) => candidate.localName === name);
     if (!field || !opens(field)) return undefined;
     const written = level.object && propertyOf(level.object, field);
     const value = written && unwrap(written.value as Node);
@@ -70,20 +73,39 @@ function levelAt(request: Request, path: string[]): Level | undefined {
   return level;
 }
 
+export interface FieldRow {
+  name: string;
+  // Undefined for a property the request writes that none of its message's fields is.
+  field?: FieldInfo;
+  // Where the property is written, undefined while it is not.
+  property?: number;
+  // A message written as a literal, or not at all, is walked into rather than ticked.
+  walks: boolean;
+}
+
 /**
- * What can be added under `path`: the fields the request doesn't write there, and the
- * messages it writes as a literal, which are the way to the fields inside them.
+ * Every field the request could write under `path`, each saying whether it does, then
+ * the properties it writes that no field names, so each of those can still be taken out.
  */
-export function addableFields(code: string, apps: App[], call: number, path: string[]): FieldInfo[] {
+export function fieldRows(code: string, apps: App[], call: number, path: string[]): FieldRow[] {
   const request = requestAt(code, apps, call);
   const level = request && levelAt(request, path);
   if (!level) return [];
-  return level.message.fields.filter((field) => {
-    if (field.oneof) return false;
-    const written = level.object && propertyOf(level.object, field);
-    if (!written) return true;
-    return opens(field) && unwrap(written.value as Node).type === "ObjectExpression";
-  });
+  const matched = new Set<ObjectProperty>();
+  const rows: FieldRow[] = (level.message?.fields ?? [])
+    .filter((field) => !field.oneof)
+    .map((field) => {
+      const written = level.object && propertyOf(level.object, field);
+      if (written) matched.add(written);
+      const walks = opens(field) && (!written || unwrap(written.value as Node).type === "ObjectExpression");
+      return { name: field.localName, field, property: written?.start ?? undefined, walks };
+    });
+  for (const member of level.object?.properties ?? []) {
+    if (member.type !== "ObjectProperty" || member.computed || matched.has(member)) continue;
+    const name = keyName(member.key);
+    if (name !== undefined) rows.push({ name, property: member.start!, walks: false });
+  }
+  return rows;
 }
 
 /** A message is walked into rather than added, so what is written is a field somebody chose. */
@@ -97,9 +119,10 @@ export function opens(field: FieldInfo): field is FieldInfo & { kind: "message";
  */
 export function addField(code: string, apps: App[], call: number, path: string[]): { code: string; at: number } | undefined {
   const request = requestAt(code, apps, call);
-  if (!request || path.length === 0) return undefined;
+  if (!request?.message || !request.app || path.length === 0) return undefined;
+  const app = request.app;
 
-  let level: Level = { message: request.message, object: request.object };
+  let level: { message: IMessageType<any>; object?: ObjectExpression } = { message: request.message, object: request.object };
   let depth = 0;
   for (; depth < path.length - 1; depth++) {
     const field = level.message.fields.find((candidate) => candidate.localName === path[depth]);
@@ -124,7 +147,7 @@ export function addField(code: string, apps: App[], call: number, path: string[]
 
   const imports: Imports = {};
   const head = `${opened}${leaf.localName}: `;
-  const property = head + startingValue(leaf, request.app, imports) + " }".repeat(path.length - 1 - depth);
+  const property = head + startingValue(leaf, app, imports) + " }".repeat(path.length - 1 - depth);
 
   let from: number;
   let written: string;
@@ -144,7 +167,7 @@ export function addField(code: string, apps: App[], call: number, path: string[]
   }
   const opening = written.indexOf(property) + head.length;
   const inserted = code.slice(0, from) + written + code.slice(from);
-  const lines = importLines(request.app, imports);
+  const lines = importLines(app, imports);
   const merged = lines.length > 0 ? mergeImports(inserted, lines.join("\n")) : inserted;
   return { code: merged, at: from + opening + merged.length - inserted.length };
 }
@@ -161,41 +184,34 @@ function startingValue(field: FieldInfo, app: App, imports: Imports): string {
   return defaultFieldValue(field, app.sources, imports);
 }
 
-/** The properties the call at `call` writes its request with, computed ones included. */
-export function writtenFields(code: string, call: number): { name: string; property: number }[] {
-  const file = parseScript(code);
-  if (!file) return [];
-  let written: { name: string; property: number }[] = [];
-  walk(file.program, (node) => {
-    if (!isCall(node) || node.start !== call) return;
-    const argument = node.arguments[0] as Node | undefined;
-    const object = argument && unwrap(argument);
-    if (object?.type !== "ObjectExpression") return;
-    written = object.properties.flatMap((member) => {
-      const name = member.type === "ObjectProperty" && !member.computed ? keyName(member.key) : undefined;
-      return name === undefined ? [] : [{ name, property: member.start! }];
-    });
-  });
-  return written;
-}
-
-/** The code without the property written at `property`. */
+/**
+ * The code without the property written at `property`. A nested object it leaves empty
+ * goes with it, since a message is written exactly where some of it is.
+ */
 export function removeField(code: string, property: number): string | undefined {
   const file = parseScript(code);
   if (!file) return undefined;
-  let removed: string | undefined;
+  let container: ObjectExpression | undefined;
   walk(file.program, (node) => {
-    if (removed !== undefined || node.type !== "ObjectExpression") return;
-    const index = node.properties.findIndex((member) => member.type === "ObjectProperty" && member.start === property);
-    if (index === -1) return;
-    const member = node.properties[index];
-    const next = node.properties[index + 1];
-    const previous = node.properties[index - 1];
-    if (next) removed = code.slice(0, member.start!) + code.slice(next.start!);
-    else if (previous) removed = code.slice(0, previous.end!) + code.slice(member.end!);
-    else removed = code.slice(0, node.start!) + "{}" + code.slice(node.end!);
+    if (container || node.type !== "ObjectExpression") return;
+    if (node.properties.some((member) => member.type === "ObjectProperty" && member.start === property)) container = node;
   });
-  return removed;
+  if (!container) return undefined;
+  const emptied = container;
+  if (emptied.properties.length === 1) {
+    let holder: ObjectProperty | undefined;
+    walk(file.program, (node) => {
+      if (!holder && node.type === "ObjectProperty" && unwrap(node.value as Node) === emptied) holder = node;
+    });
+    if (holder) return removeField(code, holder.start!);
+  }
+  const index = emptied.properties.findIndex((member) => member.start === property);
+  const member = emptied.properties[index];
+  const next = emptied.properties[index + 1];
+  const previous = emptied.properties[index - 1];
+  if (next) return code.slice(0, member.start!) + code.slice(next.start!);
+  if (previous) return code.slice(0, previous.end!) + code.slice(member.end!);
+  return code.slice(0, emptied.start!) + "{}" + code.slice(emptied.end!);
 }
 
 /** How a field's kind is said beside its name. */

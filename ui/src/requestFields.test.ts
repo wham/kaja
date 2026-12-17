@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { IMessageType, ScalarType } from "@protobuf-ts/runtime";
 import { App } from "./apps";
-import { addableFields, addField, callsTakingFields, removeField, writtenFields } from "./requestFields";
+import { addField, callsListingFields, fieldRows, removeField } from "./requestFields";
 
 function messageType(typeName: string, fields: any[]): IMessageType<any> {
   return {
@@ -44,25 +44,37 @@ const apps = [
 
 const head = `import { Issues } from "issues";\n\n`;
 const call = head.length;
-const names = (code: string, path: string[] = []) => addableFields(code, apps, call, path).map((field) => field.localName);
+const rows = (code: string, path: string[] = []) =>
+  fieldRows(code, apps, call, path).map((row) => `${row.property === undefined ? " " : "x"} ${row.name}${row.walks ? " >" : ""}`);
 const added = (code: string, path: string[]) => {
   const result = addField(code, apps, call, path)!;
   return [result.code, result.code.slice(result.at, result.at + 2)];
 };
 
-describe("addableFields", () => {
-  it("lists what the request doesn't write, and the messages it writes as the way in", () => {
+describe("fieldRows", () => {
+  it("lists every field, ticked where it is written, and the messages as the way in", () => {
     const code = `${head}Issues.List({ owner: "wham", filter: { milestone: "v1" } });\n`;
-    expect(names(code)).toEqual(["perPage", "state", "labels", "sort", "filter"]);
-    expect(names(code, ["filter"])).toEqual(["name"]);
-    expect(names(code, ["filter", "name"])).toEqual(["eq"]);
+    expect(rows(code)).toEqual(["x owner", "  perPage", "  state", "  labels", "  sort", "x filter >"]);
+    expect(rows(code, ["filter"])).toEqual(["x milestone", "  name >"]);
+    expect(rows(code, ["filter", "name"])).toEqual(["  eq"]);
   });
 
-  it("has nothing to add to a request that is computed", () => {
+  it("ticks a message whose value is computed rather than walking into it", () => {
+    expect(rows(`${head}Issues.List({ filter: saved });\n`).at(-1)).toBe("x filter");
+  });
+
+  it("lists a property no field names, so it can still be taken out", () => {
+    expect(rows(`${head}Issues.List({ owner: "wham", ownr: "x" });\n`).at(-1)).toBe("x ownr");
+    const unresolved = `${head}Issues.Gone({ owner: "wham" });\n`;
+    expect(callsListingFields(unresolved, apps)).toEqual(new Set([call]));
+    expect(fieldRows(unresolved, apps, call, []).map((row) => row.name)).toEqual(["owner"]);
+  });
+
+  it("lists nothing for a request that is computed", () => {
     const code = `${head}Issues.List(request);\n`;
-    expect(callsTakingFields(code, apps).size).toBe(0);
-    expect(callsTakingFields(`${head}Issues.List();\n`, apps)).toEqual(new Set([call]));
-    expect(names(code)).toEqual([]);
+    expect(callsListingFields(code, apps).size).toBe(0);
+    expect(callsListingFields(`${head}Issues.List();\n`, apps)).toEqual(new Set([call]));
+    expect(rows(code)).toEqual([]);
   });
 });
 
@@ -116,13 +128,13 @@ describe("removeField", () => {
 
   it("takes a field whose value is computed, and a whole object", () => {
     const computed = `${head}Issues.List({ owner, perPage: pages * 2, filter: { milestone: "v1" } });\n`;
-    expect(writtenFields(computed, call).map((field) => field.name)).toEqual(["owner", "perPage", "filter"]);
-    const [owner, , whole] = writtenFields(computed, call);
-    expect(removeField(computed, owner.property)).toBe(`${head}Issues.List({ perPage: pages * 2, filter: { milestone: "v1" } });\n`);
-    expect(removeField(computed, whole.property)).toBe(`${head}Issues.List({ owner, perPage: pages * 2 });\n`);
+    expect(removeField(computed, computed.indexOf("owner"))).toBe(`${head}Issues.List({ perPage: pages * 2, filter: { milestone: "v1" } });\n`);
+    expect(removeField(computed, computed.indexOf("filter"))).toBe(`${head}Issues.List({ owner, perPage: pages * 2 });\n`);
   });
 
-  it("leaves an object it emptied", () => {
-    expect(removeField(code, code.indexOf("milestone"))).toBe(`${head}Issues.List({ owner: "wham", perPage: 30, filter: {} });\n`);
+  it("takes a message it emptied with it, but leaves the request", () => {
+    expect(removeField(code, code.indexOf("milestone"))).toBe(`${head}Issues.List({ owner: "wham", perPage: 30 });\n`);
+    const deep = `${head}Issues.List({ filter: { name: { eq: "a" } } });\n`;
+    expect(removeField(deep, deep.indexOf("eq"))).toBe(`${head}Issues.List({});\n`);
   });
 });

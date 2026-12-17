@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   Braces,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -17,20 +18,19 @@ import {
   Table2,
   TextCursorInput,
   Timer,
-  Trash2,
 } from "lucide-react";
 import { App, Method } from "./apps";
 import { callErrorCode, dotClass, formatDuration } from "./callFormat";
 import { BlockProps, CallPayloadProps, Canvas, REVEAL_LIT_MS } from "./Canvas";
 import { cn } from "./cn";
 import { PLAIN_TEXT } from "./components/input";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./components/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/dropdown-menu";
 import { Spinner } from "./components/spinner";
 import { freshReveal, Reveal } from "./consoles";
 import { InlineText } from "./InlineText";
 import { callDurationMs } from "./kaja";
 import { methodTag } from "./phone";
-import { addableFields, addField, callsTakingFields, fieldKind, opens, removeField, writtenFields } from "./requestFields";
+import { addField, callsListingFields, fieldKind, fieldRows, removeField } from "./requestFields";
 import { controlFor, RequestValue, requestValues, TextControl, ValueControl } from "./requestValues";
 import { CallPayloadBox } from "./RunLog";
 import { ConsoleItem, isScriptError, itemStatus, RunGroup, worstStatus } from "./runs";
@@ -141,7 +141,7 @@ export function Steps({ script, reading, onRead, group, fullScreen, note, blocks
     return byStart;
   }, [reading.code, apps, readOnly]);
 
-  const takesFields = useMemo(() => (readOnly ? new Set<number>() : callsTakingFields(reading.code, apps)), [reading.code, apps, readOnly]);
+  const listsFields = useMemo(() => (readOnly ? new Set<number>() : callsListingFields(reading.code, apps)), [reading.code, apps, readOnly]);
   // Where the value of a field just added is written, which is the one that opens to be typed.
   const [fresh, setFresh] = useState<number>();
 
@@ -232,7 +232,7 @@ export function Steps({ script, reading, onRead, group, fullScreen, note, blocks
     code: reading.code,
     apps,
     values,
-    takesFields,
+    listsFields,
     fresh,
     editable: !readOnly,
     opened,
@@ -396,7 +396,7 @@ interface Context {
   code: string;
   apps: App[];
   values: Map<number, RequestValue>;
-  takesFields: Set<number>;
+  listsFields: Set<number>;
   fresh?: number;
   opened: Set<string>;
   toggle: (key: string) => void;
@@ -517,7 +517,7 @@ function Parts({ step, context, sent }: { step: Step; context: Context; sent?: u
   return (
     <>
       {step.parts.map((part, index) => (
-        <Part key={index} part={part} context={context} sent={sent} removable={step.kind === "call" && context.editable} />
+        <Part key={index} part={part} context={context} sent={sent} />
       ))}
     </>
   );
@@ -698,7 +698,7 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
   const shown = (picked !== undefined ? calls.find((item) => item.id === picked) : undefined) ?? leadItem(calls);
   const open = shown !== undefined && context.isOpen(shown, context.stepped);
   const sent = shown?.call && !shown.call.http ? shown.call.input : undefined;
-  const adds = step.kind === "call" && step.at !== undefined && context.takesFields.has(step.at);
+  const adds = step.kind === "call" && step.at !== undefined && context.listsFields.has(step.at);
 
   return (
     <>
@@ -732,7 +732,7 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
           )}
         >
           <Parts step={step} context={context} sent={sent} />
-          {adds && <AddField call={step.at!} title={step.title} context={context} />}
+          {adds && <Fields call={step.at!} title={step.title} context={context} />}
           {step.result && (
             <span
               title={step.result}
@@ -1076,8 +1076,7 @@ function PassStrip({ passes, failed, shown, onPick }: { passes: LoopPass[]; fail
 const PASS_BUTTON =
   "flex size-5 items-center justify-center rounded border border-border text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 max-sm:size-7";
 
-function Part({ part, context, sent, removable }: { part: StepPart; context: Context; sent?: unknown; removable: boolean }) {
-  if (part.role === "label" && removable && part.property !== undefined) return <FieldName part={part} context={context} />;
+function Part({ part, context, sent }: { part: StepPart; context: Context; sent?: unknown }) {
   if (part.role === "label") return <span className="text-xs leading-5 text-muted-foreground max-sm:text-[13px] max-sm:leading-7">{part.text}</span>;
   if (part.role === "name") {
     const was = part.key !== undefined && sent !== undefined ? sentValue(sent, part.key) : undefined;
@@ -1117,18 +1116,19 @@ function Part({ part, context, sent, removable }: { part: StepPart; context: Con
 }
 
 /**
- * What the call could still send, a level at a time, and the way to take a value out
- * again. A message is walked into rather than added, so only a field somebody picked is written.
+ * Every field the call could send, a level at a time, ticked where it is written: ticking
+ * writes one and unticking takes it out. A message is walked into rather than ticked, so
+ * only a field somebody picked is written.
  */
-function AddField({ call, title, context }: { call: number; title: string; context: Context }) {
+function Fields({ call, title, context }: { call: number; title: string; context: Context }) {
   const [path, setPath] = useState<string[]>([]);
   return (
     <DropdownMenu onOpenChange={(open: boolean) => open && setPath([])}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label={`Add a field to ${title}`}
-          data-testid="step-add-field"
+          aria-label={`Fields of ${title}`}
+          data-testid="step-fields"
           className={cn(
             TOKEN,
             "border border-dashed border-muted-foreground/50 px-1 text-muted-foreground outline-none hover:border-solid hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:px-2",
@@ -1139,9 +1139,9 @@ function AddField({ call, title, context }: { call: number; title: string; conte
           <Plus className="size-3 max-sm:size-3.5" />
         </button>
       </DropdownMenuTrigger>
-      {/* The field a pick adds takes the focus, which the trigger would otherwise take back. */}
+      {/* The field a tick adds takes the focus, which the trigger would otherwise take back. */}
       <DropdownMenuContent align="start" finalFocus={false} className="max-h-[min(24rem,70vh)] min-w-[16rem] overflow-y-auto">
-        <AddFieldItems call={call} title={title} path={path} onPath={setPath} context={context} />
+        <FieldItems call={call} title={title} path={path} onPath={setPath} context={context} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -1149,7 +1149,7 @@ function AddField({ call, title, context }: { call: number; title: string; conte
 
 const MENU_HEAD = "px-2 py-1.5 text-xs text-muted-foreground max-sm:px-4 max-sm:py-2 max-sm:text-[13px]";
 
-function AddFieldItems({
+function FieldItems({
   call,
   title,
   path,
@@ -1162,67 +1162,48 @@ function AddFieldItems({
   onPath: (path: string[]) => void;
   context: Context;
 }) {
-  const fields = addableFields(context.code, context.apps, call, path);
-  const written = path.length === 0 ? writtenFields(context.code, call) : [];
+  const rows = fieldRows(context.code, context.apps, call, path);
   return (
     <>
       {path.length === 0 ? (
-        <div className={MENU_HEAD}>Add to {title}</div>
+        <div className={MENU_HEAD}>Fields of {title}</div>
       ) : (
         <DropdownMenuItem closeOnClick={false} onSelect={() => onPath(path.slice(0, -1))} className="text-muted-foreground">
           <ChevronLeft className="size-3.5" />
           <span className="font-mono text-[13px] max-sm:text-[15px]">{path.join(".")}</span>
         </DropdownMenuItem>
       )}
-      {fields.length === 0 && <div className={MENU_HEAD}>Every field is written.</div>}
-      {fields.map((field) => {
-        const walked = opens(field);
+      {rows.map((row, index) => {
+        const written = row.property !== undefined;
         return (
           <DropdownMenuItem
-            key={field.localName}
-            closeOnClick={!walked}
-            onSelect={() => (walked ? onPath([...path, field.localName]) : context.add(call, [...path, field.localName]))}
+            key={`${index}:${row.name}`}
+            role="menuitemcheckbox"
+            aria-checked={written}
+            data-testid="step-field"
+            // Taking a field out leaves the list open for the next; writing one opens its value.
+            closeOnClick={!row.walks && !written}
+            onSelect={() => {
+              if (row.walks) onPath([...path, row.name]);
+              else if (written) context.remove(row.property!);
+              else context.add(call, [...path, row.name]);
+            }}
           >
-            <span className="flex-1 truncate font-mono text-[13px] max-sm:text-[15px]">{field.localName}</span>
-            <span className="text-xs text-muted-foreground max-sm:text-[13px]">{fieldKind(field)}</span>
-            {walked && <ChevronRight className="size-3.5 text-muted-foreground" />}
+            <span
+              className={cn(
+                "flex size-3.5 items-center justify-center rounded-[4px] border max-sm:size-5 max-sm:rounded-md",
+                written ? "border-foreground bg-foreground text-background" : "border-muted-foreground/60",
+              )}
+            >
+              {written && <Check className="size-2.5 stroke-[3] max-sm:size-3.5" />}
+            </span>
+            <span className="flex-1 truncate font-mono text-[13px] max-sm:text-[15px]">{row.name}</span>
+            {row.field && <span className="text-xs text-muted-foreground max-sm:text-[13px]">{fieldKind(row.field)}</span>}
+            {row.walks && <ChevronRight className="size-3.5 text-muted-foreground" />}
           </DropdownMenuItem>
         );
       })}
-      {written.length > 0 && <DropdownMenuSeparator />}
-      {written.map((field) => (
-        <DropdownMenuItem key={field.property} variant="danger" onSelect={() => context.remove(field.property)}>
-          <span className="truncate">
-            Remove <span className="font-mono text-[13px] max-sm:text-[15px]">{field.name}</span>
-          </span>
-        </DropdownMenuItem>
-      ))}
     </>
-  );
-}
-
-/** A field's name is the way to take the field out, beside its value being the way to change it. */
-function FieldName({ part, context }: { part: StepPart; context: Context }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button
-          type="button"
-          data-testid="step-field-name"
-          className="rounded text-xs leading-5 text-muted-foreground decoration-muted-foreground/40 decoration-dotted underline-offset-4 hover:underline outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[13px] max-sm:leading-7"
-        >
-          {part.text}
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuItem variant="danger" onSelect={() => context.remove(part.property!)}>
-          <Trash2 className="size-3.5 max-sm:size-[18px]" />
-          <span className="truncate">
-            Remove <span className="font-mono text-[13px] max-sm:text-[15px]">{part.text}</span>
-          </span>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 

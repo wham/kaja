@@ -21,7 +21,7 @@ export interface StepPart {
   end?: number;
   // The request field a computed name is sent as, which is where a run says what it was.
   key?: string;
-  // Where the property a request's field is written as starts, which is what removing it takes out.
+  // Where the property a request's field is written as starts.
   property?: number;
 }
 
