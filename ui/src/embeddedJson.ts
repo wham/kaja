@@ -8,10 +8,9 @@ import { printJson } from "./payloadText";
  * and a gRPC or REST field called `payload` does the same thing. The document is
  * there, escaped, on one line, and reading it is what the pane is open for.
  *
- * So the reading is offered rather than applied, at the string itself. Nothing
- * about the call changes: the wire, the generated type and what a script gets back
- * are all still the string, on the rule `unwrapEnvelope` is under. Only the pane
- * draws the document in place of the string, and only where it is asked to.
+ * So the pane draws the document in place of the string, and the string is a chip
+ * away. Nothing about the call changes: the wire, the generated type and what a script
+ * gets back are all still the string, on the rule `unwrapEnvelope` is under.
  */
 
 // readEmbedded returns the document a string carries, or undefined when it
@@ -48,8 +47,8 @@ const MARKER = /"\\u0001(\d+)\\u0001"/g;
 
 /**
  * printEmbedded prints a payload the way `printJson` does, with each string that
- * carries a document drawn either as the string or, where its key is in `opened`,
- * as the document indented in its place. The walk goes as deep as the payload
+ * carries a document drawn as the document indented in its place or, where its
+ * key is in `closed`, as the string. The walk goes as deep as the payload
  * does, since the string is rarely at the top — an MCP result carries it two
  * levels down — but never into what it read: a document inside a document is one
  * guess built on another.
@@ -57,7 +56,7 @@ const MARKER = /"\\u0001(\d+)\\u0001"/g;
  * Each such string is swapped for a marker before printing and the marker for the
  * text after, so everything else is printed by the one printer there is.
  */
-export function printEmbedded(payload: unknown, opened: ReadonlySet<string>, prefix = ""): PrintedPayload {
+export function printEmbedded(payload: unknown, closed: ReadonlySet<string>, prefix = ""): PrintedPayload {
   const found: { key: string; sent: string; document: unknown }[] = [];
 
   const walk = (node: unknown, path: string): unknown => {
@@ -91,7 +90,7 @@ export function printEmbedded(payload: unknown, opened: ReadonlySet<string>, pre
     const { key, sent, document } = found[Number(match[1])];
     text += printed.slice(last, match.index);
     const indent = /[ ]*/.exec(printed.slice(printed.lastIndexOf("\n", match.index) + 1))![0];
-    const open = opened.has(key);
+    const open = !closed.has(key);
     const drawn = open ? printJson(document).replaceAll("\n", `\n${indent}`) : JSON.stringify(sent);
     marks.push({ key, open, from: text.length, to: text.length + drawn.length });
     text += drawn;

@@ -89,6 +89,21 @@ export function pageList(node: unknown): string | undefined {
   return plain ? keys[0] : undefined;
 }
 
+// Where the fields open when a payload is nothing but a document in a string: at the
+// document. A field beside it other than the `type` naming what it is, such as a cursor,
+// leaves the payload at its top, since a level opened for you puts it out of sight.
+export function documentPath(node: unknown): Path {
+  const path: Path = [];
+  let at = node;
+  while (isContainer(at)) {
+    const held = Object.entries(at).filter(([key, item]) => item !== undefined && key !== "type");
+    if (held.length !== 1) return [];
+    path.push(Array.isArray(at) ? 0 : held[0][0]);
+    at = held[0][1];
+  }
+  return typeof at === "string" && readEmbedded(at) !== undefined ? path : [];
+}
+
 export function fieldCount(node: unknown): number {
   if (Array.isArray(node)) return node.length;
   if (!isContainer(node)) return 0;

@@ -138,7 +138,7 @@ export function Console({
   const groups = file.groups;
   const selection = file.selection;
   const activeTab = file.tab;
-  const openedStrings = file.openedStrings;
+  const closedStrings = file.closedStrings;
   const newest = groups[groups.length - 1];
 
   const [now, setNow] = useState(Date.now());
@@ -187,7 +187,7 @@ export function Console({
 
   const onSelect = useCallback((next: RunSelection | null) => consoles.setSelection(fileId, next, Date.now()), [fileId]);
   const onTabChange = useCallback((tab: ConsoleTab) => consoles.setTab(fileId, tab, Date.now()), [fileId]);
-  const onToggleString = useCallback((key: string) => consoles.toggleOpenedString(fileId, key, Date.now()), [fileId]);
+  const onToggleString = useCallback((key: string) => consoles.toggleString(fileId, key, Date.now()), [fileId]);
   const onHide = useCallback((hide: OutputHide | undefined) => consoles.setHide(fileId, hide, Date.now()), [fileId]);
   const onStats = useCallback((open: boolean) => consoles.setStats(fileId, open, Date.now()), [fileId]);
 
@@ -392,7 +392,7 @@ export function Console({
     [selectedGroup, onSelect],
   );
 
-  const payload = { activeTab, openedStrings, onTabChange, onToggleString, onRevealVariable };
+  const payload = { activeTab, closedStrings, onTabChange, onToggleString, onRevealVariable };
   const steps = (note: React.ReactNode) =>
     script &&
     reading && (
@@ -449,7 +449,7 @@ export function Console({
       rows={rows}
       selectedItemId={selection?.itemId}
       activeTab={activeTab}
-      openedStrings={openedStrings}
+      closedStrings={closedStrings}
       selectedItem={selectedItem}
       sole={soleCall !== undefined}
       waiting={waiting !== undefined}

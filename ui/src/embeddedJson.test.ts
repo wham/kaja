@@ -24,9 +24,10 @@ test("leaves prose and half a document alone", () => {
 
 const result = { content: [{ type: "text", text: '{"issues":[{"number":220}]}' }], isError: false };
 
-// What an MCP tool that declares no output schema answers with: offered, not read.
-test("draws the string as it was sent and marks where it is", () => {
-  const printed = printEmbedded(result, new Set());
+// What an MCP tool that declares no output schema answers with, where somebody
+// asked to see it as it came.
+test("draws a closed string as it was sent and marks where it is", () => {
+  const printed = printEmbedded(result, new Set(["/content/0/text"]));
 
   expect(printed.text).toBe(printJson(result));
   expect(printed.marks).toEqual([{ key: "/content/0/text", open: false, from: expect.any(Number), to: expect.any(Number) }]);
@@ -34,8 +35,8 @@ test("draws the string as it was sent and marks where it is", () => {
   expect(printed.text.slice(mark.from, mark.to)).toBe(JSON.stringify(result.content[0].text));
 });
 
-test("opens a string it is asked to, indented where the string was", () => {
-  const printed = printEmbedded(result, new Set(["/content/0/text"]));
+test("opens a string, indented where the string was", () => {
+  const printed = printEmbedded(result, new Set());
 
   expect(printed.text).toBe(printJson({ content: [{ type: "text", text: { issues: [{ number: 220 }] } }], isError: false }));
   const [mark] = printed.marks;
@@ -43,8 +44,8 @@ test("opens a string it is asked to, indented where the string was", () => {
   expect(printed.text.slice(mark.from, mark.to)).toBe(printJson({ issues: [{ number: 220 }] }).replaceAll("\n", "\n      "));
 });
 
-test("opens one string and leaves its neighbour as it was sent", () => {
-  const printed = printEmbedded({ a: '{"x":1}', b: '{"y":2}' }, new Set(["/b"]));
+test("closes one string and leaves its neighbour open", () => {
+  const printed = printEmbedded({ a: '{"x":1}', b: '{"y":2}' }, new Set(["/a"]));
 
   expect(printed.marks.map((mark) => [mark.key, mark.open])).toEqual([
     ["/a", false],
@@ -61,7 +62,7 @@ test("marks nothing where nothing is a document", () => {
 
 // One guess is the whole of what is offered.
 test("does not read a document inside a document", () => {
-  const printed = printEmbedded({ text: '{"inner":"{\\"deeper\\":1}"}' }, new Set(["/text"]));
+  const printed = printEmbedded({ text: '{"inner":"{\\"deeper\\":1}"}' }, new Set());
 
   expect(printed.marks.map((mark) => mark.key)).toEqual(["/text"]);
   expect(printed.text).toContain('"inner": "{\\"deeper\\":1}"');
@@ -83,5 +84,5 @@ test("reads the document a generated message carries", () => {
     content: [content.create({ type: "text", text: '{"tag_name":"0.15.0"}' })],
   });
 
-  expect(printEmbedded(message, new Set(["/content/0/text"])).text).toContain('"tag_name": "0.15.0"');
+  expect(printEmbedded(message, new Set()).text).toContain('"tag_name": "0.15.0"');
 });

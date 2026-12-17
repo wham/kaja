@@ -70,15 +70,12 @@ import {
   TableView,
 } from "./tableView";
 import { ConsoleItem, ConsoleTab, FailureNotice, isScriptError, itemStatus, printedLevel, RunGroup, StreamEntry } from "./runs";
-import { CallPayload, CallRow, LogRow } from "./RunLog";
+import { CallPayloadBox, CallRow, LogRow } from "./RunLog";
 import { callDurationMs, callLabel } from "./kaja";
 import { exclusionNote, StatTiles, TileCell } from "./Stats";
 import { formatErrorRate, formatMs, formatRps } from "./statsChart";
 import { Log, LogLevel } from "./server/api";
 
-// A call opened where it sits in the stream is read in a box of its own, so the
-// document under it does not move as its payload is walked.
-export const STREAM_PAYLOAD_HEIGHT = 320;
 // How long a block a step asked for stays outlined.
 export const REVEAL_LIT_MS = 1200;
 
@@ -133,7 +130,7 @@ interface CanvasProps {
 
 export interface CallPayloadProps {
   activeTab: ConsoleTab;
-  openedStrings: ReadonlySet<string>;
+  closedStrings: ReadonlySet<string>;
   onTabChange: (tab: ConsoleTab) => void;
   onToggleString: (key: string) => void;
   onRevealVariable: (name: string) => void;
@@ -330,8 +327,8 @@ export function Canvas({
                       inPlace
                     />
                     {row.item.id === open && (
-                      <div className="flex flex-col border-y border-border bg-background" style={{ height: STREAM_PAYLOAD_HEIGHT }}>
-                        <CallPayload item={row.item} {...payload} />
+                      <div className="border-y border-border bg-background">
+                        <CallPayloadBox item={row.item} {...payload} />
                       </div>
                     )}
                   </div>

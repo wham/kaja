@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { copyableText, fields, MAX_FIELDS, nodeAt, objectLabel, pageList, readValue, sentAt } from "./payloadRows";
+import { copyableText, documentPath, fields, MAX_FIELDS, nodeAt, objectLabel, pageList, readValue, sentAt } from "./payloadRows";
 
 describe("fields", () => {
   it("keeps the order the payload holds and skips what it left unset", () => {
@@ -115,4 +115,19 @@ it("reads a string carrying a document as the document it carries", () => {
   expect(sentAt(result, ["content", 0, "text"])).toBe(result.content[0].text);
   expect(sentAt(result, ["content", 0])).toBeUndefined();
   expect(readValue("123")).toEqual({ kind: "text", text: "123" });
+});
+
+describe("documentPath", () => {
+  it("finds the document a payload is nothing but", () => {
+    expect(documentPath({ content: [{ type: "text", text: '{"a":1}' }] })).toEqual(["content", 0, "text"]);
+    expect(documentPath({ payload: "[1]" })).toEqual(["payload"]);
+  });
+
+  it("stays at the top where anything else would be put out of sight", () => {
+    expect(documentPath({ data: '{"a":1}', nextCursor: "x" })).toEqual([]);
+    expect(documentPath({ content: [{ text: '{"a":1}' }, { text: '{"b":2}' }] })).toEqual([]);
+    expect(documentPath({ content: [{ type: "text", text: "Nothing to report." }] })).toEqual([]);
+    expect(documentPath({ a: { b: 1 } })).toEqual([]);
+    expect(documentPath(undefined)).toEqual([]);
+  });
 });

@@ -35,6 +35,9 @@ export const codeTheme = EditorView.theme({
   ".cm-refused-line": { backgroundColor: "color-mix(in oklch, var(--destructive) 10%, transparent)" },
   ".cm-gutterElement.cm-refused-line-number": { color: "var(--destructive)" },
   ".cm-foldGutter .cm-gutterElement": { padding: "0 4px", cursor: "pointer" },
+  // One row tall, so it is level with the first row of a line that wraps.
+  ".cm-fold-open, .cm-fold-closed": { display: "flex", alignItems: "center", height: "1.5em" },
+  ".cm-fold-open svg": { transform: "rotate(90deg)" },
   // A fold that can be made is offered where the pointer is; one that was made stays.
   ".cm-fold-open": { opacity: "0", transition: "opacity 0.15s" },
   ".cm-gutters:hover .cm-fold-open": { opacity: "1" },
@@ -131,7 +134,9 @@ export const codeTheme = EditorView.theme({
 export function foldMarker(open: boolean): HTMLElement {
   const marker = document.createElement("span");
   marker.className = open ? "cm-fold-open" : "cm-fold-closed";
-  marker.textContent = open ? "⌄" : "›";
+  // Drawn rather than typed: a font sets ⌄ and › at heights of their own.
+  marker.innerHTML =
+    '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>';
   return marker;
 }
 

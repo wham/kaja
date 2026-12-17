@@ -1,4 +1,4 @@
-import { AppWindow, ArrowDown, Check, ChevronLeft, ChevronRight, CodeXml, Copy, FoldVertical, UnfoldVertical } from "lucide-react";
+import { AppWindow, ArrowDown, Check, ChevronLeft, ChevronRight, CodeXml, Copy } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { barFraction, callErrorCode, dotClass, exchangeStatus, formatBytes, formatDuration, payloadBytes, statusClass, StatusTone } from "./callFormat";
 import { formatClockTime, formatElapsed } from "./callTime";
@@ -9,12 +9,12 @@ import { EmbeddedMark, printEmbedded } from "./embeddedJson";
 import { fetchRequestLine, htmlDocument, renderableHtml } from "./fetchCall";
 import { splitRequestLine } from "./requestLine";
 import { unwrapEnvelope } from "./httpEnvelope";
-import { JsonViewer, JsonViewerHandle } from "./JsonViewer";
+import { JsonViewer } from "./JsonViewer";
 import { callDurationMs, callLabel, MethodCall } from "./kaja";
 import { ArchivedPayload, readArchivedPayload } from "./payloadArchive";
 import { PayloadFields } from "./PayloadFields";
-import { isContainer, nodeAt, Path } from "./payloadRows";
-import { printJson } from "./payloadText";
+import { documentPath, isContainer, nodeAt, Path } from "./payloadRows";
+import { printJson, runsPast } from "./payloadText";
 import { callStatus, ConsoleItem, ConsoleTab, itemStatus, LogFloor, printedLevel, RunGroup, RunStatus } from "./runs";
 import { useShortcutLabel } from "./shortcuts";
 import { getPersistedValue, setPersistedValue } from "./storage";
@@ -56,8 +56,8 @@ interface RunLogProps {
   rows: ConsoleItem[];
   selectedItemId?: string;
   activeTab: ConsoleTab;
-  // Whether the payload pane reads the documents its strings carry.
-  openedStrings: ReadonlySet<string>;
+  // The strings carrying a document that are drawn as they were sent.
+  closedStrings: ReadonlySet<string>;
   selectedItem?: ConsoleItem;
   // The run's only call, which the console header names instead of a row.
   sole: boolean;
@@ -93,7 +93,7 @@ export const RunLog = memo(function RunLog({
   rows,
   selectedItemId,
   activeTab,
-  openedStrings,
+  closedStrings,
   selectedItem,
   sole,
   waiting,
@@ -290,7 +290,7 @@ export const RunLog = memo(function RunLog({
             key={selectedItem.id}
             item={selectedItem}
             activeTab={activeTab}
-            openedStrings={openedStrings}
+            closedStrings={closedStrings}
             onTabChange={onTabChange}
             onToggleString={onToggleString}
             onRevealVariable={onRevealVariable}
@@ -299,7 +299,7 @@ export const RunLog = memo(function RunLog({
           <PayloadPane
             methodCall={selectedItem.call}
             activeTab={activeTab}
-            openedStrings={openedStrings}
+            closedStrings={closedStrings}
             onTabChange={onTabChange}
             onToggleString={onToggleString}
             onRevealVariable={onRevealVariable}
@@ -359,6 +359,27 @@ const ShelvedPayloadPane = function ({ item, ...pane }: { item: ConsoleItem } & 
 export function CallPayload({ item, ...pane }: { item: ConsoleItem } & Omit<PayloadPaneProps, "methodCall">) {
   if (item.payloadsDropped) return <ShelvedPayloadPane key={item.id} item={item} {...pane} />;
   return <PayloadPane methodCall={item.call!} {...pane} />;
+}
+
+const SHORT_BOX = 240;
+const TALL_BOX = 440;
+// What the short box shows of a payload without scrolling.
+const SHORT_BOX_LINES = 9;
+
+/**
+ * A call opened on a page. One of two heights, so a few lines don't stand in a box made
+ * for a page of them, and it only ever grows, so what is under it holds still while the
+ * tabs and the calls in it are gone through.
+ */
+export function CallPayloadBox({ header, ...payload }: { header?: React.ReactNode } & React.ComponentProps<typeof CallPayload>) {
+  const [tall, setTall] = useState(false);
+  const grow = useCallback(() => setTall(true), []);
+  return (
+    <div data-testid="call-box" className="flex flex-col" style={{ height: tall ? TALL_BOX : SHORT_BOX }}>
+      {header}
+      <CallPayload key={payload.item.id} {...payload} onLong={tall ? undefined : grow} />
+    </div>
+  );
 }
 
 // A payload that is not there any more, and why. Expiry is only bearable when it is
@@ -675,21 +696,23 @@ export const CallRow = memo(function CallRow({
 interface PayloadPaneProps {
   methodCall: MethodCall;
   activeTab: ConsoleTab;
-  openedStrings: ReadonlySet<string>;
+  closedStrings: ReadonlySet<string>;
   onTabChange: (tab: ConsoleTab) => void;
   onToggleString: (key: string) => void;
   onRevealVariable: (name: string) => void;
+  // Told that the request or the response needs the taller box. Left out where nothing asks.
+  onLong?: () => void;
 }
 
-// What the pane draws, and whether there is a document in it to read. The two are
-// one walk: the toggle exists exactly when the reading changes something, so what
-// it would draw is also what says whether to offer it.
+// What the pane draws, and the documents in it that can be drawn as they were sent.
 interface PanePayload {
   content?: unknown;
   // What the JSON viewer draws: the payload printed, with each string carrying a
   // document marked where it is.
   rawText: string;
   marks: EmbeddedMark[];
+  // The payload printed as the API sent it, which is what is copied whatever is drawn.
+  sent: () => string;
   // Text rather than a payload to walk: a stream's messages, or a fetched file.
   text?: boolean;
   // Measured before the reading, because how big the answer was is a fact about the
@@ -697,11 +720,11 @@ interface PanePayload {
   bytes?: number;
 }
 
-const NONE_OPENED: ReadonlySet<string> = new Set();
+const NONE_CLOSED: ReadonlySet<string> = new Set();
 
-function readPayload(value: unknown, opened: ReadonlySet<string>, root: string): PanePayload {
-  const printed = printEmbedded(value, opened, root);
-  return { content: value, rawText: printed.text, marks: printed.marks, bytes: payloadBytes(value) };
+function readPayload(value: unknown, closed: ReadonlySet<string>, root: string): PanePayload {
+  const printed = printEmbedded(value, closed, root);
+  return { content: value, rawText: printed.text, marks: printed.marks, sent: () => printJson(value), bytes: payloadBytes(value) };
 }
 
 // Whether anything has come back. A stream sets `output` on every message, so the
@@ -716,60 +739,55 @@ function hasResponse(methodCall: MethodCall): boolean {
  * failure is the body the API sent, a stream is its messages one after another, and
  * anything else is the message with whatever encoding carried it taken off.
  */
-function responsePayload(methodCall: MethodCall, opened: ReadonlySet<string>): PanePayload {
-  const payload = messagePayload(methodCall, opened);
+function responsePayload(methodCall: MethodCall, closed: ReadonlySet<string>): PanePayload {
+  const payload = messagePayload(methodCall, closed);
   if (!methodCall.http) return payload;
   // A fetch's text is the file it fetched, so it is drawn as that text rather than as a
   // JSON string of it, and its size is what came off the wire rather than the length
   // of what the log made of it.
-  if (typeof payload.content === "string")
-    return { ...payload, rawText: payload.content, marks: [], text: true, bytes: methodCall.http.bytes ?? payload.bytes };
+  const file = payload.content;
+  if (typeof file === "string") return { ...payload, rawText: file, marks: [], sent: () => file, text: true, bytes: methodCall.http.bytes ?? payload.bytes };
   return { ...payload, bytes: methodCall.http.bytes ?? payload.bytes };
 }
 
-function messagePayload(methodCall: MethodCall, opened: ReadonlySet<string>): PanePayload {
-  if (methodCall.error !== undefined) return readPayload(unwrapFailure(methodCall.error), opened, "response");
+function messagePayload(methodCall: MethodCall, closed: ReadonlySet<string>): PanePayload {
+  if (methodCall.error !== undefined) return readPayload(unwrapFailure(methodCall.error), closed, "response");
   if (methodCall.streamOutputs !== undefined) {
     const sent: string[] = [];
     const marks: EmbeddedMark[] = [];
     let rawText = "";
     methodCall.streamOutputs.forEach((message, index) => {
       const value = unwrapEnvelope(methodCall.outputType, message);
-      const printed = printEmbedded(value, opened, `response/${index}`);
+      const printed = printEmbedded(value, closed, `response/${index}`);
       if (index > 0) rawText += "\n\n";
       marks.push(...printed.marks.map((mark) => ({ ...mark, from: mark.from + rawText.length, to: mark.to + rawText.length })));
       rawText += printed.text;
       sent.push(JSON.stringify(value, null, 2));
     });
-    return { rawText, marks, text: true, bytes: payloadBytes(undefined, sent.join("\n\n")) };
+    return { rawText, marks, sent: () => sent.join("\n\n"), text: true, bytes: payloadBytes(undefined, sent.join("\n\n")) };
   }
-  return readPayload(unwrapEnvelope(methodCall.outputType, methodCall.output), opened, "response");
+  return readPayload(unwrapEnvelope(methodCall.outputType, methodCall.output), closed, "response");
 }
 
-const PayloadPane = function ({ methodCall, activeTab, openedStrings, onTabChange, onToggleString, onRevealVariable }: PayloadPaneProps) {
-  const jsonViewerRef = useRef<JsonViewerHandle | null>(null);
+const PayloadPane = function ({ methodCall, activeTab, closedStrings, onTabChange, onToggleString, onRevealVariable, onLong }: PayloadPaneProps) {
   const [copied, setCopied] = useState(false);
   const phone = useMediaQuery(PHONE_QUERY);
   // A phone reads the payload as fields, a level at a time; the JSON is a tap away.
   const [rawJson, setRawJson] = useState(() => getPersistedValue<boolean>("payloadRawJson") ?? false);
   const [rendered, setRendered] = useState(false);
-  const [path, setPath] = useState<Path>([]);
+  // Unset until somebody walks the fields, and read off the payload until then.
+  const [path, setPath] = useState<Path>();
   const answered = hasResponse(methodCall);
   const hasError = methodCall.error !== undefined;
-  // Fold, unfold and copy act on the JSON viewer, so they exist exactly when it
-  // does — not over the headers table, not while a response is still coming.
+  // Copy acts on the payload, so it exists exactly when one is drawn — not over the
+  // headers table, not while a response is still coming.
   const showsJson = activeTab !== "headers" && !(activeTab === "response" && !answered);
   // A fetch carries the verb it was written with; a call kaja carried states its
   // request line beside the headers it went out with instead.
   const requestLine = methodCall.http ? fetchRequestLine(methodCall.http.method, methodCall.http.url) : undefined;
 
   const copy = async () => {
-    const copiedText =
-      page !== undefined
-        ? await copyText(page)
-        : readsFields
-          ? await copyText(printJson(nodeAt(content, levelPath)))
-          : await jsonViewerRef.current?.copyToClipboard();
+    const copiedText = page !== undefined ? await copyText(page) : readsFields ? await copyText(printJson(nodeAt(content, levelPath))) : await copyText(sent());
     if (!copiedText) return;
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
@@ -785,20 +803,36 @@ const PayloadPane = function ({ methodCall, activeTab, openedStrings, onTabChang
 
   // The call is mutated in place as it settles, so what it is read against is the
   // fields that move with it rather than the object alone.
-  const { content, rawText, marks, text, bytes } = useMemo(
-    () => (activeTab === "request" ? readPayload(methodCall.input, openedStrings, "request") : responsePayload(methodCall, openedStrings)),
+  const { content, rawText, marks, sent, text, bytes } = useMemo(
+    () => (activeTab === "request" ? readPayload(methodCall.input, closedStrings, "request") : responsePayload(methodCall, closedStrings)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [methodCall, methodCall.input, methodCall.output, methodCall.error, methodCall.streamOutputs?.length, methodCall.streamComplete, activeTab, openedStrings],
+    [methodCall, methodCall.input, methodCall.output, methodCall.error, methodCall.streamOutputs?.length, methodCall.streamComplete, activeTab, closedStrings],
   );
+
+  // Asked of the request and the response together, so moving between the tabs never
+  // changes it, and with every document open, so neither does a chip.
+  const asks = onLong !== undefined;
+  const long = useMemo(
+    () =>
+      asks &&
+      [readPayload(methodCall.input, NONE_CLOSED, "request"), responsePayload(methodCall, NONE_CLOSED)].some((payload) =>
+        runsPast(payload.rawText, SHORT_BOX_LINES, phone ? 40 : 100),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [asks, phone, methodCall, methodCall.input, methodCall.output, methodCall.error, methodCall.streamOutputs?.length, methodCall.streamComplete],
+  );
+  useLayoutEffect(() => {
+    if (long) onLong?.();
+  }, [long, onLong]);
 
   // A stream is printed as its messages one after another, which is text rather than
   // a payload to walk.
   const readsFields = phone && !rawJson && !text;
   const html = activeTab === "response" && methodCall.http ? htmlDocument(content, methodCall.responseHeaders?.["content-type"]) : undefined;
   const page = rendered ? html : undefined;
-  useEffect(() => setPath([]), [methodCall.id, activeTab]);
+  useEffect(() => setPath(undefined), [methodCall.id, activeTab]);
   // A level the payload no longer has, a new message having moved it, falls back to the nearest one it still has.
-  let levelPath = path;
+  let levelPath = path ?? documentPath(content);
   while (levelPath.length > 0 && !isContainer(nodeAt(content, levelPath))) levelPath = levelPath.slice(0, -1);
 
   return (
@@ -812,7 +846,7 @@ const PayloadPane = function ({ methodCall, activeTab, openedStrings, onTabChang
         {activeTab !== "headers" && !phone && <ResponseSummary methodCall={methodCall} bytes={bytes} sizeOnly={activeTab === "request"} />}
         {showsJson && (
           <div className="flex shrink-0 items-center gap-1 max-sm:ml-auto">
-            {/* First in the cluster, because it decides what the other three act
+            {/* First in the cluster, because it decides what Copy acts
                 on. Absent where there is no document to read, so the button
                 appearing is how you find out there is one. */}
             {html !== undefined && (
@@ -838,27 +872,6 @@ const PayloadPane = function ({ methodCall, activeTab, openedStrings, onTabChang
                 }}
               />
             )}
-            {/* Folding is a desktop gesture; on a phone it would push Copy off the row. */}
-            {!phone && page === undefined && (
-              <>
-                <IconButton
-                  icon={FoldVertical}
-                  aria-label="Fold all"
-                  variant="ghost"
-                  size="sm"
-                  className={utilityButtonClass}
-                  onClick={() => jsonViewerRef.current?.foldAll()}
-                />
-                <IconButton
-                  icon={UnfoldVertical}
-                  aria-label="Unfold all"
-                  variant="ghost"
-                  size="sm"
-                  className={utilityButtonClass}
-                  onClick={() => jsonViewerRef.current?.unfoldAll()}
-                />
-              </>
-            )}
             <IconButton icon={copied ? Check : Copy} aria-label="Copy JSON" variant="ghost" size="sm" className={utilityButtonClass} onClick={copy} />
           </div>
         )}
@@ -882,15 +895,7 @@ const PayloadPane = function ({ methodCall, activeTab, openedStrings, onTabChang
           ) : readsFields ? (
             <PayloadFields key={`${methodCall.id}:${activeTab}`} value={content} root={activeTab} path={levelPath} onPathChange={setPath} />
           ) : (
-            <JsonViewer
-              ref={jsonViewerRef}
-              value={content}
-              rawText={rawText}
-              marks={marks}
-              onToggleMark={onToggleString}
-              payload={`${methodCall.id}:${activeTab}`}
-              wrap={phone}
-            />
+            <JsonViewer rawText={rawText} marks={marks} onToggleMark={onToggleString} payload={`${methodCall.id}:${activeTab}`} focusable={!phone} />
           )}
         </>
       )}
@@ -1021,7 +1026,7 @@ const HeadersContent = function ({ methodCall }: HeadersContentProps) {
   const requestHeaders = hasUpstream ? upstreamRequestHeaders : methodCall.requestHeaders || {};
   const responseHeaders = hasUpstream ? upstreamResponseHeaders : methodCall.responseHeaders || {};
   const { bytes } = useMemo(
-    () => responsePayload(methodCall, NONE_OPENED),
+    () => responsePayload(methodCall, NONE_CLOSED),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [methodCall, methodCall.output, methodCall.error, methodCall.streamOutputs?.length, methodCall.streamComplete],
   );
