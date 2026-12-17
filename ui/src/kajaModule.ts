@@ -458,7 +458,12 @@ export declare const kaja: {
   /**
    * Write a line onto the run's canvas.
    *
-   *   kaja.text(\`Reconciling \${accounts.length} accounts\`);
+   *   kaja.text(\`Reconciling **\${accounts.length}** accounts\`);
+   *
+   * Inline Markdown is drawn: \`code\`, **bold**, *italic* and [links](https://…),
+   * and a backslash in front of a mark writes it plain. Nothing else of Markdown is:
+   * a heading or a list stays the characters it was written with, a snippet is
+   * kaja.code and a table is kaja.table.
    */
   text(text: string): void;
   /**

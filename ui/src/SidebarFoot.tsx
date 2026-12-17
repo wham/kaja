@@ -1,7 +1,7 @@
 import { memo, useState, type ReactNode } from "react";
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { CircleHelp, ExternalLink, GitBranch, Keyboard, Minus, Moon, Plus, Settings, Sun, X } from "lucide-react";
-import { isWailsEnvironment, openInBrowser } from "./wails";
+import { openExternal } from "./wails";
 import { ErrorStatus } from "./ErrorStatus";
 import { Popover, PopoverContent, PopoverTrigger } from "./components/popover";
 import { SegmentedControl } from "./components/segmented-control";
@@ -32,11 +32,6 @@ interface SidebarFootProps {
 }
 
 const FEEDBACK_URL = "https://github.com/wham/kaja/issues/new?template=feedback.yml";
-
-function openExternal(url: string) {
-  if (isWailsEnvironment()) openInBrowser(url);
-  else window.open(url, "_blank", "noopener,noreferrer");
-}
 
 /**
  * The window's own settings, floating over the bottom of the sidebar rather than taking

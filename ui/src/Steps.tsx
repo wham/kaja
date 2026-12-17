@@ -27,6 +27,7 @@ import { PLAIN_TEXT } from "./components/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./components/dropdown-menu";
 import { Spinner } from "./components/spinner";
 import { freshReveal, Reveal } from "./consoles";
+import { InlineText } from "./InlineText";
 import { callDurationMs } from "./kaja";
 import { methodTag } from "./phone";
 import { addableFields, addField, callsTakingFields, fieldKind, opens, removeField, writtenFields } from "./requestFields";
@@ -475,8 +476,13 @@ function StepRow({ step, context }: { step: Step; context: Context }) {
     }
   };
 
+  const isText = step.kind === "draw" && step.title === "Text";
   return (
-    <div data-step={step.kind} className={cn("flex min-w-0 flex-col gap-2", step.kind === "draw" && step.title === "Text" && "mt-3 first:mt-0")}>
+    <div
+      data-step={step.kind}
+      data-text={isText || undefined}
+      className={cn("flex min-w-0 flex-col gap-2", isText && "mb-1 mt-[18px] first:mt-0 [[data-text]+&]:mt-0")}
+    >
       {body()}
       {made.stopped && <Stopped item={made.stopped} onShowCode={() => context.onShowCode(step.from)} />}
     </div>
@@ -797,13 +803,18 @@ function Drawn({ item, context }: { item: ConsoleItem; context: Context }) {
         context.lit === item.id ? "outline-ring" : "outline-transparent",
       )}
     >
-      {item.block!.kind === "text" ? <div className={TEXT}>{item.block!.text}</div> : <Canvas.Block id={item.id} block={item.block!} {...context.blocks} />}
+      {item.block!.kind === "text" ? (
+        <div className={TEXT}>
+          <InlineText text={item.block!.text} />
+        </div>
+      ) : (
+        <Canvas.Block id={item.id} block={item.block!} {...context.blocks} />
+      )}
     </div>
   );
 }
 
-const TEXT =
-  "max-w-[72ch] whitespace-pre-wrap break-words font-sans text-[14.5px] font-medium leading-[21px] text-foreground max-sm:text-base max-sm:leading-6";
+const TEXT = "max-w-[72ch] whitespace-pre-wrap break-words font-sans text-[14.5px] leading-[22px] text-foreground/85 max-sm:text-base max-sm:leading-6";
 
 /** A step that draws: what it drew once it has, and what it will draw until then. */
 function DrawnStep({ step, blocks, context, dim }: { step: Step; blocks: ConsoleItem[]; context: Context; dim: boolean }) {
@@ -869,17 +880,21 @@ function VerbLine({ verb, name, children }: { verb: string; name: React.ReactNod
   );
 }
 
+// An expression in a text is one private-use character until a run, so a mark around it still closes.
+const SLOT = 0xe000;
+
 /** A step before it has made anything, which is not one that is loading. */
 function Blank({ step, context }: { step: Step; context: Context }) {
   if (step.title === "Text") {
     return (
       <div className={TEXT}>
-        {step.parts.map((part, index) => (
-          <Fragment key={index}>
-            {index > 0 && " "}
-            {part.role === "label" ? part.text : <span className="font-mono text-xs font-normal text-muted-foreground">{part.text}</span>}
-          </Fragment>
-        ))}
+        <InlineText
+          text={step.parts.map((part, index) => (part.role === "label" ? part.text : String.fromCharCode(SLOT + index))).join("")}
+          slot={(character) => {
+            const part = step.parts[character.charCodeAt(0) - SLOT];
+            return part && <span className="font-mono text-xs font-normal text-muted-foreground">{part.text}</span>;
+          }}
+        />
       </div>
     );
   }

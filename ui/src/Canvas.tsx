@@ -46,6 +46,7 @@ import { barFraction, callErrorCode, formatBytes, formatDuration } from "./callF
 import { copyText } from "./clipboard";
 import { readInstant, timeAgo } from "./cellTime";
 import { cn } from "./cn";
+import { InlineText } from "./InlineText";
 import { PHONE_QUERY } from "./phone";
 import { useAnswerFollow } from "./useAnswerFollow";
 import { useMediaQuery } from "./useMediaQuery";
@@ -560,7 +561,7 @@ Canvas.Perf = function ({ block, onOpenStats }: { block: PerfBlock; onOpenStats?
 Canvas.Text = function ({ block, fullScreen }: { block: TextBlock; fullScreen?: boolean }) {
   return (
     <div className="whitespace-pre-wrap break-words leading-relaxed text-foreground" style={{ maxWidth: fullScreen ? "100ch" : "80ch" }}>
-      {block.text}
+      <InlineText text={block.text} />
     </div>
   );
 };

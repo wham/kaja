@@ -385,7 +385,8 @@ editor itself is checked against, with this workspace's own variable names in it
 What each member is for:
 
 - `kaja.text(text)`, `kaja.code(code, language?)` — draw a line or a snippet on
-  the canvas.
+  the canvas. A text takes inline Markdown (code, bold, italic, links) and no
+  headings, lists or fences.
 - `kaja.table(rows, columns?, options?)` — draw a table: each item turned into a
   row by `columns`, whose keys are the column names. Without rows it hands back a
   handle that rows are added to and rewritten through; a cell can be a promise the

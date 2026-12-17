@@ -542,7 +542,7 @@ function templateParts(node: Node, reading: Reading): StepPart[] {
   }
   const parts: StepPart[] = [];
   node.quasis.forEach((quasi, index) => {
-    const written = (quasi.value.cooked ?? quasi.value.raw).trim();
+    const written = quasi.value.cooked ?? quasi.value.raw;
     if (written !== "") parts.push({ role: "label", text: written });
     const expression = node.expressions[index];
     if (expression) parts.push({ role: "name", text: short(text(expression, reading)) });

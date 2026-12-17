@@ -43,6 +43,7 @@ import { Splitter } from "./Splitter";
 import { answerPlaceholder, answerProblem, normalizeAnswer } from "./ask";
 import { ApproveBlock, ApproveGesture, AskBlock, Block, blockLabel, CellRun, CellStatus, TableBlock } from "./blocks";
 import { fetchRequestLine } from "./fetchCall";
+import { plainText } from "./inlineMarkdown";
 import { ApprovalRejectedError, ApproveDecision, AskCancelledError, callDurationMs, Kaja, KajaHost, MethodCall, StepRef } from "./kaja";
 import { CellRef, TableView } from "./tableView";
 import { appType, buildApp, getAppType, parameterKey } from "./appTypes";
@@ -3671,7 +3672,8 @@ function toBlockLog(block: Block) {
   return {
     kind: block.kind,
     label: blockLabel(block),
-    text: block.kind === "text" ? block.text : undefined,
+    // Siri says this aloud.
+    text: block.kind === "text" ? plainText(block.text) : undefined,
     columns: table?.columns,
     rows: table?.rows.length,
     // An agent has nobody to press Next, so it is told the rows are a page rather
