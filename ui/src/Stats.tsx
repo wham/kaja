@@ -66,7 +66,7 @@ export function Stats({ group }: StatsProps) {
     return () => observer.disconnect();
   }, []);
 
-  // A phone, or the pane beside the steps.
+  // A phone, or the pane beside the canvas.
   const narrow = width > 0 && width <= 560;
   const slots = slotsFor(width);
   const bars = barsFor(width);

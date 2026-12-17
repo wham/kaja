@@ -77,9 +77,9 @@ export interface RunLogProps {
   onTabChange: (tab: ConsoleTab) => void;
   onToggleString: (key: string) => void;
   onShowLogs: () => void;
-  onGoToOutput?: () => void;
-  // Absent where the picked row has no step, or the steps stand beside the log.
-  onShowInSteps?: () => void;
+  onGoToCanvas?: () => void;
+  // Absent where the picked row has no step, or the canvas stands beside the log.
+  onShowOnCanvas?: () => void;
   // A call walked into on a phone, held above the log because what is over it makes way.
   opened: boolean;
   onOpenedChange: (opened: boolean) => void;
@@ -113,8 +113,8 @@ export const RunLog = memo(function RunLog({
   onTabChange,
   onToggleString,
   onShowLogs,
-  onGoToOutput,
-  onShowInSteps,
+  onGoToCanvas,
+  onShowOnCanvas,
   opened,
   onOpenedChange: setOpened,
   onRevealVariable,
@@ -140,7 +140,7 @@ export const RunLog = memo(function RunLog({
   const [window, setWindow] = useState({ top: 0, height: 0 });
   // After the effect that closes the level for a new run, so a call asked for stays open.
   useEffect(() => {
-    const itemId = freshReveal(revealed, "calls");
+    const itemId = freshReveal(revealed, "log");
     if (itemId === undefined) return;
     setOpened(true);
     const element = scrollRef.current;
@@ -284,19 +284,19 @@ export const RunLog = memo(function RunLog({
           tailing={tailing}
           onFollow={() => onTailingChange(true)}
           onShowLogs={onShowLogs}
-          onGoToOutput={onGoToOutput}
+          onGoToCanvas={onGoToCanvas}
         />
       )}
 
-      {onShowInSteps && !listOnly && (
+      {onShowOnCanvas && !listOnly && (
         <button
           type="button"
-          data-testid="console-show-in-steps"
-          onClick={onShowInSteps}
+          data-testid="console-show-on-canvas"
+          onClick={onShowOnCanvas}
           className="flex h-8 shrink-0 items-center gap-2 border-t border-border px-3 text-left text-xs text-foreground outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:h-11 max-sm:border-t-0 max-sm:px-4 max-sm:text-[15px]"
         >
           <CornerUpLeft className="size-3.5 shrink-0 text-muted-foreground max-sm:size-4" />
-          Show in steps
+          Show on canvas
         </button>
       )}
 
@@ -511,7 +511,7 @@ interface TailBarProps {
   tailing: boolean;
   onFollow: () => void;
   onShowLogs: () => void;
-  onGoToOutput?: () => void;
+  onGoToCanvas?: () => void;
 }
 
 /**
@@ -532,7 +532,7 @@ const TailBar = function ({
   tailing,
   onFollow,
   onShowLogs,
-  onGoToOutput,
+  onGoToCanvas,
 }: TailBarProps) {
   if (!waiting && !scriptFailed && !running && rowsBelow <= 0 && dropped === 0 && hiddenLines === 0 && tailing) return null;
 
@@ -590,14 +590,14 @@ const TailBar = function ({
             Latest
           </button>
         )}
-        {onGoToOutput && (state === "waiting" || state === "failed") && (
+        {onGoToCanvas && (state === "waiting" || state === "failed") && (
           <button
             type="button"
             className={cn(
               "rounded-full border px-2 py-0.5 text-xs",
               state === "waiting" ? "border-amber-500 text-amber-600 dark:text-amber-400" : "border-destructive text-destructive",
             )}
-            onClick={onGoToOutput}
+            onClick={onGoToCanvas}
           >
             {state === "waiting" ? "Answer" : "Show error"}
           </button>
@@ -712,13 +712,16 @@ export const CallRow = memo(function CallRow({
   );
 });
 
-interface PayloadPaneProps {
-  methodCall: MethodCall;
+export interface CallPayloadProps {
   activeTab: ConsoleTab;
   closedStrings: ReadonlySet<string>;
   onTabChange: (tab: ConsoleTab) => void;
   onToggleString: (key: string) => void;
   onRevealVariable: (name: string) => void;
+}
+
+interface PayloadPaneProps extends CallPayloadProps {
+  methodCall: MethodCall;
   // Told that the request or the response needs the taller box. Left out where nothing asks.
   onLong?: () => void;
 }
