@@ -5,7 +5,7 @@ import { PhoneFrame } from "./PhoneFrame";
 import { ScriptPane } from "./ScriptPane";
 import { Pane, showPane, useScriptPanes } from "./scriptView";
 import { PaneGrid } from "./Panes";
-import { StepsScript } from "./Steps";
+import { CanvasScript } from "./Canvas";
 import { PhoneSidebar } from "./PhoneSidebar";
 import { Dialog } from "./components/dialog";
 import { Button } from "./components/button";
@@ -156,7 +156,7 @@ function persistedDrafts(): Draft[] {
 // No label a script writes starts with NUL, so this item is never mistaken for a choice.
 const OTHER_CHOICE = "\u0000other";
 
-const RUN_ONLY: readonly Pane[] = ["steps"];
+const RUN_ONLY: readonly Pane[] = ["canvas"];
 
 const subscribeConsoleFlags = (notify: () => void) => consoles.subscribeFlags(notify);
 const consoleFlagsVersion = () => consoles.flagsVersion();
@@ -2813,7 +2813,7 @@ export function App() {
   const otherBodies = bodies.filter((view) => !isEditorView(view));
 
   const isReadOnly = (view: View) => (view.type === "script" && !canWriteFiles) || (view.type === "draft" && agentViewName(view.draftId) !== undefined);
-  const stepsScript: StepsScript | undefined = currentIsEditor
+  const canvasScript: CanvasScript | undefined = currentIsEditor
     ? {
         buffer: currentView.buffer,
         apps,
@@ -3127,7 +3127,7 @@ export function App() {
             onScript={phoneScriptView !== undefined && phoneScriptView.id === currentView?.id}
             editor={<div className="flex min-h-0 flex-1 flex-col">{editorBodies.map((view) => bodyOf(view, phoneScriptView?.id))}</div>}
             console={
-              stepsScript && (
+              canvasScript && (
                 <Console
                   fileId={currentFileId}
                   onAnswer={onAnswerAsk}
@@ -3144,7 +3144,7 @@ export function App() {
                   onPresented={() => setPresent(undefined)}
                   phone
                   panes={panes}
-                  script={stepsScript}
+                  script={canvasScript}
                 />
               )
             }
@@ -3208,7 +3208,7 @@ export function App() {
                 >
                   {bodies.map((view) => bodyOf(view))}
                 </div>
-                {stepsScript && (
+                {canvasScript && (
                   <Console
                     fileId={currentFileId}
                     reserveTrafficLights={isDesktopMac}
@@ -3225,7 +3225,7 @@ export function App() {
                     present={present}
                     onPresented={() => setPresent(undefined)}
                     runControl={runButton}
-                    script={stepsScript}
+                    script={canvasScript}
                     panes={panes}
                     screen={screen}
                     onScreen={setScreen}

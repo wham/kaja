@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { hasSteps, opensOnSteps, readSteps, Step, stepHint } from "./scriptSteps";
+import { hasSteps, opensOnCanvas, readSteps, Step, stepHint } from "./scriptSteps";
 
 const HEAD = `import { kaja } from "kaja";\nimport { Things, Others } from "example";\n`;
 
@@ -101,14 +101,14 @@ describe("hasSteps", () => {
   });
 });
 
-describe("opensOnSteps", () => {
+describe("opensOnCanvas", () => {
   it("is false for a lone call, which is what clicking a method writes", () => {
-    expect(opensOnSteps(readSteps(`${HEAD}const response = await Things.Get({ id: "" });\n`))).toBe(false);
+    expect(opensOnCanvas(readSteps(`${HEAD}const response = await Things.Get({ id: "" });\n`))).toBe(false);
   });
 
   it("is true from the second step, wherever it is written", () => {
-    expect(opensOnSteps(readSteps(`${HEAD}const [a, b] = await Promise.all([Things.Get({}), Others.List({})]);\n`))).toBe(true);
-    expect(opensOnSteps(readSteps(`${HEAD}kaja.table(await Things.List({}), ["name"]);\n`))).toBe(true);
+    expect(opensOnCanvas(readSteps(`${HEAD}const [a, b] = await Promise.all([Things.Get({}), Others.List({})]);\n`))).toBe(true);
+    expect(opensOnCanvas(readSteps(`${HEAD}kaja.table(await Things.List({}), ["name"]);\n`))).toBe(true);
   });
 });
 

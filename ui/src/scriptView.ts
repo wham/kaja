@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { drawsSteps, opensOnSteps, readSteps } from "./scriptSteps";
+import { drawsBlocks, opensOnCanvas, readSteps } from "./scriptSteps";
 import { TextBuffer } from "./textBuffer";
 
 /**
@@ -7,18 +7,18 @@ import { TextBuffer } from "./textBuffer";
  * them on at once and a phone has room for one, its `page`. Held by the text rather than
  * by a view, since the window's layout turns on it as much as the panes do.
  */
-export type Pane = "code" | "steps" | "log";
+export type Pane = "code" | "canvas" | "log";
 
-export const PANES: readonly Pane[] = ["code", "steps", "log"];
+export const PANES: readonly Pane[] = ["code", "canvas", "log"];
 
-/** What a write made from the steps hands the buffer, so it is not read as typing in the code. */
-export const STEPS_ORIGIN = {};
+/** What a write made on the canvas hands the buffer, so it is not read as typing in the code. */
+export const CANVAS_ORIGIN = {};
 
 interface ScriptView {
   panes: readonly Pane[];
   page: readonly Pane[];
   // Until somebody picks or types, the panes follow the text: a script written into a
-  // blank one from outside is steps to read.
+  // blank one from outside is a canvas to read.
   follows: boolean;
   // Set once somebody has turned a pane on or off, which is the arrangement they want.
   arranged: boolean;
@@ -29,13 +29,13 @@ const views = new WeakMap<TextBuffer, ScriptView>();
 
 function panesFor(buffer: TextBuffer): Pick<ScriptView, "panes" | "page"> {
   const ran = runPane(buffer);
-  return opensOnSteps(readSteps(buffer.getValue())) ? { panes: ["steps"], page: ["steps"] } : { panes: ["code", ran], page: ["code"] };
+  return opensOnCanvas(readSteps(buffer.getValue())) ? { panes: ["canvas"], page: ["canvas"] } : { panes: ["code", ran], page: ["code"] };
 }
 
 /** Where a run of the script is read: a lone call that draws nothing is all in its log. */
 export function runPane(buffer: TextBuffer): Pane {
   const steps = readSteps(buffer.getValue());
-  return opensOnSteps(steps) || drawsSteps(steps) ? "steps" : "log";
+  return opensOnCanvas(steps) || drawsBlocks(steps) ? "canvas" : "log";
 }
 
 function viewOf(buffer: TextBuffer): ScriptView {
@@ -46,7 +46,7 @@ function viewOf(buffer: TextBuffer): ScriptView {
   buffer.onDidChange((origin) => {
     if (!view.follows) return;
     if (origin === undefined) arrange(view, panesFor(buffer));
-    else if (origin !== STEPS_ORIGIN) view.follows = false;
+    else if (origin !== CANVAS_ORIGIN) view.follows = false;
   });
   return view;
 }

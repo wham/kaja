@@ -4,7 +4,7 @@ import { ApproveGesture, CellRun } from "./blocks";
 import { Calls } from "./Calls";
 import { callErrorCode, dotClass, formatDuration } from "./callFormat";
 import { formatClockTime, formatDayLabel, formatElapsed, isSameDay } from "./callTime";
-import { Canvas } from "./Canvas";
+import { Canvas, CanvasScript, useScriptReading } from "./Canvas";
 import { cn } from "./cn";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/dropdown-menu";
 import { IconButton } from "./components/icon-button";
@@ -17,8 +17,7 @@ import { TRAFFIC_LIGHTS_INSET } from "./SidebarToggle";
 import { scheduleNote } from "./Stats";
 import {
   callRows,
-  callsLabel,
-  choosesOutput,
+  drewAndCalled,
   ConsoleTab,
   failedCallsLabel,
   followSelection,
@@ -35,7 +34,7 @@ import { hasSteps } from "./scriptSteps";
 import { offerPane, Pane, runPane, showPane, togglePane } from "./scriptView";
 import { matchesShortcut, useShortcutLabel } from "./shortcuts";
 import { drewInOrder, readsOnto } from "./stepRuns";
-import { Steps, StepsScript, useScriptReading } from "./Steps";
+import { Stream } from "./Stream";
 import { CellRef, TableView } from "./tableView";
 
 export type { ConsoleItem } from "./runs";
@@ -105,12 +104,12 @@ interface ConsoleProps {
   // Lights a call's lines in the code, scrolling to them for one somebody picked.
   onMarkCode?: (range: { from: number; to: number } | undefined, scroll: boolean) => void;
   phone?: boolean;
-  script: StepsScript;
+  script: CanvasScript;
 }
 
 /**
- * A console belongs to a script and holds its runs, each read as the script's steps and as
- * the log of its calls. What it draws is cells of the grid the code stands in (`PaneGrid`).
+ * A console belongs to a script and holds its runs, each read on the
+ * script's canvas and in the log of its calls. What it draws is cells of the grid the code stands in (`PaneGrid`).
  * What it reads is not React state — a run is a buffer the store appends to, and this is the
  * only thing in the window that subscribes to it, so a thousand calls repaint the
  * console and nothing else.
@@ -171,8 +170,8 @@ export function Console({
   // A size rather than a mode: the run keeps running, and the views that are on stay on.
   const fullScreen = screen !== undefined;
   // Carried across entering and leaving, so the way back lands where you left.
-  const canvasScroll = useRef(0);
-  const canvasFollow = useRef<string | undefined>(undefined);
+  const streamScroll = useRef(0);
+  const streamFollow = useRef<string | undefined>(undefined);
 
   // A settled call shows the wall-clock time it was made, which never changes, so the
   // clock only runs while something is still going.
@@ -192,7 +191,7 @@ export function Console({
   const onStats = useCallback((open: boolean) => consoles.setStats(fileId, open, Date.now()), [fileId]);
 
   // A phone's view is its screen already.
-  const enterFullScreen = useCallback(() => (phone ? show("steps") : onScreen?.("panes")), [phone, show, onScreen]);
+  const enterFullScreen = useCallback(() => (phone ? show("canvas") : onScreen?.("panes")), [phone, show, onScreen]);
 
   // What tells a run arriving apart from a call arriving inside the one already on
   // screen, and both apart from the console being handed a different file.
@@ -254,7 +253,7 @@ export function Console({
   const flip = flipped !== undefined && flipped === selectedGroup?.run.id;
   // A run that arrived on its own is there for what it made, so its calls stay out of it.
   const [quiet, setQuiet] = useState<string>();
-  const hushed = quiet !== undefined && quiet === selectedGroup?.run.id && choosesOutput(selectedGroup);
+  const hushed = quiet !== undefined && quiet === selectedGroup?.run.id && drewAndCalled(selectedGroup);
   const sameScript: boolean = readsOnto(selectedGroup, marks);
   const fits: "steps" | "otherScript" | "run" =
     !stepped || !selectedGroup || sameScript
@@ -266,10 +265,10 @@ export function Console({
           : "run";
   const onSteps = fits === "steps" ? outOfOrder === flip : fits === "otherScript" && !flip;
   const ranInOrder = stepped ? !onSteps : selectedGroup?.drew === true;
-  const body: "canvas" | "stream" | "steps" = hushed ? "canvas" : selectedGroup && ranInOrder ? "stream" : "steps";
+  const body: "drawn" | "stream" | "steps" = hushed ? "drawn" : selectedGroup && ranInOrder ? "stream" : "steps";
   const statsOpen = file.statsOpen;
   const onCode = panes.includes("code");
-  const onStepsPane = panes.includes("steps");
+  const onCanvas = panes.includes("canvas");
   const onLog = panes.includes("log");
   const streamed = body === "stream" ? selectedGroup : undefined;
   const entries = useMemo(
@@ -294,21 +293,21 @@ export function Console({
     show("log");
   }, [onStats, show]);
 
-  const showInSteps = useCallback(
+  const showOnCanvas = useCallback(
     (item: ConsoleItem) => {
-      show("steps");
-      consoles.reveal(fileId, item, "output", Date.now());
+      show("canvas");
+      consoles.reveal(fileId, item, "canvas", Date.now());
     },
     [show, fileId],
   );
   const placed = reading?.placed;
   const hasStep = useCallback((item: ConsoleItem | undefined) => item?.at !== undefined && placed?.has(item.at.mark) === true, [placed]);
-  const onShowInSteps = useCallback(() => selectedItem && showInSteps(selectedItem), [selectedItem, showInSteps]);
+  const onShowOnCanvas = useCallback(() => selectedItem && showOnCanvas(selectedItem), [selectedItem, showOnCanvas]);
   // What stopped the run, or what it is stopped on.
-  const onGoToOutput = useCallback(() => {
+  const onGoToCanvas = useCallback(() => {
     const item = selectedGroup?.awaiting ?? selectedGroup?.drawn.find(isScriptError);
-    if (item) showInSteps(item);
-  }, [selectedGroup, showInSteps]);
+    if (item) showOnCanvas(item);
+  }, [selectedGroup, showOnCanvas]);
 
   const selectRun = useCallback(
     (group: RunGroup) => {
@@ -341,7 +340,7 @@ export function Console({
       const item = selectedGroup?.items.find((candidate) => candidate.id === itemId);
       if (!item) return;
       setTailing(false);
-      consoles.reveal(fileId, item, "calls", Date.now());
+      consoles.reveal(fileId, item, "log", Date.now());
       show("log");
     },
     [selectedGroup, fileId, show, setTailing],
@@ -381,7 +380,7 @@ export function Console({
       if (selection?.runId !== group.run.id) onSelect({ runId: group.run.id, itemId: group.calls[group.calls.length - 1]?.id });
       if (present.screen === "keep") onScreen?.(present.fullScreen === true ? "panes" : undefined);
       else {
-        if (phone) show("steps");
+        if (phone) show("canvas");
         else onScreen?.("run");
         setQuiet(group.run.id);
       }
@@ -420,10 +419,10 @@ export function Console({
       setTailing(false);
       onSelect({ runId: selectedGroup.run.id, itemId });
       picked.current = itemId;
-      const item = onStepsPane && !phone ? selectedGroup.calls.find((call) => call.id === itemId) : undefined;
-      if (item && hasStep(item)) consoles.reveal(fileId, item, "output", Date.now());
+      const item = onCanvas && !phone ? selectedGroup.calls.find((call) => call.id === itemId) : undefined;
+      if (item && hasStep(item)) consoles.reveal(fileId, item, "canvas", Date.now());
     },
-    [selectedGroup, onSelect, onStepsPane, phone, hasStep, fileId],
+    [selectedGroup, onSelect, onCanvas, phone, hasStep, fileId],
   );
 
   const called = onCode && onLog && !phone && !soleCall && sameScript ? selectedItem?.at?.mark : undefined;
@@ -434,9 +433,9 @@ export function Console({
   }, [onMarkCode, from, to, selectedItem?.id]);
 
   const payload = { activeTab, closedStrings, onTabChange, onToggleString, onRevealVariable };
-  const steps = (note: React.ReactNode) =>
+  const canvas = (note: React.ReactNode) =>
     reading ? (
-      <Steps
+      <Canvas
         key={fileId}
         script={script}
         reading={reading}
@@ -463,7 +462,7 @@ export function Console({
       />
     ) : (
       <Blank>
-        <div>This script has to parse before it can be read as steps.</div>
+        <div>This script has to parse before its canvas can be drawn.</div>
       </Blank>
     );
 
@@ -473,13 +472,13 @@ export function Console({
     !selectedGroup || (hushed && !phone)
       ? undefined
       : hushed
-        ? { text: "Its calls are left out.", flip: stepped ? "Show as steps" : "Show its calls" }
+        ? { text: "Its calls are left out.", flip: stepped ? "Show the whole script" : "Show its calls" }
         : fits === "otherScript"
-          ? { text: `${runName(selectedGroup, groups)} was made on another version of this script.`, flip: flip ? "Show steps" : "Show what it did" }
+          ? { text: `${runName(selectedGroup, groups)} was made on another version of this script.`, flip: flip ? "Show the script" : "Show what it did" }
           : fits === "steps" && outOfOrder
             ? flip
               ? { text: "The script draws from its functions, so it ran in another order.", flip: "Show as it ran" }
-              : { text: "Shown in the order it ran.", flip: "Show as steps" }
+              : { text: "Shown in the order it ran.", flip: "Show in script order" }
             : undefined;
   const note = said && (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -510,13 +509,13 @@ export function Console({
   const cells = (
     <>
       {cell(
-        "steps",
+        "canvas",
         body === "steps" || !selectedGroup ? (
-          steps(note ?? (repeated && <div className="truncate font-mono text-xs text-muted-foreground">Last run with {repeated}</div>))
+          canvas(note ?? (repeated && <div className="truncate font-mono text-xs text-muted-foreground">Last run with {repeated}</div>))
         ) : (
           <>
             {note && <div className="shrink-0 px-3 pt-3">{note}</div>}
-            <Canvas
+            <Stream
               group={selectedGroup}
               fullScreen={fullScreen}
               entries={entries}
@@ -528,8 +527,8 @@ export function Console({
               onSelectCall={selectFromCanvas}
               onFullScreen={enterFullScreen}
               onOpenStats={onOpenStats}
-              scrollRef={canvasScroll}
-              followRef={canvasFollow}
+              scrollRef={streamScroll}
+              followRef={streamFollow}
               revealed={revealed}
               tableViews={tableViews}
               onTableView={onTableView}
@@ -547,7 +546,7 @@ export function Console({
             statsOpen={statsOpen}
             onStats={onStats}
             onLogFloorChange={onLogFloorChange}
-            onShowInSteps={phone && hasStep(selectedItem) ? onShowInSteps : undefined}
+            onShowOnCanvas={phone && hasStep(selectedItem) ? onShowOnCanvas : undefined}
             group={selectedGroup}
             rows={rows}
             selectedItemId={selection?.itemId}
@@ -567,14 +566,14 @@ export function Console({
             onTabChange={onTabChange}
             onToggleString={onToggleString}
             onShowLogs={onShowLogs}
-            onGoToOutput={onGoToOutput}
+            onGoToCanvas={onGoToCanvas}
             onRevealVariable={onRevealVariable}
             revealed={revealed}
           />
         ) : (
           <Blank>
             <div>Run a script to see its calls here. {!phone && <span className="ml-1 font-mono">{runLabel}</span>}</div>
-            {repeated && !onStepsPane && <div className="max-w-full truncate">Last run with {repeated}</div>}
+            {repeated && !onCanvas && <div className="max-w-full truncate">Last run with {repeated}</div>}
           </Blank>
         ),
       )}
@@ -585,7 +584,7 @@ export function Console({
     <button
       type="button"
       data-testid="console-waiting"
-      onClick={() => selectedGroup.awaiting && showInSteps(selectedGroup.awaiting)}
+      onClick={() => selectedGroup.awaiting && showOnCanvas(selectedGroup.awaiting)}
       className="flex h-[26px] shrink-0 items-center gap-1.5 rounded-md bg-amber-500/[0.12] px-2.5 text-xs text-amber-600 outline-none hover:bg-amber-500/20 focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400 max-sm:h-8"
     >
       <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
@@ -636,14 +635,7 @@ export function Console({
         style={{ gridArea: "header", paddingLeft: fullScreen && reserveTrafficLights ? TRAFFIC_LIGHTS_INSET : undefined }}
       >
         {title && <span className="min-w-0 max-w-[30%] truncate font-mono text-xs text-foreground">{title}</span>}
-        <PaneToggles
-          panes={panes}
-          calls={selectedGroup?.calls.length ?? 0}
-          failed={(selectedGroup?.tally.failures ?? 0) > 0}
-          asking={selectedGroup?.awaiting !== undefined}
-          title={selectedGroup && callsLabel(selectedGroup)}
-          onToggle={onToggle}
-        />
+        <PaneToggles panes={panes} asking={selectedGroup?.awaiting !== undefined} onToggle={onToggle} />
         <div className="ml-auto flex min-w-0 items-center gap-3">
           {/* What the run was told to do, beside the numbers it shaped. */}
           {onLog && statsOpen && selectedGroup?.run.perf !== undefined && (
