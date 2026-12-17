@@ -14,7 +14,6 @@ import {
   Plug,
   Plus,
   Plus as PlusIcon,
-  RotateCw,
   Search,
   Settings,
   Trash2,
@@ -163,7 +162,6 @@ export const Sidebar = memo(function Sidebar({
   scriptsRegion,
   canUpdateWorkspace = true,
   onSelect,
-  onRecompileApp,
   onNewAppClick,
   onNewScript,
   noScripts = false,
@@ -529,15 +527,6 @@ export const Sidebar = memo(function Sidebar({
           >
             <Settings size={16} />
             Settings
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onSelect={() => {
-              const appName = appMenu?.appName;
-              if (appName) onRecompileApp(appName);
-            }}
-          >
-            <RotateCw size={16} />
-            Recompile
           </DropdownMenuItem>
           {canUpdateWorkspace && (
             <DropdownMenuItem

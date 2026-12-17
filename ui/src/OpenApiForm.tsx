@@ -117,6 +117,7 @@ export function OpenApiForm({
   readOnly,
   onSurfaceChange,
   onReadyChange,
+  onReload,
 }: CustomFormProps) {
   const phone = useMediaQuery(PHONE_QUERY);
   const [sourceMode, setSourceMode] = useState<SourceMode>(() => ((parameters.specContent ?? "").trim() ? "paste" : "url"));
@@ -472,7 +473,10 @@ export function OpenApiForm({
               readIdRef.current++;
               setState({ status: "idle" });
             }}
-            onRefresh={() => read({ fresh: true })}
+            onRefresh={() => {
+              read({ fresh: true });
+              onReload?.();
+            }}
             onUploadInstead={() => switchSourceMode("file")}
             onSpecHeaderChange={setParameter}
             onRetry={() => read({ fresh: true })}
@@ -605,7 +609,7 @@ function DocumentSummary({ document, readAt, onRefresh }: { document: OpenApiDoc
         </span>
         <span className="ml-auto flex shrink-0 items-center gap-1">
           {!phone && <RelativeTime at={readAt} />}
-          <IconButton icon={RefreshCw} aria-label="Read the document again" variant="ghost" size="xs" onClick={onRefresh} />
+          <IconButton icon={RefreshCw} aria-label="Reload document" variant="ghost" size="xs" onClick={onRefresh} />
         </span>
       </div>
       {missing.length > 0 && <MissingNote missing={missing} guessedBaseUrl={document.guessedBaseUrl} />}

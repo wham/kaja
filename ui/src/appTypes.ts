@@ -44,6 +44,8 @@ export interface CustomFormProps {
   // What the form last read, for the receipt in the footer.
   onSurfaceChange: (surface: AppSurface | undefined) => void;
   onReadyChange: (ready: boolean) => void;
+  // A saved app's: compiles it again past every cache, for an API that changed under it.
+  onReload?: () => void;
   // This window's own MCP server, where it has one and the workspace can be written:
   // `connect` stores its token in a variable and hands back the reference to it.
   kaja?: { endpoint: string; connect: () => Promise<string> };

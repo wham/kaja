@@ -68,6 +68,7 @@ export function GraphqlForm({
   readOnly,
   onSurfaceChange,
   onReadyChange,
+  onReload,
 }: CustomFormProps) {
   const phone = useMediaQuery(PHONE_QUERY);
   const [state, setState] = useState<ReadState>({ status: "idle" });
@@ -284,7 +285,15 @@ export function GraphqlForm({
               }}
             />
           )}
-          {server && <ServerSummary server={server} onRefresh={() => read({ fresh: true })} />}
+          {server && (
+            <ServerSummary
+              server={server}
+              onRefresh={() => {
+                read({ fresh: true });
+                onReload?.();
+              }}
+            />
+          )}
           {problem && <ProblemBanner problem={problem} readOnly={readOnly} onRetry={() => read({ fresh: true })} />}
         </div>
       </FormSection>
@@ -340,7 +349,7 @@ function ServerSummary({ server, onRefresh }: { server: GraphqlServer; onRefresh
         <span className="text-foreground">{parts.join(" · ")}</span> read by introspection
         {server.subscriptionCount > 0 && ` · ${pluralCount(server.subscriptionCount, "subscription")} listed, not called`}
       </span>
-      <IconButton icon={RefreshCw} aria-label="Read the schema again" variant="ghost" size="xs" className="ml-auto shrink-0" onClick={onRefresh} />
+      <IconButton icon={RefreshCw} aria-label="Reload from server" variant="ghost" size="xs" className="ml-auto shrink-0" onClick={onRefresh} />
     </div>
   );
 }
