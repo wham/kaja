@@ -204,10 +204,15 @@ export function showApp(views: View[], appName: string, type: string): View[] {
   return show(views, { ...nextView("app"), type: "app", appName, appType: type });
 }
 
-// An app's page follows a rename and goes with an app that is gone.
+// An app's page follows a rename and goes with an app that is gone, and so does a
+// form editing it, since a save would write over a name nothing answers to.
 export function followApps(views: View[], renames: Map<string, string>, names: Set<string>): View[] {
   let changed = false;
   const next = views.flatMap((view): View[] => {
+    if (view.type === "appForm" && view.mode === "edit" && view.editingAppName !== undefined && !names.has(view.editingAppName)) {
+      changed = true;
+      return [];
+    }
     if (view.type !== "app") return [view];
     const appName = renames.get(view.appName) ?? view.appName;
     if (!names.has(appName)) {
