@@ -5,6 +5,7 @@ import { PhoneFrame } from "./PhoneFrame";
 import { ScriptPane } from "./ScriptPane";
 import { Pane, showPane, useScriptPanes } from "./scriptView";
 import { PaneGrid } from "./Panes";
+import { LogPlace } from "./paneShares";
 import { CanvasScript } from "./Canvas";
 import { PhoneSidebar } from "./PhoneSidebar";
 import { Dialog } from "./components/dialog";
@@ -273,6 +274,7 @@ export function App() {
   // The script and its run given the whole window, which is a size and lasts as long as
   // the file is the one being read.
   const [screen, setScreen] = useState<ConsoleScreen>();
+  const [logPlace, setLogPlace] = usePersistedState<LogPlace>("logPlace", "right");
   const [colorMode, setColorMode] = usePersistedState<ColorMode>("colorMode", "night");
   const [zoom, setZoom] = usePersistedState<number>("zoom", DEFAULT_ZOOM);
   useSyncExternalStore(subscribeConsoleFlags, consoleFlagsVersion);
@@ -3200,7 +3202,7 @@ export function App() {
                 action={action}
               />
               {agentNotice}
-              <PaneGrid panes={currentIsEditor ? panes : undefined} fullScreen={currentIsEditor && screen !== undefined}>
+              <PaneGrid panes={currentIsEditor ? panes : undefined} logPlace={logPlace} fullScreen={currentIsEditor && screen !== undefined}>
                 <div
                   className="min-h-0 min-w-0 flex-col"
                   // Hidden rather than dropped: an editor unmounted is an editor disposed.
@@ -3229,6 +3231,8 @@ export function App() {
                     panes={panes}
                     screen={screen}
                     onScreen={setScreen}
+                    logPlace={logPlace}
+                    onLogPlace={setLogPlace}
                     onMarkCode={onMarkCode}
                   />
                 )}

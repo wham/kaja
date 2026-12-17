@@ -28,6 +28,8 @@ const WINDOW_KEYS = new Set([
   "editorHeightAuto",
   "editorWidth",
   "editorLayout",
+  "logPlace",
+  "logHeight",
   "colorMode",
   "zoom",
   "featurePreview:previewApps",

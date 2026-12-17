@@ -61,6 +61,8 @@ export interface RunLogProps {
   selectedItem?: ConsoleItem;
   // The run's only call, which the console header names instead of a row.
   sole: boolean;
+  // Wider than it is tall, so the payload is read beside the list rather than under it.
+  wide: boolean;
   waiting: boolean;
   // So the tail bar can say what is being left out.
   logFloor: LogFloor;
@@ -101,6 +103,7 @@ export const RunLog = memo(function RunLog({
   closedStrings,
   selectedItem,
   sole,
+  wide,
   waiting,
   logFloor,
   printed,
@@ -154,6 +157,7 @@ export const RunLog = memo(function RunLog({
   onTailingRef.current = onTailingChange;
 
   const total = rows.length;
+  const beside = wide && !sole && total > 0;
   const slowest = group.stats.slowest;
   const scriptFailed = group.scriptFailed;
   // With the floor off that is everything the script printed, which is exactly when
@@ -176,9 +180,15 @@ export const RunLog = memo(function RunLog({
       if (atBottom !== tailingRef.current) onTailingRef.current(atBottom);
     };
 
+    // A list made shorter is no longer at its bottom, which nobody scrolled away from.
+    const resized = () => {
+      if (tailingRef.current) element.scrollTop = element.scrollHeight;
+      measure();
+    };
+
     measure();
     element.addEventListener("scroll", measure, { passive: true });
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(resized);
     observer.observe(element);
     return () => {
       element.removeEventListener("scroll", measure);
@@ -200,110 +210,119 @@ export const RunLog = memo(function RunLog({
   const rowsBelow = sole ? 0 : Math.max(0, total - Math.round((window.top + window.height) / rowHeight));
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div
-        ref={scrollRef}
-        data-testid="console-log"
-        className={cn("@container shrink overflow-y-auto", (sole || callOnly) && "hidden", listOnly && "flex-1")}
-        style={{ maxHeight: phone ? undefined : MAX_LOG_HEIGHT }}
-      >
-        {total === 0 ? (
-          <div className="flex h-[24px] items-center px-3 text-xs text-muted-foreground">
-            {/* A run parked on a question is in flight but is not on its way to
+    <div className={cn("flex min-h-0 flex-1", !beside && "flex-col")}>
+      <div className={beside ? "flex w-[42%] shrink-0 flex-col" : "contents"}>
+        <div
+          ref={scrollRef}
+          data-testid="console-log"
+          className={cn("@container shrink overflow-y-auto", (sole || callOnly) && "hidden", (listOnly || beside) && "flex-1")}
+          style={{ maxHeight: phone || beside ? undefined : MAX_LOG_HEIGHT }}
+        >
+          {total === 0 ? (
+            <div className="flex h-[24px] items-center px-3 text-xs text-muted-foreground">
+              {/* A run parked on a question is in flight but is not on its way to
                 a call — the tail bar below already says what it is doing. */}
-            {group.running && !waiting ? "Waiting for the first call…" : "No calls."}
-          </div>
-        ) : (
-          <div style={{ height: total * rowHeight }}>
-            <div style={{ transform: `translateY(${first * rowHeight}px)` }}>
-              {visible.map((item) =>
-                item.call ? (
-                  <CallRow
-                    key={item.id}
-                    id={item.id}
-                    name={callLabel(item.call)}
-                    timestamp={item.timestamp}
-                    loopKey={item.key}
-                    status={itemStatus(item)}
-                    now={isSettled(itemStatus(item)) ? 0 : now}
-                    durationMs={callDurationMs(item.call)}
-                    errorCode={callErrorCode(item.call)}
-                    fraction={barFraction(callDurationMs(item.call), slowest)}
-                    selected={item.id === selectedItemId}
-                    stale={group.run.stale === true}
-                    onSelect={phone ? onRow : onSelectRow}
-                    tall={phone}
-                  />
-                ) : (
-                  <LogRow
-                    key={item.id}
-                    id={item.id}
-                    timestamp={item.timestamp}
-                    level={printedLevel(item)}
-                    message={item.logs?.[0]?.message ?? ""}
-                    selected={item.id === selectedItemId}
-                    stale={group.run.stale === true}
-                    onSelect={phone ? onRow : onSelectRow}
-                    tall={phone}
-                  />
-                ),
-              )}
+              {group.running && !waiting ? "Waiting for the first call…" : "No calls."}
             </div>
-          </div>
+          ) : (
+            <div style={{ height: total * rowHeight }}>
+              <div style={{ transform: `translateY(${first * rowHeight}px)` }}>
+                {visible.map((item) =>
+                  item.call ? (
+                    <CallRow
+                      key={item.id}
+                      id={item.id}
+                      name={callLabel(item.call)}
+                      timestamp={item.timestamp}
+                      loopKey={item.key}
+                      status={itemStatus(item)}
+                      now={isSettled(itemStatus(item)) ? 0 : now}
+                      durationMs={callDurationMs(item.call)}
+                      errorCode={callErrorCode(item.call)}
+                      fraction={barFraction(callDurationMs(item.call), slowest)}
+                      selected={item.id === selectedItemId}
+                      stale={group.run.stale === true}
+                      onSelect={phone ? onRow : onSelectRow}
+                      tall={phone}
+                    />
+                  ) : (
+                    <LogRow
+                      key={item.id}
+                      id={item.id}
+                      timestamp={item.timestamp}
+                      level={printedLevel(item)}
+                      message={item.logs?.[0]?.message ?? ""}
+                      selected={item.id === selectedItemId}
+                      stale={group.run.stale === true}
+                      onSelect={phone ? onRow : onSelectRow}
+                      tall={phone}
+                    />
+                  ),
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {callOnly && (
+          <button
+            type="button"
+            data-testid="console-call-back"
+            onClick={() => setOpened(false)}
+            className="flex h-11 shrink-0 items-center gap-0.5 border-b border-border pr-4 pl-1 text-left text-[17px] text-muted-foreground active:bg-accent/60"
+          >
+            <ChevronLeft size={24} className="shrink-0" />
+            <span className="shrink-0">Log</span>
+            <span className="ml-3 min-w-0 flex-1 truncate text-right font-mono text-[13px] text-foreground">
+              {selectedItem?.call ? callLabel(selectedItem.call) : selectedItem?.printed ? logLevelLabel(printedLevel(selectedItem)) : ""}
+            </span>
+            {selectedItem?.call && <CallVerdict methodCall={selectedItem.call} className="ml-2 text-[13px]" />}
+          </button>
+        )}
+        {!callOnly && (
+          <TailBar
+            waiting={waiting}
+            scriptFailed={scriptFailed}
+            // The run's own pill counts the clock; the count is news from the second call.
+            running={group.running && !waiting && (group.calls.length > 1 || group.heldCalls > 0)}
+            calls={group.calls.length}
+            held={group.heldCalls}
+            elapsedMs={now - group.run.startedAt}
+            rowsBelow={rowsBelow}
+            dropped={group.dropped}
+            hiddenLines={hidden.lines}
+            hiddenErrors={hidden.errors}
+            tailing={tailing}
+            onFollow={() => onTailingChange(true)}
+            onShowLogs={onShowLogs}
+            onGoToCanvas={onGoToCanvas}
+          />
+        )}
+
+        {onShowOnCanvas && !listOnly && (
+          <button
+            type="button"
+            data-testid="console-show-on-canvas"
+            onClick={onShowOnCanvas}
+            className="flex h-8 shrink-0 items-center gap-2 border-t border-border px-3 text-left text-xs text-foreground outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:h-11 max-sm:border-t-0 max-sm:px-4 max-sm:text-[15px]"
+          >
+            <CornerUpLeft className="size-3.5 shrink-0 text-muted-foreground max-sm:size-4" />
+            Show on canvas
+          </button>
         )}
       </div>
-
-      {callOnly && (
-        <button
-          type="button"
-          data-testid="console-call-back"
-          onClick={() => setOpened(false)}
-          className="flex h-11 shrink-0 items-center gap-0.5 border-b border-border pr-4 pl-1 text-left text-[17px] text-muted-foreground active:bg-accent/60"
-        >
-          <ChevronLeft size={24} className="shrink-0" />
-          <span className="shrink-0">Log</span>
-          <span className="ml-3 min-w-0 flex-1 truncate text-right font-mono text-[13px] text-foreground">
-            {selectedItem?.call ? callLabel(selectedItem.call) : selectedItem?.printed ? logLevelLabel(printedLevel(selectedItem)) : ""}
-          </span>
-          {selectedItem?.call && <CallVerdict methodCall={selectedItem.call} className="ml-2 text-[13px]" />}
-        </button>
-      )}
-      {!callOnly && (
-        <TailBar
-          waiting={waiting}
-          scriptFailed={scriptFailed}
-          // The run's own pill counts the clock; the count is news from the second call.
-          running={group.running && !waiting && (group.calls.length > 1 || group.heldCalls > 0)}
-          calls={group.calls.length}
-          held={group.heldCalls}
-          elapsedMs={now - group.run.startedAt}
-          rowsBelow={rowsBelow}
-          dropped={group.dropped}
-          hiddenLines={hidden.lines}
-          hiddenErrors={hidden.errors}
-          tailing={tailing}
-          onFollow={() => onTailingChange(true)}
-          onShowLogs={onShowLogs}
-          onGoToCanvas={onGoToCanvas}
-        />
-      )}
-
-      {onShowOnCanvas && !listOnly && (
-        <button
-          type="button"
-          data-testid="console-show-on-canvas"
-          onClick={onShowOnCanvas}
-          className="flex h-8 shrink-0 items-center gap-2 border-t border-border px-3 text-left text-xs text-foreground outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:h-11 max-sm:border-t-0 max-sm:px-4 max-sm:text-[15px]"
-        >
-          <CornerUpLeft className="size-3.5 shrink-0 text-muted-foreground max-sm:size-4" />
-          Show on canvas
-        </button>
-      )}
 
       {/* The payload sits in a pane of its own that never reflows as you move
           through the log — which is why Request/Response/Headers live down here
           rather than in the header. */}
-      <div className={cn("flex min-h-0 flex-1 flex-col border-t border-border", group.run.stale && "opacity-70", listOnly && "hidden")}>
+      <div
+        className={cn(
+          "flex min-h-0 min-w-0 flex-1 flex-col border-border",
+          beside ? "border-l" : "border-t",
+          group.run.stale && "opacity-70",
+          listOnly && "hidden",
+        )}
+      >
         {selectedItem?.payloadsDropped && selectedItem.call ? (
           <ShelvedPayloadPane
             key={selectedItem.id}

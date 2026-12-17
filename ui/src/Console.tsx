@@ -1,4 +1,4 @@
-import { Bot, ChevronsUpDown, Maximize2, Minimize2, Trash2 } from "lucide-react";
+import { Bot, ChevronsUpDown, Maximize2, Minimize2, PanelBottom, PanelRight, Trash2 } from "lucide-react";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ApproveGesture, CellRun } from "./blocks";
 import { Calls } from "./Calls";
@@ -11,7 +11,8 @@ import { IconButton } from "./components/icon-button";
 import { Spinner } from "./components/spinner";
 import { consoles } from "./consoles";
 import { callLabel } from "./kaja";
-import { PaneToggles } from "./Panes";
+import { logHasPlace, PaneToggles } from "./Panes";
+import { LogPlace } from "./paneShares";
 import { lastRunInput, runInputLabel } from "./runInput";
 import { TRAFFIC_LIGHTS_INSET } from "./SidebarToggle";
 import { scheduleNote } from "./Stats";
@@ -101,6 +102,8 @@ interface ConsoleProps {
   // Absent on a phone, where a view is the screen already.
   screen?: ConsoleScreen;
   onScreen?: (screen: ConsoleScreen | undefined) => void;
+  logPlace?: LogPlace;
+  onLogPlace?: (place: LogPlace) => void;
   // Lights a call's lines in the code, scrolling to them for one somebody picked.
   onMarkCode?: (range: { from: number; to: number } | undefined, scroll: boolean) => void;
   phone?: boolean;
@@ -133,6 +136,8 @@ export function Console({
   panes,
   screen,
   onScreen,
+  logPlace = "right",
+  onLogPlace,
   onMarkCode,
   phone = false,
   script,
@@ -543,6 +548,7 @@ export function Console({
         "log",
         selectedGroup ? (
           <Calls
+            wide={logPlace === "bottom" && logHasPlace(panes)}
             statsOpen={statsOpen}
             onStats={onStats}
             onLogFloorChange={onLogFloorChange}
@@ -644,6 +650,17 @@ export function Console({
           {question}
           {runSelect}
           {fullScreen && runControl}
+          {logHasPlace(panes) && (
+            <IconButton
+              icon={logPlace === "bottom" ? PanelBottom : PanelRight}
+              aria-label={logPlace === "bottom" ? "Move the log to the right" : "Move the log to the bottom"}
+              variant="ghost"
+              size="sm"
+              className={cn(utilityButtonClass, "shrink-0")}
+              data-testid="console-log-place"
+              onClick={() => onLogPlace?.(logPlace === "bottom" ? "right" : "bottom")}
+            />
+          )}
           {(selectedGroup || fullScreen) && (
             <IconButton
               icon={fullScreen ? Minimize2 : Maximize2}
