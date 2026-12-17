@@ -175,7 +175,7 @@ class Group implements RunGroup {
 
 export interface Reveal {
   // Both can be on screen at once, so only the one that was asked shows it.
-  in: "output" | "calls";
+  in: "canvas" | "log";
   itemId: string;
   seq: number;
   at: number;
@@ -184,6 +184,8 @@ export interface Reveal {
 // How long a view arriving has to act on what was asked for. A view mounted later is
 // one somebody switched to, and it opens where it was left.
 const REVEAL_FRESH_MS = 1500;
+// How long what was asked for stays outlined.
+export const REVEAL_LIT_MS = 1200;
 
 /** The item to show, for a view drawn because it was asked for. */
 export function freshReveal(revealed: Reveal | undefined, place: Reveal["in"], now = Date.now()): string | undefined {
@@ -690,7 +692,7 @@ export class Consoles {
     this.#touch(fileId, true);
   }
 
-  /** Show an item where the output or the calls have it. */
+  /** Show an item where the canvas or the log has it. */
   reveal(fileId: string | undefined, item: ConsoleItem, place: Reveal["in"], now: number): void {
     if (!fileId) return;
     const file = this.#ensure(fileId, now);

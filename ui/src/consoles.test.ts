@@ -734,12 +734,12 @@ describe("a run drawn in the order it ran", () => {
 
   it("says where an item was asked to be shown, and takes the selection to its run", () => {
     const group = drewAndCalled();
-    store.reveal("a.ts", group.calls[0], "calls", NOW);
+    store.reveal("a.ts", group.calls[0], "log", NOW);
     const { revealed, selection } = store.file("a.ts");
 
     expect(selection).toEqual({ runId: group.run.id, itemId: group.calls[0].id });
-    expect(freshReveal(revealed, "calls", NOW)).toBe(group.calls[0].id);
-    expect(freshReveal(revealed, "output", NOW)).toBeUndefined();
+    expect(freshReveal(revealed, "log", NOW)).toBe(group.calls[0].id);
+    expect(freshReveal(revealed, "canvas", NOW)).toBeUndefined();
   });
 });
 

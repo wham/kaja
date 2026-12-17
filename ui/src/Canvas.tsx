@@ -1,1708 +1,1355 @@
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle,
-  ArrowUp,
-  Check,
+  Braces,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  CircleCheck,
-  CircleX,
-  RotateCw,
-  Search,
-  ShieldQuestionMark,
-  X,
+  CircleDot,
+  Files,
+  Gauge,
+  Hand,
+  Hash,
+  Link,
+  ListChecks,
+  LogIn,
+  LucideIcon,
+  Plus,
+  Table2,
+  TextCursorInput,
+  Timer,
+  Trash2,
 } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { freshReveal, Reveal } from "./consoles";
-import {
-  answerPlaceholder,
-  answerProblem,
-  AskAnswerType,
-  digitChoice,
-  isSelect,
-  isTyped,
-  normalizeAnswer,
-  pickedAnswers,
-  typeaheadIndex,
-  TYPEAHEAD_MS,
-} from "./ask";
-import {
-  ApproveBlock,
-  ApproveGesture,
-  AskBlock,
-  Block,
-  CellRun,
-  cellRun,
-  CellStatus,
-  cellStatus,
-  CodeBlock,
-  PerfBlock,
-  RateLimitBlock,
-  TableBlock,
-  TextBlock,
-} from "./blocks";
-import { RateLimitState } from "./rateLimit";
-import { barFraction, callErrorCode, formatBytes, formatDuration } from "./callFormat";
-import { copyText } from "./clipboard";
-import { readInstant, timeAgo } from "./cellTime";
+import { App, Method } from "./apps";
+import { callErrorCode, dotClass, formatDuration } from "./callFormat";
+import { BlockProps, BlockView } from "./BlockView";
 import { cn } from "./cn";
-import { InlineText } from "./InlineText";
-import { PHONE_QUERY } from "./phone";
-import { useAnswerFollow } from "./useAnswerFollow";
-import { useMediaQuery } from "./useMediaQuery";
-import { Button } from "./components/button";
 import { PLAIN_TEXT } from "./components/input";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuCursorAnchor, DropdownMenuItem, DropdownMenuTrigger } from "./components/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./components/dropdown-menu";
 import { Spinner } from "./components/spinner";
-import {
-  bodyMinHeight,
-  CellRef,
-  cellsKey,
-  hasControls,
-  NO_TABLE_VIEW,
-  numericColumns,
-  pendingCells,
-  pullNeeded,
-  rowText,
-  searchesLocally,
-  searchRefused,
-  tableSummary,
-  tableWindow,
-  TableView,
-} from "./tableView";
-import { ConsoleItem, ConsoleTab, FailureNotice, isScriptError, itemStatus, printedLevel, RunGroup, StreamEntry } from "./runs";
-import { CallPayloadBox, CallRow, LogRow } from "./RunLog";
-import { callDurationMs, callLabel } from "./kaja";
-import { exclusionNote, StatTiles, TileCell } from "./Stats";
-import { formatErrorRate, formatMs, formatRps } from "./statsChart";
-import { Log, LogLevel } from "./server/api";
+import { freshReveal, Reveal, REVEAL_LIT_MS } from "./consoles";
+import { InlineText } from "./InlineText";
+import { callDurationMs } from "./kaja";
+import { methodTag } from "./phone";
+import { addableFields, addField, callsTakingFields, fieldKind, opens, removeField, writtenFields } from "./requestFields";
+import { controlFor, RequestValue, requestValues, TextControl, ValueControl } from "./requestValues";
+import { CallPayloadBox, CallPayloadProps } from "./RunLog";
+import { ConsoleItem, isScriptError, itemStatus, RunGroup, worstStatus } from "./runs";
+import { hasSteps, Marks, placedMarks, readMarks, readSteps, Step, stepHint, StepPart } from "./scriptSteps";
+import { CANVAS_ORIGIN } from "./scriptView";
+import { leadItem, loopDrew, LoopPass, loopRun, nextFailedPass, openPass, Picks, readsOnto, sentValue, stepItems, tickPasses } from "./stepRuns";
+import { TextBuffer } from "./textBuffer";
+import { useAnswerFollow } from "./useAnswerFollow";
 
-// How long a block a step asked for stays outlined.
-export const REVEAL_LIT_MS = 1200;
+const READ_DELAY_MS = 150;
+const STRIP_TICKS = 60;
+// How many passes of a loop that draws are on the page before the earlier ones are asked for.
+const DRAWN_PASSES = 20;
 
-// How much of a held request is shown before it starts claiming room the document
-// needs. Past this it fades and says how much it kept back, with Expand beside it.
-const APPROVE_CLIP_LINES = 12;
+/** The script a console's runs are of, where its canvas is what is being read. */
+export interface CanvasScript {
+  buffer: TextBuffer;
+  apps: App[];
+  readOnly: boolean;
+  onEdit: () => void;
+  onShowCode: (offset?: number) => void;
+}
 
-// A page off a local server is back inside a frame or two, and a dim that flashes
-// for 40ms reads as a glitch rather than as progress.
-// A list row on a phone: a name over its values, at a height a finger finds.
-const LIST_ROW_HEIGHT = 56;
-const TABLE_LOADING_DELAY_MS = 150;
+export interface ScriptReading {
+  code: string;
+  steps: Step[];
+  marks?: Marks;
+  placed: ReadonlySet<number>;
+}
 
-// Fixed rather than random: widths that re-roll on every render look like activity
-// that isn't there.
-const SKELETON_WIDTHS = ["58%", "76%", "44%", "66%", "52%", "70%"];
+function readScript(code: string): ScriptReading | undefined {
+  const steps = readSteps(code);
+  if (!steps) return undefined;
+  const marks = readMarks(code);
+  return { code, steps, marks, placed: marks ? placedMarks(steps, marks) : new Set() };
+}
+
+/** The buffer read as steps, and the way to read it again now rather than in a moment. */
+export function useScriptReading(buffer: TextBuffer | undefined): [ScriptReading | undefined, () => void] {
+  const [, setBeat] = useState(0);
+  const held = useRef<{ buffer?: TextBuffer; reading?: ScriptReading }>({});
+  if (held.current.buffer !== buffer) held.current = { buffer, reading: buffer && readScript(buffer.getValue()) };
+
+  const read = useCallback(() => {
+    const current = held.current;
+    const code = current.buffer?.getValue();
+    if (code === undefined || code === current.reading?.code) return;
+    // A buffer that doesn't parse keeps the steps it had until it does.
+    const reading = readScript(code);
+    if (!reading) return;
+    current.reading = reading;
+    setBeat((beat) => beat + 1);
+  }, []);
+
+  useEffect(() => {
+    if (!buffer) return;
+    read();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = buffer.onDidChange(() => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(read, READ_DELAY_MS);
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [buffer, read]);
+
+  return [held.current.reading, read];
+}
+
+type BlockHandlers = Omit<BlockProps, "id" | "block" | "fullScreen" | "onFullScreen">;
 
 interface CanvasProps {
-  group: RunGroup;
-  // A size, not a mode: everything below reads it only to decide how much air a
-  // block is given.
+  script: CanvasScript;
+  reading: ScriptReading;
+  onRead: () => void;
+  group?: RunGroup;
   fullScreen?: boolean;
-  onAnswer: (blockId: string, answers: string[]) => void;
-  onCancelAsk: (blockId: string) => void;
-  onDecide: (blockId: string, gesture: ApproveGesture) => void;
-  // The run's calls and printed lines among what it drew, where the output shows them.
-  entries?: StreamEntry[];
-  now: number;
+  // What is said over the canvas about the run, and what can be done about it.
+  note?: React.ReactNode;
+  blocks: BlockHandlers;
   payload: CallPayloadProps;
-  // Opens a call in the log, which is where one the stream folded away is.
-  onSelectCall: (itemId: string) => void;
-  onFullScreen?: () => void;
-  // Handed down to a perf block, which is a headline and the way to its charts.
-  onOpenStats?: () => void;
-  // Carried across entering and leaving full-screen, so the way back lands where you
-  // left rather than at the top.
-  scrollRef?: React.MutableRefObject<number>;
-  // The answered question the canvas is following the run from, carried the same way.
-  followRef: React.MutableRefObject<string | undefined>;
-  // What a step asked to be shown.
   revealed?: Reveal;
-  // View state rather than something the run drew, so it is held above the canvas
-  // and survives switching views.
-  tableViews: { [blockId: string]: TableView };
-  onTableView: (blockId: string, view: TableView) => void;
-  onTablePull: (blockId: string, search: string, want: number) => void;
-  onTableCells: (blockId: string, cells: CellRef[]) => void;
-  // A cell that runs another script. The canvas knows the destination and nothing
-  // about the scripts folder, so going there is the window's to do.
-  onRunScript: (run: CellRun) => void;
+  // The call picked in the log beside the canvas.
+  marked?: string;
+  onOpenLog: (itemId: string) => void;
+  onShowPrinted: () => void;
 }
 
-export interface CallPayloadProps {
-  activeTab: ConsoleTab;
-  closedStrings: ReadonlySet<string>;
-  onTabChange: (tab: ConsoleTab) => void;
-  onToggleString: (key: string) => void;
-  onRevealVariable: (name: string) => void;
-}
+const TOKEN = "inline-flex h-5 max-w-full items-center rounded px-1.5 font-mono text-xs max-sm:h-7 max-sm:text-[13px]";
 
-type Piece = { item: ConsoleItem } | { rows: StreamEntry[] };
-
-// Calls in a row are one frame of rows; anything drawn stands on its own.
-function pieces(entries: StreamEntry[]): Piece[] {
-  const list: Piece[] = [];
-  for (const entry of entries) {
-    if (!("folded" in entry) && !entry.item.call && !entry.item.printed) {
-      list.push({ item: entry.item });
-      continue;
-    }
-    const last = list[list.length - 1];
-    if (last && "rows" in last) last.rows.push(entry);
-    else list.push({ rows: [entry] });
-  }
-  return list;
-}
-
-// The colour of the step that made it, so a row here and its step read as one thing.
-function markColor(item: ConsoleItem): string {
-  if (item.block?.kind === "ask" || item.block?.kind === "approve") return "var(--code-number)";
-  return item.block ? "var(--code-string)" : "var(--muted-foreground)";
-}
-
-function Mark({ color, className }: { color: string; className?: string }) {
-  return <span aria-hidden className={cn("size-2.5 shrink-0 rounded-[3px]", className)} style={{ backgroundColor: color }} />;
-}
+// Where each script was left, since taking the screen and giving it back are two mounts.
+const scrolled = new WeakMap<TextBuffer, number>();
 
 /**
- * What the run drew, in emission order, with its calls among it where the output
- * shows them.
+ * A script as the steps it takes, each turning into what it made once it has run. It is
+ * read off the buffer and writes back only the literal a value was changed in and the
+ * property a field was added or removed as, so the file stays the one thing that is true.
  */
-export function Canvas({
-  group,
-  fullScreen,
-  entries,
-  now,
-  payload,
-  onAnswer,
-  onCancelAsk,
-  onDecide,
-  onSelectCall,
-  onFullScreen,
-  onOpenStats,
-  scrollRef,
-  followRef,
-  revealed,
-  tableViews,
-  onTableView,
-  onTablePull,
-  onTableCells,
-  onRunScript,
-}: CanvasProps) {
-  const unreported = group.unreported;
-  const phone = useMediaQuery(PHONE_QUERY);
-  const all = entries ?? group.drawn.map((item) => ({ item }));
-  // The calls a crash happened on are what explains it, so they are read first.
-  const shown = unreported.length === 0 ? all : all.filter((entry) => "folded" in entry || !isScriptError(entry.item));
-  const crashes = unreported.length === 0 ? [] : group.drawn.filter(isScriptError);
+export function Canvas({ script, reading, onRead, group, fullScreen, note, blocks, payload, revealed, marked, onOpenLog, onShowPrinted }: CanvasProps) {
+  const { buffer, apps, readOnly, onEdit, onShowCode } = script;
+  const [opened, setOpened] = useState<Set<string>>(() => new Set());
+
+  const values = useMemo(() => {
+    const byStart = new Map<number, RequestValue>();
+    if (!readOnly) for (const value of requestValues(reading.code, apps)) byStart.set(value.start, value);
+    return byStart;
+  }, [reading.code, apps, readOnly]);
+
+  const takesFields = useMemo(() => (readOnly ? new Set<number>() : callsTakingFields(reading.code, apps)), [reading.code, apps, readOnly]);
+  // Where the value of a field just added is written, which is the one that opens to be typed.
+  const [fresh, setFresh] = useState<number>();
+
+  const rewrite = (next: string | undefined) => {
+    // The steps are a reading of one text, and only that text has these offsets.
+    if (next === undefined || buffer.getValue() !== reading.code || next === reading.code) return false;
+    buffer.setValue(next, CANVAS_ORIGIN);
+    onRead();
+    onEdit();
+    return true;
+  };
+
+  const toggle = useCallback((key: string) => {
+    setOpened((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  }, []);
+
+  const runId = group?.run.id;
+  const [looking, setLooking] = useState<Looking>(() => lookingAt(undefined));
+  const look = looking.runId === runId ? looking : lookingAt(runId);
+  const update = (change: (current: Looking) => Partial<Looking>) =>
+    setLooking((current) => {
+      const now = current.runId === runId ? current : lookingAt(runId);
+      return { ...now, ...change(now) };
+    });
+
+  const { marks } = reading;
+  const ran: Ran | undefined = readsOnto(group, marks) && marks ? { group, marks, picks: NO_PICKS } : undefined;
+  // What went wrong is what the run is read for, so it is open until somebody closes it.
+  const firstFailed = ran && ran.group.run.perf === undefined ? ran.group.calls.find((item) => itemStatus(item) === "error")?.id : undefined;
+
   const scroller = useRef<HTMLDivElement>(null);
-  const runId = group.run.id;
-  const [opened, setOpened] = useState<{ runId: string; itemId: string }>();
-  const open = opened?.runId === runId ? opened.itemId : undefined;
-  const toggle = (itemId: string) => setOpened(open === itemId ? undefined : { runId, itemId });
+  const content = useRef<HTMLDivElement>(null);
+  const following = useRef<string | undefined>(undefined);
+  const noticeScroll = useAnswerFollow({
+    scroller,
+    followRef: following,
+    running: group?.running === true,
+    waitingId: group?.awaiting?.id,
+    lastItemId: group?.items[group.items.length - 1]?.id,
+  });
+  const anchor = useAnchor(scroller, content, following);
 
-  // The same document in another container, so the offset is carried rather than the
-  // element.
   useLayoutEffect(() => {
     const element = scroller.current;
-    if (!element || !scrollRef) return;
-    element.scrollTop = scrollRef.current;
-    const remember = () => void (scrollRef.current = element.scrollTop);
-    element.addEventListener("scroll", remember, { passive: true });
-    return () => {
-      remember();
-      element.removeEventListener("scroll", remember);
-    };
-  }, [scrollRef, fullScreen]);
+    if (element) element.scrollTop = scrolled.get(buffer) ?? 0;
+  }, [buffer]);
 
-  // After the offset is restored, so what was asked for is where the canvas ends up.
   const [lit, setLit] = useState<string>();
+  const [showing, setShowing] = useState<{ itemId: string }>();
   useLayoutEffect(() => {
-    const itemId = freshReveal(revealed, "output");
+    const itemId = freshReveal(revealed, "canvas");
     if (itemId === undefined) return;
-    followRef.current = undefined;
-    const element = scroller.current;
-    const target = element?.querySelector(`[data-item="${CSS.escape(itemId)}"]`);
-    if (!element || !(target instanceof HTMLElement)) return;
-    element.scrollTop += target.getBoundingClientRect().top - element.getBoundingClientRect().top - 12;
-    setLit(itemId);
-    const timer = setTimeout(() => setLit(undefined), REVEAL_LIT_MS);
-    return () => clearTimeout(timer);
+    const item = ran?.group.items.find((candidate) => candidate.id === itemId);
+    if (ran && item?.call && item.at) {
+      const { mark, passes = [] } = item.at;
+      const { at, loops } = ran.marks.list[mark];
+      update((now) => ({
+        passes: new Map([...now.passes, ...loops.flatMap((loop, depth) => (passes[depth] === undefined ? [] : [[loop, passes[depth]] as const]))]),
+        calls: new Map(now.calls).set(placeOf(at, passes), itemId),
+      }));
+    }
+    setShowing({ itemId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealed?.seq]);
+  // Once the pass and the call it is in are the ones drawn, which is a render later.
+  useLayoutEffect(() => {
+    if (!showing || !showItem(scroller.current, showing.itemId, true)) return;
+    following.current = undefined;
+    setLit(showing.itemId);
+    const timer = setTimeout(() => setLit(undefined), REVEAL_LIT_MS);
+    return () => clearTimeout(timer);
+  }, [showing]);
 
-  const noticeScroll = useAnswerFollow({ scroller, followRef, running: group.running, waitingId: group.awaiting?.id });
-  const answer = (blockId: string, answers: string[]) => {
-    followRef.current = blockId;
-    onAnswer(blockId, answers);
-  };
-  const decide = useCallback(
-    (blockId: string, gesture: ApproveGesture) => {
-      followRef.current = blockId;
-      onDecide(blockId, gesture);
+  // A run that stops to ask has to be seen asking, unless the page is being read.
+  const touched = useRef<string | undefined>(undefined);
+  const touch = () => (touched.current = runId);
+  const waitingId = group?.awaiting?.id;
+  useLayoutEffect(() => {
+    if (waitingId !== undefined && touched.current !== runId && following.current === undefined) showItem(scroller.current, waitingId, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waitingId]);
+
+  const context: Context = {
+    code: reading.code,
+    apps,
+    values,
+    takesFields,
+    fresh,
+    editable: !readOnly,
+    opened,
+    toggle,
+    write: (value, written) => void rewrite(reading.code.slice(0, value.start) + written + reading.code.slice(value.end)),
+    add: (call, path) => {
+      const added = addField(reading.code, apps, call, path);
+      if (added && rewrite(added.code)) setFresh(added.at);
     },
-    [followRef, onDecide],
-  );
-
-  if (group.items.length === 0) {
-    return <Canvas.Notice>{group.running ? "Waiting for the first call…" : "This run drew nothing."}</Canvas.Notice>;
-  }
-  if (shown.length === 0 && unreported.length === 0) {
-    return <Canvas.Notice>{group.running ? "Nothing drawn yet…" : "This run drew nothing."}</Canvas.Notice>;
-  }
-
-  const entry = (item: ConsoleItem) => (
-    <Canvas.Entry
-      item={item}
-      fullScreen={fullScreen}
-      onAnswer={answer}
-      onCancelAsk={onCancelAsk}
-      onDecide={decide}
-      onFullScreen={onFullScreen}
-      onOpenStats={onOpenStats}
-      tableViews={tableViews}
-      onTableView={onTableView}
-      onTablePull={onTablePull}
-      onTableCells={onTableCells}
-      onRunScript={onRunScript}
-    />
-  );
-  const slowest = group.stats.slowest;
-  const stale = group.run.stale === true;
+    remove: (property) => void rewrite(removeField(reading.code, property)),
+    onFreshOpened: () => setFresh(undefined),
+    onShowCode,
+    blocks: {
+      ...blocks,
+      onAnswer: (blockId, answers) => {
+        following.current = blockId;
+        blocks.onAnswer(blockId, answers);
+      },
+      onDecide: (blockId, gesture) => {
+        following.current = blockId;
+        blocks.onDecide(blockId, gesture);
+      },
+    },
+    payload,
+    lit,
+    marked,
+    look,
+    isOpen: (item, stepped) => look.open.get(item.id) ?? (item.id === firstFailed || (stepped === true && itemStatus(item) === "error")),
+    setOpen: (itemId, open) => update((now) => ({ open: new Map(now.open).set(itemId, open) })),
+    showCall: (place, itemId) => update((now) => ({ calls: new Map(now.calls).set(place, itemId), open: new Map(now.open).set(itemId, true) })),
+    pick: (loop, pass) => update((now) => ({ passes: new Map(now.passes).set(loop, pass) })),
+    ran,
+  };
 
   return (
     <div
       ref={scroller}
       data-testid="canvas"
-      onScroll={noticeScroll}
-      // Reaching for anything on the canvas is reading it. An answer is given on the
-      // click, so the press before it does not undo it.
-      onPointerDown={() => (followRef.current = undefined)}
-      className={cn(
-        "@container flex min-h-0 flex-1 flex-col gap-4 overflow-auto font-mono text-xs",
-        fullScreen ? "px-8 py-6" : "p-3",
-        group.run.stale && "opacity-70",
-      )}
+      onScroll={() => {
+        noticeScroll();
+        anchor.hold();
+        if (scroller.current && scroller.current.clientHeight > 0) scrolled.set(buffer, scroller.current.scrollTop);
+      }}
+      onWheel={touch}
+      onTouchMove={touch}
+      onPointerDown={() => (following.current = undefined)}
+      className="@container/canvas min-h-0 flex-1 overflow-auto bg-background [overflow-anchor:none]"
     >
-      {pieces(shown).map((piece) =>
-        "rows" in piece ? (
-          <div key={"folded" in piece.rows[0] ? piece.rows[0].first.id : piece.rows[0].item.id} className="flex shrink-0 items-start gap-2.5">
-            {!fullScreen && <Mark color="var(--code-type)" className="mt-[7px] max-sm:mt-[23px]" />}
-            <div data-testid="canvas-calls" className="min-w-0 flex-1 overflow-hidden rounded-md border border-border bg-card">
-              {piece.rows.map((row) =>
-                "folded" in row ? (
-                  <button
-                    key={row.first.id}
-                    type="button"
-                    data-testid="canvas-calls-folded"
-                    className="flex h-6 w-full items-center px-3 text-left text-muted-foreground hover:bg-accent/50 hover:text-foreground max-sm:h-11 max-sm:pl-4"
-                    onClick={() => onSelectCall(row.first.id)}
-                  >
-                    {row.folded.toLocaleString()} more {row.folded === 1 ? "call" : "calls"}
-                  </button>
-                ) : row.item.call ? (
-                  <div key={row.item.id} data-item={row.item.id}>
-                    <CallRow
-                      id={row.item.id}
-                      name={callLabel(row.item.call)}
-                      timestamp={row.item.timestamp}
-                      loopKey={row.item.key}
-                      status={itemStatus(row.item)}
-                      now={row.item.call.durationMs === undefined ? now : 0}
-                      durationMs={callDurationMs(row.item.call)}
-                      errorCode={callErrorCode(row.item.call)}
-                      fraction={barFraction(callDurationMs(row.item.call), slowest)}
-                      selected={row.item.id === open}
-                      stale={stale}
-                      onSelect={toggle}
-                      tall={phone}
-                      inPlace
-                    />
-                    {row.item.id === open && (
-                      <div className="border-y border-border bg-background">
-                        <CallPayloadBox item={row.item} {...payload} />
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <LogRow
-                    key={row.item.id}
-                    id={row.item.id}
-                    timestamp={row.item.timestamp}
-                    level={printedLevel(row.item)}
-                    message={row.item.logs?.[0]?.message ?? ""}
-                    selected={false}
-                    stale={stale}
-                    onSelect={onSelectCall}
-                    tall={phone}
-                  />
-                ),
-              )}
-            </div>
-          </div>
+      <div
+        ref={content}
+        className={cn(
+          "mx-auto flex w-full flex-col gap-2 px-7 pb-24 pt-5 @max-[520px]/canvas:px-4 max-sm:px-4 max-sm:pb-10 max-sm:pt-4",
+          fullScreen ? "max-w-[1200px]" : "max-w-[940px]",
+          group?.run.stale && "opacity-70",
+        )}
+      >
+        {note}
+        {hasSteps(reading.steps) ? (
+          <StepList steps={reading.steps} context={context} />
         ) : (
-          // Blocks keep their full height and the canvas scrolls. Without this a long table
-          // is squeezed to a couple of rows to make the run fit.
-          <div key={piece.item.id} data-item={piece.item.id} className="flex shrink-0 items-start gap-2.5">
-            {!fullScreen && <Mark color={markColor(piece.item)} className="mt-1" />}
-            <div
-              className={cn(
-                "min-w-0 flex-1 rounded-lg outline outline-1 outline-offset-4 transition-[outline-color] duration-500",
-                lit === piece.item.id ? "outline-ring" : "outline-transparent",
-              )}
-            >
-              {entry(piece.item)}
-            </div>
+          <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
+            <span>This script calls no API and draws nothing, so its canvas is empty.</span>
+            <button type="button" className="text-foreground underline underline-offset-2" onClick={() => onShowCode()}>
+              Show code
+            </button>
           </div>
-        ),
-      )}
-      {unreported.map((failure) => (
-        <div key={failure.itemId} className="shrink-0">
-          <Canvas.Failure failure={failure} onOpen={() => onSelectCall(failure.itemId)} />
-        </div>
-      ))}
-      {crashes.map((item) => (
-        <div key={item.id} className="shrink-0">
-          {entry(item)}
-        </div>
-      ))}
+        )}
+        {ran && <Unplaced ran={ran} placed={reading.placed} context={context} onOpenLog={onOpenLog} onShowPrinted={onShowPrinted} />}
+      </div>
     </div>
   );
 }
 
-Canvas.Notice = function ({ children }: { children: React.ReactNode }) {
-  return <div className="flex min-h-0 flex-1 items-center justify-center p-3 text-center text-xs text-muted-foreground">{children}</div>;
-};
-
-interface EntryProps extends Omit<BlockProps, "id" | "block"> {
-  item: ConsoleItem;
+function showItem(scroller: HTMLElement | null, itemId: string, ifNeeded = false): boolean {
+  const target = scroller?.querySelector(`[data-item="${CSS.escape(itemId)}"]`);
+  if (!scroller || !target) return false;
+  const view = scroller.getBoundingClientRect();
+  const rect = target.getBoundingClientRect();
+  if (ifNeeded && rect.top >= view.top && rect.bottom <= view.bottom) return true;
+  // Whole where there is room for it, and from its top where there isn't.
+  const down = ifNeeded ? Math.min(rect.bottom - view.bottom + 24, rect.top - view.top - 24) : rect.top - view.top - 24;
+  scroller.scrollTop += down;
+  return true;
 }
 
-Canvas.Entry = function ({ item, ...handlers }: EntryProps) {
-  if (item.logs) return <Canvas.Logs logs={item.logs} />;
-  if (!item.block) return null;
-  return <Canvas.Block id={item.id} block={item.block} {...handlers} />;
-};
+/**
+ * Holds what is being read where it is while the steps above it fill in, which WebKit
+ * has no scroll anchoring to do. What is held is the step over the top edge, or the
+ * first one under it.
+ */
+function useAnchor(
+  scroller: React.RefObject<HTMLDivElement | null>,
+  content: React.RefObject<HTMLDivElement | null>,
+  following: React.RefObject<string | undefined>,
+): { hold: () => void } {
+  const held = useRef<{ element: Element; top: number; scrollTop: number } | undefined>(undefined);
+  const hold = useCallback(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const edge = element.getBoundingClientRect().top;
+    let found: { element: Element; top: number } | undefined;
+    for (const step of element.querySelectorAll("[data-step]")) {
+      const rect = step.getBoundingClientRect();
+      if (rect.top > edge) {
+        found ??= { element: step, top: rect.top - edge };
+        break;
+      }
+      if (rect.bottom > edge) found = { element: step, top: rect.top - edge };
+    }
+    held.current = found && { ...found, scrollTop: element.scrollTop };
+  }, [scroller]);
 
-export interface BlockProps {
-  id: string;
-  block: Block;
-  fullScreen?: boolean;
-  onAnswer: (blockId: string, answers: string[]) => void;
-  onCancelAsk: (blockId: string) => void;
-  onDecide: (blockId: string, gesture: ApproveGesture) => void;
-  onFullScreen?: () => void;
-  // The perf block's way to the page its charts are on.
-  onOpenStats?: () => void;
-  tableViews: { [blockId: string]: TableView };
-  onTableView: (blockId: string, view: TableView) => void;
-  onTablePull: (blockId: string, search: string, want: number) => void;
-  onTableCells: (blockId: string, cells: CellRef[]) => void;
-  onRunScript: (run: CellRun) => void;
+  useLayoutEffect(() => {
+    const observed = content.current;
+    if (!observed) return;
+    const observer = new ResizeObserver(() => {
+      const element = scroller.current;
+      const was = held.current;
+      if (element && was?.element.isConnected && following.current === undefined && element.scrollTop > 0) {
+        // How far the step moved in the page, so a scroll since it was held, such as a search
+        // going to its match, is not taken back. One the page grew too short for is no scroll.
+        const top = was.element.getBoundingClientRect().top - element.getBoundingClientRect().top;
+        const moved = top + element.scrollTop - (was.top + was.scrollTop);
+        const from = was.scrollTop > element.scrollHeight - element.clientHeight ? was.scrollTop : element.scrollTop;
+        if (Math.abs(moved) >= 1) element.scrollTop = from + moved;
+      }
+      hold();
+    });
+    observer.observe(observed);
+    return () => observer.disconnect();
+  }, [scroller, content, following, hold]);
+
+  return { hold };
 }
 
-Canvas.Block = function ({
-  id,
-  block,
-  fullScreen,
-  onAnswer,
-  onCancelAsk,
-  onDecide,
-  onFullScreen,
-  onOpenStats,
-  tableViews,
-  onTableView,
-  onTablePull,
-  onTableCells,
-  onRunScript,
-}: BlockProps) {
-  switch (block.kind) {
-    case "text":
-      return <Canvas.Text block={block} fullScreen={fullScreen} />;
-    case "code":
-      return <Canvas.Code block={block} />;
-    case "table":
-      return (
-        <Canvas.Table
-          id={id}
-          block={block}
-          view={tableViews[id] ?? NO_TABLE_VIEW}
-          onView={onTableView}
-          onPull={onTablePull}
-          onCells={onTableCells}
-          onRun={onRunScript}
-        />
-      );
-    case "ask":
-      return <Canvas.Ask id={id} block={block} onAnswer={onAnswer} onCancelAsk={onCancelAsk} />;
-    case "approve":
-      return <Canvas.Approve id={id} block={block} onDecide={onDecide} onFullScreen={onFullScreen} />;
-    case "perf":
-      return <Canvas.Perf block={block} onOpenStats={onOpenStats} />;
-    case "limit":
-      return <Canvas.Limit block={block} />;
+// What of a run is being looked at, which goes with the run.
+interface Looking {
+  runId?: string;
+  // The pass picked in a loop, by its mark.
+  passes: ReadonlyMap<number, number>;
+  // The call shown at a step that made several, by the step and the passes it is in.
+  calls: ReadonlyMap<string, string>;
+  open: ReadonlyMap<string, boolean>;
+}
+
+function lookingAt(runId: string | undefined): Looking {
+  return { runId, passes: new Map(), calls: new Map(), open: new Map() };
+}
+
+const NO_PICKS: Picks = new Map();
+
+// The run the steps are showing, where it was made on a script of this shape.
+interface Ran {
+  group: RunGroup;
+  marks: Marks;
+  // The pass each loop around a step is being read at.
+  picks: Picks;
+}
+
+interface Context {
+  code: string;
+  apps: App[];
+  values: Map<number, RequestValue>;
+  takesFields: Set<number>;
+  fresh?: number;
+  opened: Set<string>;
+  toggle: (key: string) => void;
+  write: (value: RequestValue, written: string) => void;
+  add: (call: number, path: string[]) => void;
+  remove: (property: number) => void;
+  editable: boolean;
+  onFreshOpened: () => void;
+  onShowCode: (offset?: number) => void;
+  blocks: BlockHandlers;
+  payload: CallPayloadProps;
+  lit?: string;
+  marked?: string;
+  look: Looking;
+  // A pass somebody picked opens what failed in it, where a page of failures opens the first.
+  stepped?: boolean;
+  isOpen: (item: ConsoleItem, stepped?: boolean) => boolean;
+  setOpen: (itemId: string, open: boolean) => void;
+  showCall: (place: string, itemId: string) => void;
+  pick: (loop: number, pass: number) => void;
+  ran?: Ran;
+  // One pass among several on the page, which draws only what it came to.
+  only?: "reached";
+}
+
+// A call step in one pass of each loop around it, outermost first.
+function placeOf(at: number | undefined, passes: number[]): string {
+  return `${at}:${passes.join(",")}`;
+}
+
+function StepList({ steps, context }: { steps: Step[]; context: Context }) {
+  return (
+    <>
+      {steps.map((step, index) => (
+        <StepRow key={`${index}:${step.kind}:${step.title}`} step={step} context={context} />
+      ))}
+    </>
+  );
+}
+
+// Whether the run came to this step or to any under it, and undefined where no mark says.
+function reached(step: Step, ran: Ran): boolean | undefined {
+  const mark = step.at === undefined ? undefined : ran.marks.byOffset.get(step.at);
+  let known: boolean | undefined;
+  if (mark !== undefined && ran.marks.list[mark].kind !== "loop") {
+    if (stepItems(ran.group, ran.marks, mark, ran.picks).length > 0) return true;
+    known = false;
   }
-};
-
-// Clear, pacing, held — the three the mechanism actually has. Amber and red here are
-// about the traffic and stay inside this frame: a run waiting on a clock is not a run
-// waiting on you, so nothing outside lights up for it.
-const LIMIT_LAMP: { [state in RateLimitState]: string } = {
-  clear: "bg-emerald-600 dark:bg-emerald-400",
-  pacing: "bg-amber-600 dark:bg-amber-400",
-  held: "bg-destructive",
-};
-
-const LIMIT_SAID: { [state in RateLimitState]: string } = {
-  clear: "clear",
-  pacing: "pacing",
-  held: "held",
-};
-
-/**
- * What a rate limiter draws: a signal, the budget draining behind it, and what obeying
- * it has cost. A headline rather than a control — the only button this could offer is
- * one that ignores the API.
- */
-Canvas.Limit = function ({ block }: { block: RateLimitBlock }) {
-  const cells: TileCell[] = [
-    {
-      label: "budget",
-      value:
-        block.limit === undefined ? (block.remaining?.toLocaleString() ?? "—") : `${(block.remaining ?? 0).toLocaleString()} / ${block.limit.toLocaleString()}`,
-    },
-    { label: "calls", value: block.calls.toLocaleString() },
-    { label: "held", value: block.held.toLocaleString() },
-    { label: "waited", value: (block.waitedMs > 0 ? formatDuration(block.waitedMs) : undefined) ?? "—" },
-  ];
-  // Absent until the API says both, and never past full or below empty.
-  const share = block.limit !== undefined && block.limit > 0 ? Math.min(1, Math.max(0, (block.remaining ?? 0) / block.limit)) : undefined;
-  const note = [
-    block.declared !== undefined ? `capped at ${block.declared}` : undefined,
-    block.refusals !== undefined ? `${block.refusals.toLocaleString()} refused` : undefined,
-  ]
-    .filter((part) => part !== undefined)
-    .join(" · ");
-
-  return (
-    <div data-testid="canvas-limit" className="overflow-hidden rounded-lg border border-border">
-      <div className="flex h-[28px] items-center gap-2 border-b border-border bg-card px-3">
-        <span className={cn("h-2 w-2 shrink-0 rounded-full", LIMIT_LAMP[block.state])} />
-        <span className="shrink-0 text-xs text-muted-foreground">rate limit</span>
-        <span className="min-w-0 truncate font-mono text-xs text-foreground">{block.app}</span>
-        <span className="shrink-0 text-xs text-muted-foreground">{LIMIT_SAID[block.state]}</span>
-        {block.waiting !== undefined && <span className="shrink-0 text-xs text-muted-foreground">{block.waiting} waiting</span>}
-        {block.resetInMs !== undefined && (
-          <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">resets in {formatDuration(Math.round(block.resetInMs))}</span>
-        )}
-      </div>
-      {share !== undefined && (
-        <div className="h-[3px] w-full bg-muted">
-          <div className={cn("h-full transition-[width] duration-200", LIMIT_LAMP[block.state])} style={{ width: `${share * 100}%` }} />
-        </div>
-      )}
-      <StatTiles cells={cells} note={note === "" ? undefined : note} />
-    </div>
-  );
-};
-
-/**
- * What a perf test leaves on the canvas: the headline, and the way to the rest of it.
- * A test that ran for a minute has to show for itself here — a presented run has no
- * other surface — but the charts belong on the page built for them, so this is the
- * tile strip and a link rather than a second copy of it.
- */
-Canvas.Perf = function ({ block, onOpenStats }: { block: PerfBlock; onOpenStats?: () => void }) {
-  const cells: TileCell[] = [
-    { label: "requests", value: block.requests.toLocaleString() },
-    {
-      label: "error rate",
-      value: formatErrorRate(block.errorRate, block.failures),
-      className: block.failures > 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400",
-    },
-    { label: "mean rps", value: formatRps(block.meanRps) },
-    { label: "p50", value: formatMs(block.p50) },
-    { label: "p95", value: formatMs(block.p95) },
-    { label: "p99", value: formatMs(block.p99) },
-  ];
-  return (
-    <div data-testid="canvas-perf" className="overflow-hidden rounded-lg border border-border">
-      <div className="flex h-[28px] items-center gap-2 border-b border-border bg-card px-3">
-        {block.running && <Spinner className="h-3 w-3 shrink-0" />}
-        <span className="shrink-0 text-xs text-muted-foreground">perf test</span>
-        <span className="min-w-0 truncate font-mono text-xs text-foreground">{block.schedule}</span>
-        {block.durationMs !== undefined && (
-          <span className="shrink-0 font-mono text-xs text-muted-foreground">{formatDuration(Math.round(block.durationMs))}</span>
-        )}
-        {onOpenStats && (
-          <button type="button" className="ml-auto shrink-0 font-mono text-xs text-primary hover:underline" onClick={onOpenStats}>
-            Open stats
-          </button>
-        )}
-      </div>
-      <StatTiles cells={cells} note={exclusionNote({ excludedWarmup: block.excludedWarmup ?? 0, excludedFailures: block.excludedFailures ?? 0 })} />
-    </div>
-  );
-};
-
-// Prose is measured rather than left to the container: a table wants the whole
-// width and a paragraph wants a line you can come back from. The canvas is mono,
-// so a ch is one character and the measure is a column count — 80, the one a mono
-// surface is already read at, so an ordinary one-sentence note stays one line.
-Canvas.Text = function ({ block, fullScreen }: { block: TextBlock; fullScreen?: boolean }) {
-  return (
-    <div className="whitespace-pre-wrap break-words leading-relaxed text-foreground" style={{ maxWidth: fullScreen ? "100ch" : "80ch" }}>
-      <InlineText text={block.text} />
-    </div>
-  );
-};
-
-Canvas.Code = function ({ block }: { block: CodeBlock }) {
-  return (
-    <div className="overflow-hidden rounded-md border border-border bg-card">
-      {block.language && <div className="border-b border-border px-2.5 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">{block.language}</div>}
-      <pre className="overflow-x-auto px-2.5 py-2 leading-relaxed text-foreground">{block.code}</pre>
-    </div>
-  );
-};
-
-interface TableProps {
-  id: string;
-  block: TableBlock;
-  view: TableView;
-  onView: (blockId: string, view: TableView) => void;
-  onPull: (blockId: string, search: string, want: number) => void;
-  onCells: (blockId: string, cells: CellRef[]) => void;
-  onRun: (run: CellRun) => void;
+  for (const child of step.children ?? []) {
+    const under = reached(child, ran);
+    if (under) return true;
+    known ??= under;
+  }
+  return known;
 }
 
-/**
- * The one block wider than the text around it, so the one block with a frame —
- * without it the header row reads as another line of the paragraph above.
- *
- * A wide table scrolls inside itself; the canvas never scrolls sideways as a whole.
- *
- * The pager is over rows rather than requests: paging past what is loaded is what
- * pulls the source. A search the source takes restarts it; one it doesn't filters
- * the rows already here and says so, because a local filter that fetched would pull
- * an API dry to find three rows.
- *
- * Paging moves nothing: the frame keeps the height of a full page while the table
- * can still page, and the page on screen stays, dimmed, until the next is here. Only
- * a first draw has nothing to dim, which is what the skeleton rows are for.
- */
-Canvas.Table = function ({ id, block, view, onView, onPull, onCells, onRun }: TableProps) {
-  const shown = tableWindow(block, view);
-  const controls = hasControls(block);
-  // A phone has the width for two columns. Past that a row is a list item: its first
-  // cell as its name and the rest under it, each beside its column's own name.
-  const asList = useMediaQuery(PHONE_QUERY) && block.columns.length > 2;
-  const held = bodyMinHeight(block, shown);
-  const busy = useDelayed(block.loading === true, TABLE_LOADING_DELAY_MS);
-  // The press is remembered rather than the direction: the page can be clamped, and a
-  // pull can start without either button being touched.
-  const [pressed, setPressed] = useState<"previous" | "next" | undefined>(undefined);
-  // Forgotten once the page it asked for is here, and not before: the pull it started
-  // is one effect away, so clearing on "not loading yet" clears between the click and
-  // the fetch it caused.
-  if (pressed !== undefined && block.loading !== true && !shown.pending) setPressed(undefined);
+interface Made {
+  calls: ConsoleItem[];
+  blocks: ConsoleItem[];
+  // The script's own error, where this is the step it stopped at.
+  stopped?: ConsoleItem;
+}
 
-  // The page on screen stays until the next is here. That happens on the click, never
-  // on the delay — the wait decides when to *say* a page is coming, and a page cleared
-  // while the saying waits is the blink the wait was there to prevent.
-  const stale = shown.pending && shown.held.length > 0;
-  const drawn = stale ? shown.held : shown.rows;
-  const drawnIndices = stale ? shown.heldIndices : shown.indices;
-  const holding = busy && stale;
-  const skeleton = busy && shown.pending && drawn.length === 0;
-  // A search bound for the source is debounced; one that filters what is loaded is
-  // not. The text is settled before it is debounced, so the space after a word is not
-  // a second search, and ⏎ says "now".
-  const [search, searchNow] = useDebounced(view.search.trim(), searchesLocally(block) ? 0 : 300);
-  const { needed, want } = pullNeeded(block, { page: shown.page, search });
-  const numeric = numericColumns(drawn, block.columns.length);
-  const refused = searchRefused(block);
-  const [menu, setMenu] = useState<{ top: number; left: number; row: number; column: number } | null>(null);
-  const menuAnchor = useRef<HTMLDivElement>(null);
-  const menuRow = menu === null ? undefined : block.rows[menu.row];
-  // A cell that is waiting or stopped holds no value of its own to copy.
-  const menuCell = menu === null || menuRow === undefined || cellStatus(block, menu.row, menu.column) !== undefined ? undefined : menuRow[menu.column];
+const NOTHING: Made = { calls: [], blocks: [] };
 
-  useEffect(() => {
-    if (needed) onPull(id, search, want);
-  }, [needed, id, search, want, onPull]);
+function madeBy(step: Step, ran: Ran | undefined): Made {
+  const mark = ran && step.at !== undefined ? ran.marks.byOffset.get(step.at) : undefined;
+  if (!ran || mark === undefined) return NOTHING;
+  const items = stepItems(ran.group, ran.marks, mark, ran.picks);
+  if (items.length === 0) return NOTHING;
+  return { calls: items.filter((item) => item.call), blocks: items.filter((item) => item.block), stopped: items.find(isScriptError) };
+}
 
-  // The list is read through a ref and the effect keyed on what is in it, so a repaint
-  // that changes nothing about which cells are waiting doesn't ask again.
-  const waiting = pendingCells(block, drawnIndices);
-  const waitingRef = useRef(waiting);
-  waitingRef.current = waiting;
-  const waitingKey = cellsKey(waiting);
+function StepRow({ step, context }: { step: Step; context: Context }) {
+  const { ran } = context;
+  const came = ran && reached(step, ran);
+  if (context.only === "reached" && came !== true) return null;
+  const made = madeBy(step, ran);
 
-  useEffect(() => {
-    if (waitingRef.current.length > 0) onCells(id, waitingRef.current);
-  }, [waitingKey, id, onCells]);
+  const body = () => {
+    switch (step.kind) {
+      case "code":
+        return <CodeRow step={step} context={context} />;
+      case "group":
+        return <GroupRow step={step} context={context} came={came} />;
+      case "call":
+      case "fetch":
+        return <CallRow step={step} calls={made.calls} context={context} dim={came === false} />;
+      case "pages":
+        return step.children?.length ? <StepList steps={step.children} context={context} /> : <VerbLine verb="pages" name="Pages" />;
+      case "run":
+        return (
+          <VerbLine verb="run" name="Link">
+            <Parts step={step} context={context} />
+          </VerbLine>
+        );
+      case "input":
+        return <InputRow step={step} blocks={made.blocks} context={context} dim={came === false} />;
+      default:
+        return <DrawnStep step={step} blocks={made.blocks} context={context} dim={came === false} />;
+    }
+  };
 
+  const isText = step.kind === "draw" && step.title === "Text";
   return (
-    <div className="overflow-hidden rounded-lg border border-border" aria-busy={busy || undefined}>
-      {/* One bar, above the rows. A pager under a fifty-row table is a control
-          you have to go looking for, and on a canvas of several blocks it is
-          hard to tell which table it belongs to. Everything in it is 28px,
-          which is what a pointer wants and what a 12px glyph never was. */}
-      {block.title !== undefined && !controls && (
-        <div className={cn("flex h-[30px] items-center bg-muted dark:bg-card px-3 font-medium text-foreground", asList ? "border-b border-border" : "pt-1")}>
-          <span className="min-w-0 truncate">{block.title}</span>
-        </div>
-      )}
-      {controls && (
-        <div
-          className={cn(
-            "relative flex h-[38px] items-center gap-2 bg-muted dark:bg-card px-1.5 max-sm:h-auto max-sm:flex-wrap max-sm:py-1.5",
-            asList && "border-b border-border",
-          )}
-        >
-          {block.title !== undefined && (
-            <span className="min-w-0 shrink truncate pl-1.5 font-medium text-foreground max-sm:basis-full max-sm:py-1">{block.title}</span>
-          )}
-          <div
-            className={cn(
-              "flex h-7 w-[200px] min-w-0 shrink items-center gap-1.5 rounded-md border border-transparent px-1.5 focus-within:border-ring focus-within:bg-background max-sm:h-9 max-sm:w-auto max-sm:flex-1",
-              refused ? "cursor-not-allowed opacity-60" : "hover:not-focus-within:border-input",
-            )}
-            title={refused ? "Run to search" : undefined}
-          >
-            <Search size={15} className="shrink-0 text-muted-foreground" />
-            <input
-              data-testid="canvas-table-search"
-              {...PLAIN_TEXT}
-              enterKeyHint="search"
-              className="min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
-              placeholder={refused ? "Run to search" : searchesLocally(block) ? "Search rows" : "Search"}
-              disabled={refused}
-              value={view.search}
-              // A new search is a new set, so it is read from the first page.
-              onChange={(event) => onView(id, { page: 0, search: event.target.value })}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") searchNow();
-              }}
-            />
-            {view.search !== "" && (
-              <button
-                type="button"
-                className="shrink-0 text-muted-foreground hover:text-foreground"
-                aria-label="Clear search"
-                onClick={() => onView(id, { page: 0, search: "" })}
-              >
-                <X size={15} />
-              </button>
-            )}
-          </div>
-          {/* A pull in flight, along the bottom edge of the toolbar: the one
-              thing that moves, 2px of it, and it says nothing about how far
-              along the fetch is because nothing knows. */}
-          {busy && (
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden">
-              <div className="h-full w-1/3 rounded-full bg-foreground/40 animate-sweep motion-reduce:animate-none" />
-            </div>
-          )}
-          <div className="ml-auto flex min-w-0 items-center gap-2">
-            <span data-testid="canvas-table-summary" className="min-w-0 truncate tabular-nums text-muted-foreground @max-[520px]:hidden">
-              {tableSummary(block, shown)}
-            </span>
-            {/* Two buttons joined into a pair: one target to aim at, and the
-                gap between them can't be missed into. The loader is also where
-                the click was — the pressed one holds a spinner in place of its
-                chevron, rather than the toolbar reporting it somewhere else. */}
-            <div className="flex shrink-0 overflow-hidden rounded-md">
-              <button
-                type="button"
-                className="flex h-7 w-7 items-center justify-center text-muted-foreground max-sm:h-9 max-sm:w-11 disabled:opacity-40 enabled:hover:bg-accent enabled:hover:text-accent-foreground"
-                disabled={!shown.hasPrevious}
-                aria-label="Previous page"
-                onClick={() => {
-                  setPressed("previous");
-                  onView(id, { ...view, page: shown.page - 1 });
-                }}
-              >
-                {busy && pressed === "previous" ? <Spinner className="size-3.5" /> : <ChevronLeft size={15} />}
-              </button>
-              <button
-                type="button"
-                data-testid="canvas-table-next"
-                className="flex h-7 w-7 items-center justify-center text-muted-foreground max-sm:h-9 max-sm:w-11 disabled:opacity-40 enabled:hover:bg-accent enabled:hover:text-accent-foreground"
-                disabled={!shown.hasNext || block.loading === true}
-                aria-label="Next page"
-                onClick={() => {
-                  setPressed("next");
-                  onView(id, { ...view, page: shown.page + 1 });
-                }}
-              >
-                {busy && pressed === "next" ? <Spinner className="size-3.5" /> : <ChevronRight size={15} />}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {/* The height of a full page, held for as long as the table can page, so
-          a fetch, a short last page and a filtered result all leave the blocks
-          below exactly where they were. */}
-      <div className="relative flex flex-col" style={{ minHeight: held === undefined || !asList ? held : shown.expected * LIST_ROW_HEIGHT }}>
-        {asList && (
-          <div data-testid="canvas-table-list" className={cn(holding && "pointer-events-none opacity-40")}>
-            {skeleton
-              ? Array.from({ length: shown.expected }, (_, rowIndex) => (
-                  <div
-                    key={rowIndex}
-                    className="flex flex-col justify-center gap-2.5 border-b border-border/50 px-3 last:border-b-0"
-                    style={{ height: LIST_ROW_HEIGHT }}
-                  >
-                    <div className="h-2 rounded-full bg-foreground/10" style={{ width: SKELETON_WIDTHS[rowIndex % SKELETON_WIDTHS.length] }} />
-                    <div className="h-2 w-2/3 rounded-full bg-foreground/5" />
-                  </div>
-                ))
-              : drawn.map((row, rowIndex) => {
-                  const cellOf = (cellIndex: number) => (
-                    <Canvas.TableCell
-                      list
-                      onContextMenu={(event) => {
-                        event.preventDefault();
-                        setMenu({ top: event.clientY, left: event.clientX, row: drawnIndices[rowIndex], column: cellIndex });
-                      }}
-                      cell={row[cellIndex]}
-                      column={cellIndex}
-                      numeric={false}
-                      status={cellStatus(block, drawnIndices[rowIndex], cellIndex)}
-                      run={cellRun(block, drawnIndices[rowIndex], cellIndex)}
-                      expired={block.expired === true}
-                      onRetry={() => onCells(id, [{ row: drawnIndices[rowIndex], column: cellIndex, retry: true }])}
-                      onRun={onRun}
-                    />
-                  );
-                  return (
-                    <div
-                      key={rowIndex}
-                      className="flex flex-col justify-center gap-1 border-b border-border/50 px-3 py-2 last:border-b-0"
-                      style={{ minHeight: LIST_ROW_HEIGHT }}
-                    >
-                      <div className="flex min-w-0 text-[14px] font-medium">{cellOf(0)}</div>
-                      <div className="flex flex-wrap gap-x-4 gap-y-0.5">
-                        {row.slice(1).map((_, restIndex) => (
-                          <span key={restIndex} className="flex min-w-0 items-baseline gap-1.5">
-                            <span className="shrink-0 font-sans text-[11px] text-muted-foreground">{block.columns[restIndex + 1]}</span>
-                            {cellOf(restIndex + 1)}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-          </div>
-        )}
-        <div className={cn("overflow-x-auto", asList && "hidden")}>
-          <table className="w-full border-collapse">
-            <thead>
-              <tr className="bg-muted dark:bg-card">
-                {block.columns.map((column, index) => (
-                  <th
-                    key={index}
-                    className={cn(
-                      "h-7 whitespace-nowrap border-b border-border px-3 text-left font-medium uppercase text-muted-foreground",
-                      numeric[index] && "text-right",
-                    )}
-                  >
-                    {column}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            {/* Rows that are on their way out stop responding to the pointer:
-                what is under it is the page you were reading, not the one you
-                asked for. */}
-            <tbody className={cn(holding && "pointer-events-none opacity-40")}>
-              {skeleton
-                ? Array.from({ length: shown.expected }, (_, rowIndex) => (
-                    <tr key={rowIndex} className="last:[&>td]:border-b-0">
-                      {block.columns.map((_, cellIndex) => (
-                        <td key={cellIndex} className="h-[26px] border-b border-border/50 px-3">
-                          <div className="h-2 rounded-full bg-foreground/10" style={{ width: SKELETON_WIDTHS[cellIndex % SKELETON_WIDTHS.length] }} />
-                        </td>
-                      ))}
-                    </tr>
-                  ))
-                : drawn.map((row, rowIndex) => (
-                    // One row is one line: a cell that wrapped would break the 26px rhythm the whole
-                    // grid is read down.
-                    <tr key={rowIndex} className="last:[&>td]:border-b-0">
-                      {row.map((cell, cellIndex) => (
-                        <Canvas.TableCell
-                          key={cellIndex}
-                          onContextMenu={(event) => {
-                            event.preventDefault();
-                            setMenu({ top: event.clientY, left: event.clientX, row: drawnIndices[rowIndex], column: cellIndex });
-                          }}
-                          cell={cell}
-                          column={cellIndex}
-                          numeric={numeric[cellIndex]}
-                          status={cellStatus(block, drawnIndices[rowIndex], cellIndex)}
-                          run={cellRun(block, drawnIndices[rowIndex], cellIndex)}
-                          expired={block.expired === true}
-                          onRetry={() => onCells(id, [{ row: drawnIndices[rowIndex], column: cellIndex, retry: true }])}
-                          onRun={onRun}
-                        />
-                      ))}
-                    </tr>
-                  ))}
-            </tbody>
-          </table>
-        </div>
-        {/* One slow shimmer across the whole set rather than one per bar: fifty
-            bars each pulsing on their own is a light show, not a wait. */}
-        {skeleton && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 top-7 bg-gradient-to-r from-transparent via-foreground/[0.06] to-transparent animate-shimmer motion-reduce:animate-none" />
-        )}
-        {/* Nothing at all while a page is on its way and under the delay: a
-            flash of loading state is worse than no state. */}
-        {drawn.length === 0 && !skeleton && !shown.pending && (
-          <div className="flex h-10 items-center gap-2 px-3 text-muted-foreground">
-            {shown.filtered ? (
-              <>
-                <span className="min-w-0 truncate">No rows match “{view.search.trim()}”</span>
-                <button
-                  type="button"
-                  className="shrink-0 underline decoration-muted-foreground/40 underline-offset-2 hover:text-foreground"
-                  onClick={() => onView(id, { page: 0, search: "" })}
-                >
-                  Clear search
-                </button>
-              </>
-            ) : (
-              "No rows yet…"
-            )}
-          </div>
-        )}
-      </div>
-      <DropdownMenuCursorAnchor ref={menuAnchor} at={menu} />
-      <DropdownMenu open={menu !== null} onOpenChange={(open) => !open && setMenu(null)}>
-        <DropdownMenuContent align="start" anchor={menuAnchor} className="w-40">
-          {menuCell !== undefined && menuCell !== "" && <DropdownMenuItem onSelect={() => void copyText(menuCell)}>Copy value</DropdownMenuItem>}
-          {menuRow !== undefined && <DropdownMenuItem onSelect={() => void copyText(rowText(menuRow))}>Copy row</DropdownMenuItem>}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {block.error !== undefined && (
-        <div className="flex h-10 items-center gap-2 border-t border-border bg-destructive/10 px-3 text-destructive">
-          <span className="min-w-0 flex-1 truncate">{block.error}</span>
+    <div
+      data-step={step.kind}
+      data-text={isText || undefined}
+      className={cn("flex min-w-0 flex-col gap-2", isText && "mb-1 mt-[18px] first:mt-0 [[data-text]+&]:mt-0")}
+    >
+      {body()}
+      {made.stopped && <Stopped item={made.stopped} onShowCode={() => context.onShowCode(step.from)} />}
+    </div>
+  );
+}
+
+function Parts({ step, context, sent }: { step: Step; context: Context; sent?: unknown }) {
+  return (
+    <>
+      {step.parts.map((part, index) => (
+        <Part key={index} part={part} context={context} sent={sent} removable={step.kind === "call" && context.editable} />
+      ))}
+    </>
+  );
+}
+
+function Stopped({ item, onShowCode }: { item: ConsoleItem; onShowCode: () => void }) {
+  return (
+    <div
+      data-testid="step-stopped"
+      data-item={item.id}
+      className="flex flex-col gap-1 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-[13px] leading-5"
+    >
+      <span className="font-medium text-destructive">The script stopped here.</span>
+      <span className="break-words font-mono text-xs leading-5 text-foreground">{item.logs?.map((log) => log.message).join("\n")}</span>
+      <button
+        type="button"
+        onClick={onShowCode}
+        className="self-start text-xs text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5 max-sm:text-[13px]"
+      >
+        Show in code
+      </button>
+    </div>
+  );
+}
+
+function CodeRow({ step, context }: { step: Step; context: Context }) {
+  const source = context.code.slice(step.from, step.to);
+  const open = context.opened.has(source);
+  const named = step.parts.map((part) => part.text).join(" ");
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => context.toggle(source)}
+        className="flex max-w-full items-center gap-1.5 self-start rounded font-mono text-xs leading-5 text-muted-foreground/70 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1"
+      >
+        {open ? <ChevronDown className="size-3 shrink-0" /> : <ChevronRight className="size-3 shrink-0" />}
+        <span className="truncate">{named || (step.lines === 1 ? "1 line of code" : `${step.lines} lines of code`)}</span>
+      </button>
+      {open && (
+        <div className="overflow-hidden rounded-md border border-border bg-card">
+          <pre className="overflow-x-auto px-3 py-2 font-mono text-xs leading-[18px] text-[var(--code-text)]">{source}</pre>
           <button
             type="button"
-            className="shrink-0 underline decoration-destructive/40 underline-offset-2 hover:text-foreground"
-            onClick={() => onPull(id, search, shown.want)}
+            onClick={() => context.onShowCode(step.from)}
+            className="w-full border-t border-border px-3 py-1.5 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-2.5"
           >
-            Retry
+            Edit in code
           </button>
         </div>
       )}
-    </div>
+    </>
   );
-};
-
-interface TableCellProps {
-  cell: string;
-  column: number;
-  numeric: boolean;
-  status?: CellStatus;
-  run?: CellRun;
-  expired: boolean;
-  onRetry: () => void;
-  onRun: (run: CellRun) => void;
-  onContextMenu: (event: React.MouseEvent) => void;
-  // A phone's row, where a cell is a span of text rather than a box in a grid.
-  list?: boolean;
 }
 
-/**
- * One cell, in one of four states. A waiting cell is the same bar a skeleton row
- * draws; a stopped one is a dim `—` with the message on hover, because a column of
- * numbers with `429 Too Many Requests` in it stops being a column.
- *
- * Two deliberate differences from the page loader: no shimmer (cells fill one at a
- * time, which is movement enough) and no delay (the bar arrives with the row rather
- * than replacing something, so there is nothing to flash).
- *
- * A destination is the fourth, and the one a stored run keeps: it is a name rather
- * than a closure, so it outlives the session that drew it and `expired` says nothing
- * about it.
- */
-Canvas.TableCell = function ({ cell, column, numeric, status, run, expired, onRetry, onRun, onContextMenu, list }: TableCellProps) {
-  const Td = list ? "div" : "td";
-  const className = list
-    ? "min-w-0 max-w-full truncate text-foreground"
-    : cn("h-[26px] max-w-[48ch] truncate border-b border-border/50 px-3 text-foreground", numeric && "text-right");
+const NESTED = "flex min-w-0 flex-col gap-2 border-l border-border pl-4 max-sm:pl-3";
 
-  // Underlined rather than coloured: the neutral theme's primary is the foreground
-  // in both modes, so a column of destinations would read as a column of values.
-  if (run !== undefined) {
-    return (
-      <Td onContextMenu={onContextMenu} className={cn(className, "p-0")}>
+function GroupRow({ step, context, came }: { step: Step; context: Context; came: boolean | undefined }) {
+  const { ran } = context;
+  const children = step.children ?? [];
+  const mark = ran && step.at !== undefined ? ran.marks.byOffset.get(step.at) : undefined;
+  if (step.title === "At once") return <StepList steps={children} context={context} />;
+  if (ran && mark !== undefined && ran.group.run.steps!.passes[mark] !== undefined) return <LoopRow step={step} loop={mark} context={{ ...context, ran }} />;
+
+  const key = `${step.from}:${step.title}`;
+  // A branch nothing went into is said in a line, and is still there to be read.
+  const folded = came === false && ran?.group.running === false && !context.opened.has(key);
+  const name = <GroupName step={step} />;
+  return (
+    <>
+      {came === false && ran?.group.running === false ? (
         <button
           type="button"
-          data-testid="canvas-table-run"
-          className={cn(
-            "flex h-full w-full items-center truncate text-left underline decoration-muted-foreground/40 underline-offset-2 hover:decoration-foreground",
-            list ? "min-h-7" : "px-3",
-            numeric && "justify-end text-right",
-          )}
-          title={`Run ${run.script}`}
-          onClick={() => onRun(run)}
+          aria-expanded={!folded}
+          onClick={() => context.toggle(key)}
+          className="flex max-w-full items-center gap-1.5 self-start rounded opacity-60 outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1"
         >
-          {cell}
-        </button>
-      </Td>
-    );
-  }
-
-  if (status === undefined) {
-    const instant = readInstant(cell);
-    if (instant !== undefined) {
-      return (
-        <Td onContextMenu={onContextMenu} className={className} title={instant.toLocaleString()}>
-          {timeAgo(instant, Date.now())}
-        </Td>
-      );
-    }
-    return (
-      <Td onContextMenu={onContextMenu} className={className} title={cell.length > 48 ? cell : undefined}>
-        {cell}
-      </Td>
-    );
-  }
-
-  if (status.error === undefined) {
-    // A run read back has lost the closure that would have filled this.
-    if (expired) {
-      return (
-        <Td onContextMenu={onContextMenu} className={cn(className, "text-muted-foreground")} title="Run to load">
-          —
-        </Td>
-      );
-    }
-    return (
-      <Td onContextMenu={onContextMenu} className={className}>
-        <div className="h-2 rounded-full bg-foreground/10" style={{ width: SKELETON_WIDTHS[column % SKELETON_WIDTHS.length] }} />
-      </Td>
-    );
-  }
-
-  // Asking again is only offered where it could work: a function can be called again,
-  // a promise is finished whatever it settled as.
-  const retry = status.retry === true && !expired;
-  return (
-    <Td onContextMenu={onContextMenu} className={cn(className, "text-destructive")} title={retry ? `${status.error} · click to retry` : status.error}>
-      {retry ? (
-        <button type="button" className={cn("group/cell flex h-full w-full items-center gap-1", numeric && "justify-end")} aria-label="Retry" onClick={onRetry}>
-          <span>—</span>
-          <RotateCw size={13} className="opacity-0 transition-opacity group-hover/cell:opacity-100" />
+          {folded ? <ChevronRight className="size-3 shrink-0" /> : <ChevronDown className="size-3 shrink-0" />}
+          {name}
+          <span className="shrink-0 text-xs text-muted-foreground">not reached</span>
         </button>
       ) : (
-        "—"
+        name
       )}
-    </Td>
-  );
-};
-
-// Only a search bound for a source needs the wait — restarting on every keystroke
-// would fetch the same first page five times over.
-function useDebounced<T>(value: T, delay: number): [T, () => void] {
-  const [settled, setSettled] = useState(value);
-  useEffect(() => {
-    if (delay === 0) {
-      setSettled(value);
-      return;
-    }
-    const timer = setTimeout(() => setSettled(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return [delay === 0 ? value : settled, () => setSettled(value)];
-}
-
-/**
- * True once something has been true for this long, and false the moment it stops.
- * Under the delay the fetch is already back and what was drawn about it was a flicker.
- */
-function useDelayed(active: boolean, delay: number): boolean {
-  const [held, setHeld] = useState(false);
-  useEffect(() => {
-    if (!active) {
-      setHeld(false);
-      return;
-    }
-    const timer = setTimeout(() => setHeld(true), delay);
-    return () => clearTimeout(timer);
-  }, [active, delay]);
-  return active && held;
-}
-
-interface AskProps {
-  id: string;
-  block: AskBlock;
-  onAnswer: (blockId: string, answers: string[]) => void;
-  onCancelAsk: (blockId: string) => void;
-}
-
-/**
- * The question the run is stopped on. A select is a list rather than a field, because
- * an answer that can only be one of five things should not be typeable as a sixth;
- * anything else refuses to submit until the answer is the kind that was asked for.
- * An answered one collapses to one row.
- */
-Canvas.Ask = function ({ id, block, onAnswer, onCancelAsk }: AskProps) {
-  const waiting = block.answers === undefined && !block.cancelled;
-
-  if (!waiting) return <Canvas.AskSettled block={block} />;
-
-  return (
-    <div className="flex flex-col gap-2 rounded-r-md border-l-2 border-amber-500 bg-amber-500/10 py-2.5 pl-3 pr-3">
-      <div className="whitespace-pre-wrap break-words text-amber-600 dark:text-amber-400">{block.question}</div>
-      {isSelect(block.answerType) ? (
-        <Canvas.AskChoices
-          choices={block.choices ?? []}
-          other={block.other === true}
-          many={block.answerType === "selectMany"}
-          onAnswer={(answers) => onAnswer(id, answers)}
-          onCancel={() => onCancelAsk(id)}
-        />
-      ) : (
-        <Canvas.AskField answerType={block.answerType} onAnswer={(answer) => onAnswer(id, [answer])} onCancel={() => onCancelAsk(id)} />
-      )}
-    </div>
-  );
-};
-
-// Past this many, the rest of a set is a count, and the row's title names them all.
-const SETTLED_CHIPS = 3;
-
-Canvas.AskSettled = function ({ block }: { block: AskBlock }) {
-  const answers = block.answers ?? [];
-  const rest = answers.length - SETTLED_CHIPS;
-  return (
-    <div
-      data-testid="canvas-ask-settled"
-      className="flex h-[34px] items-center gap-3 rounded-md border border-border bg-card px-3"
-      title={answers.length > 1 ? answers.join(", ") : undefined}
-    >
-      {block.cancelled ? (
-        <CircleX size={14} className="shrink-0 text-muted-foreground" />
-      ) : (
-        <CircleCheck size={14} className="shrink-0 text-muted-foreground" />
-      )}
-      <span className="min-w-0 truncate text-muted-foreground" title={block.question}>
-        {block.question}
-      </span>
-      {block.cancelled ? (
-        <span className="ml-auto shrink-0 italic text-muted-foreground">Cancelled. The script stopped here</span>
-      ) : (
-        <span className="ml-auto flex min-w-0 max-w-[60%] items-center gap-1">
-          {answers.slice(0, SETTLED_CHIPS).map((answer, index) => (
-            <span key={index} className="flex min-w-0 items-center gap-1.5">
-              <span data-testid="canvas-ask-answer" className="min-w-0 truncate rounded bg-muted px-2 py-0.5 text-foreground" title={answer}>
-                {answer}
-              </span>
-              {isTyped(block, answer) && <span className="shrink-0 text-muted-foreground">typed</span>}
-            </span>
-          ))}
-          {rest > 0 && <span className="shrink-0 px-0.5 text-muted-foreground">+{rest}</span>}
-        </span>
-      )}
-    </div>
-  );
-};
-
-interface ApproveProps {
-  id: string;
-  block: ApproveBlock;
-  onDecide: (blockId: string, gesture: ApproveGesture) => void;
-  onFullScreen?: () => void;
-}
-
-/**
- * The call the run is stopped in front of, holding the request it is about to send.
- *
- * The standing approval is in the menu, not on the row: the method it covers is the
- * whole question anyone hesitates over, and a name of any length costs the row
- * nothing there.
- *
- * No button takes focus. ⏎ approves this call only, Esc stops the script: a key
- * pressed at the wrong moment must not send the request this block exists to hold.
- */
-Canvas.Approve = function ({ id, block, onDecide, onFullScreen }: ApproveProps) {
-  const waiting = block.decision === undefined;
-  const [expanded, setExpanded] = useState(false);
-  // A settled block is a record: the payload collapses to its size, and View is the
-  // way back to it.
-  const [showRequest, setShowRequest] = useState(false);
-  // Open, ⏎ belongs to the scope menu — otherwise the standing approval it is sitting
-  // on would be settled as "this call" on the way past.
-  const [scopeOpen, setScopeOpen] = useState(false);
-  const size = formatBytes(new TextEncoder().encode(block.request).length);
-
-  useEffect(() => {
-    if (!waiting || scopeOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      // A table's search box is still typeable while a call is held, and ⏎ in it means
-      // "search now" — it must not be the thing that sends the request.
-      if (isTyping(event.target)) return;
-      if (event.key === "Enter") {
-        event.preventDefault();
-        onDecide(id, "approved");
-      } else if (event.key === "Escape") {
-        // Claimed here so full-screen doesn't take it: a run held in front of a call is what
-        // Esc is about while one is on screen.
-        event.preventDefault();
-        onDecide(id, "rejected");
-      }
-    };
-    // On the document rather than the window, so it is answered before full-screen's own
-    // Esc whatever order the two effects happened to run in.
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [waiting, scopeOpen, id, onDecide]);
-
-  return (
-    <div
-      data-testid="canvas-approve"
-      className={cn(
-        "flex max-w-[620px] flex-col gap-2 rounded-r-md border-l-2 py-2.5 pl-3 pr-3",
-        waiting ? "border-amber-500 bg-amber-500/10" : "border-border bg-card",
-      )}
-    >
-      <div className={cn("flex items-center gap-2", waiting ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
-        <ShieldQuestionMark size={14} className="shrink-0" />
-        <span className="min-w-0 truncate">{waiting ? `${block.method} is about to run` : block.method}</span>
-        <span className="ml-auto flex shrink-0 items-center gap-1.5 tabular-nums">
-          {size}
-          {!waiting && (
-            <>
-              <span aria-hidden>·</span>
-              <button type="button" data-testid="canvas-approve-view" className="hover:text-foreground" onClick={() => setShowRequest((shown) => !shown)}>
-                View
-              </button>
-            </>
-          )}
-        </span>
-      </div>
-      {(waiting || showRequest) && (
-        <Canvas.Payload
-          text={block.request}
-          expanded={expanded}
-          onExpand={() => {
-            setExpanded(true);
-            onFullScreen?.();
-          }}
-        />
-      )}
-      {waiting ? (
-        <div className="flex items-center gap-2">
-          {/* One button with two halves: the main one approves what is in front
-              of you, and the caret is where the standing approval names the
-              method it would cover. */}
-          <div className="flex items-stretch overflow-hidden rounded-md">
-            <Button size="sm" className="h-8 rounded-none px-3" data-testid="canvas-approve-send" onClick={() => onDecide(id, "approved")}>
-              Approve
-            </Button>
-            <DropdownMenu open={scopeOpen} onOpenChange={setScopeOpen}>
-              <DropdownMenuTrigger asChild>
-                <Button size="sm" className="h-8 rounded-none border-l border-black/20 px-1.5" aria-label="Approval scope" data-testid="canvas-approve-scope">
-                  <ChevronDown size={14} />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" side="bottom" className="w-[270px]">
-                <DropdownMenuItem className="gap-2 font-mono text-xs" onSelect={() => onDecide(id, "approved")}>
-                  <span className="min-w-0 flex-1 truncate">This call</span>
-                  <span className="text-muted-foreground">⏎</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem className="gap-2 font-mono text-xs" data-testid="canvas-approve-all" onSelect={() => onDecide(id, "all")}>
-                  <span className="min-w-0 flex-1 truncate">Every {block.method} this run</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-          {/* A refusal, not a catastrophe: it must not out-weigh Approve. */}
-          <Button size="sm" variant="secondary" className="h-8" data-testid="canvas-approve-stop" onClick={() => onDecide(id, "rejected")}>
-            Stop
-          </Button>
-          <span className="ml-auto shrink-0 text-muted-foreground">⏎ · Esc</span>
-        </div>
-      ) : (
-        <div className={cn(block.decision === "rejected" ? "italic text-muted-foreground" : "text-foreground")}>
-          {block.decision === "rejected"
-            ? "Not approved. The script stopped here"
-            : block.standing
-              ? `Approved, and every ${block.method} after it`
-              : "Approved"}
+      {!folded && (
+        <div className={NESTED}>
+          <StepList steps={children} context={context} />
         </div>
       )}
-    </div>
-  );
-};
-
-// The canvas's own keys are for the document, and a field on it is not the document.
-function isTyping(target: EventTarget | null): boolean {
-  const element = target as HTMLElement | null;
-  if (!element?.tagName) return false;
-  return element.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName);
-}
-
-interface PayloadProps {
-  text: string;
-  expanded: boolean;
-  onExpand: () => void;
-}
-
-/**
- * A request, clipped to the height a decision can be made from. What is left out is
- * stated rather than scrolled past.
- */
-Canvas.Payload = function ({ text, expanded, onExpand }: PayloadProps) {
-  const lines = text.split("\n");
-  const hidden = expanded ? 0 : Math.max(0, lines.length - APPROVE_CLIP_LINES);
-
-  return (
-    <div className="relative overflow-hidden rounded-md border border-border bg-background">
-      <pre className={cn("overflow-x-auto px-2.5 py-2 leading-relaxed text-foreground", expanded && "max-h-[60vh] overflow-y-auto")}>
-        {hidden > 0 ? lines.slice(0, APPROVE_CLIP_LINES).join("\n") : text}
-      </pre>
-      {hidden > 0 && (
-        <>
-          <div className="pointer-events-none absolute inset-x-0 bottom-[22px] h-[26px] bg-gradient-to-b from-transparent to-background" />
-          <button
-            type="button"
-            data-testid="canvas-approve-expand"
-            className="flex w-full items-center gap-1.5 border-t border-border px-2.5 py-1 text-left text-muted-foreground hover:text-foreground"
-            onClick={onExpand}
-          >
-            <span>
-              {hidden} more {hidden === 1 ? "line" : "lines"}
-            </span>
-            <span aria-hidden>·</span>
-            <span>Expand</span>
-          </button>
-        </>
-      )}
-    </div>
-  );
-};
-
-interface AskFieldProps {
-  answerType: AskAnswerType;
-  onAnswer: (answer: string) => void;
-  onCancel: () => void;
-}
-
-// A typed answer is checked here rather than in the script, which is the whole point
-// of asking for one: the problem is stated under the field while the person who
-// typed it is still looking at it.
-Canvas.AskField = function ({ answerType, onAnswer, onCancel }: AskFieldProps) {
-  const [value, setValue] = useState("");
-  const [problem, setProblem] = useState<string>();
-  const inputRef = useRef<HTMLInputElement>(null);
-  const phone = useMediaQuery(PHONE_QUERY);
-
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
-
-  const submit = () => {
-    const said = answerProblem(answerType, value);
-    if (said) {
-      setProblem(said);
-      return;
-    }
-    onAnswer(normalizeAnswer(answerType, value));
-  };
-
-  return (
-    <div className="flex flex-col gap-1">
-      <div
-        className={cn(
-          "flex items-center gap-2 rounded-md border bg-background px-2.5 py-1.5 max-sm:min-h-12 max-sm:rounded-xl max-sm:py-1 max-sm:pr-1.5 max-sm:pl-3.5",
-          problem ? "border-destructive" : "border-amber-500",
-        )}
-      >
-        <input
-          ref={inputRef}
-          data-testid="canvas-ask-input"
-          {...PLAIN_TEXT}
-          enterKeyHint="send"
-          className="min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground"
-          placeholder={answerPlaceholder(answerType)}
-          inputMode={answerType === "int" ? "numeric" : undefined}
-          value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-            setProblem(undefined);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              submit();
-            } else if (event.key === "Escape") {
-              // A focused field takes Esc before full-screen does; the second one, with nothing
-              // left wanting it, is the way out.
-              event.preventDefault();
-              onCancel();
-            }
-          }}
-        />
-        {phone ? (
-          <button
-            type="button"
-            aria-label="Answer"
-            // Keeps the keyboard up, which a button taking the focus would put away.
-            onPointerDown={(event) => event.preventDefault()}
-            onClick={submit}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-amber-500 text-background active:bg-amber-600"
-          >
-            <ArrowUp size={20} strokeWidth={2.5} />
-          </button>
-        ) : (
-          <span className="shrink-0 text-muted-foreground">⏎</span>
-        )}
-      </div>
-      {problem && <div className="text-destructive">{problem}</div>}
-    </div>
-  );
-};
-
-interface AskChoicesProps {
-  choices: string[];
-  other: boolean;
-  many: boolean;
-  onAnswer: (answers: string[]) => void;
-  onCancel: () => void;
-}
-
-// A listbox rather than a Select popup: the canvas has the room, and a question the
-// run is parked on should not need a click to read. "Something else…" is the row after
-// the choices, and picking it turns that row into a field rather than answering.
-//
-// A set has one rule, so a single answer stays one keystroke: with nothing picked every
-// gesture answers, and once something is picked every gesture picks. Space, ⌘click or
-// the key are what start one. What was typed into a set is a row of its own before the field.
-Canvas.AskChoices = function ({ choices, other, many, onAnswer, onCancel }: AskChoicesProps) {
-  const [active, setActive] = useState(0);
-  const [typing, setTyping] = useState(false);
-  const [text, setText] = useState("");
-  const [picked, setPicked] = useState<ReadonlySet<number>>(() => new Set());
-  const [typed, setTyped] = useState<string[]>([]);
-  const listRef = useRef<HTMLDivElement>(null);
-  const search = useRef({ text: "", at: 0 });
-  const phone = useMediaQuery(PHONE_QUERY);
-  const otherIndex = choices.length + typed.length;
-  const rows = otherIndex + (other ? 1 : 0);
-  const collecting = picked.size + typed.length > 0;
-
-  useEffect(() => {
-    if (!typing) listRef.current?.focus();
-  }, [typing]);
-
-  useEffect(() => {
-    listRef.current?.children[active]?.scrollIntoView({ block: "nearest" });
-  }, [active]);
-
-  const toggle = (index: number) => {
-    if (index < choices.length) {
-      setPicked((prev) => {
-        const next = new Set(prev);
-        if (!next.delete(index)) next.add(index);
-        return next;
-      });
-    } else {
-      setTyped((prev) => prev.filter((_, at) => at !== index - choices.length));
-      setActive((at) => Math.min(at, rows - 2));
-    }
-  };
-
-  const answerSet = () => onAnswer(pickedAnswers(choices, picked, typed));
-
-  const pick = (index: number, toggling: boolean) => {
-    setActive(index);
-    if (index === otherIndex) {
-      setTyping(true);
-      return;
-    }
-    if (many && (toggling || collecting)) toggle(index);
-    else onAnswer([choices[index]]);
-  };
-
-  const submitTyped = () => {
-    const answer = text.trim();
-    if (answer === "") return;
-    if (!many || !collecting) {
-      onAnswer([answer]);
-      return;
-    }
-    // Text naming a choice is that choice, the rule a single select reads it under.
-    const choice = choices.indexOf(answer);
-    if (choice !== -1) setPicked((prev) => new Set(prev).add(choice));
-    else if (!typed.includes(answer)) setTyped((prev) => [...prev, answer]);
-    setText("");
-    setTyping(false);
-    setActive(choice !== -1 || typed.includes(answer) ? otherIndex : otherIndex + 1);
-  };
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div
-        ref={listRef}
-        role="listbox"
-        aria-multiselectable={many || undefined}
-        tabIndex={0}
-        data-testid="canvas-ask-choices"
-        className="flex flex-col gap-1 outline-none"
-        onKeyDown={(event) => {
-          if (typing) return;
-          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-            event.preventDefault();
-            const step = event.key === "ArrowDown" ? 1 : rows - 1;
-            setActive((index) => (index + step) % rows);
-          } else if (event.key === " " && many) {
-            event.preventDefault();
-            pick(active, true);
-          } else if (event.key === "Enter") {
-            event.preventDefault();
-            if (many && collecting && active !== otherIndex) answerSet();
-            else if (active < rows) pick(active, false);
-          } else if (event.key === "Escape") {
-            event.preventDefault();
-            if (many && collecting) {
-              setPicked(new Set());
-              setTyped([]);
-              setActive((index) => Math.min(index, choices.length));
-            } else {
-              onCancel();
-            }
-          } else if (event.key.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {
-            const numbered = digitChoice(event.key, rows);
-            if (numbered !== undefined) {
-              event.preventDefault();
-              pick(numbered, false);
-              return;
-            }
-            const now = Date.now();
-            const searching = (now - search.current.at < TYPEAHEAD_MS ? search.current.text : "") + event.key;
-            if (searching.trim() === "") return;
-            search.current = { text: searching, at: now };
-            const index = typeaheadIndex(choices, searching, Math.min(active, choices.length - 1));
-            if (index === undefined) return;
-            event.preventDefault();
-            setActive(index);
-          }
-        }}
-      >
-        {[...choices, ...typed].map((choice, index) => {
-          const on = index >= choices.length || picked.has(index);
-          const hint = collecting ? (on ? "space unpick" : "space pick") : "⏎";
-          return (
-            <button
-              key={index}
-              type="button"
-              role="option"
-              aria-selected={many ? on : index === active}
-              data-testid="canvas-ask-choice"
-              className={cn(
-                "flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-left max-sm:min-h-12 max-sm:rounded-xl max-sm:px-3.5 max-sm:text-[15px]",
-                on ? "bg-amber-500/5" : "bg-background",
-                index === active && !phone ? "border-amber-500" : "border-border hover:border-amber-500/50",
-              )}
-              onMouseEnter={() => !typing && setActive(index)}
-              onClick={(event) => pick(index, event.metaKey || event.ctrlKey || event.shiftKey)}
-            >
-              {/* A digit is a key, and a phone has none to press it on. */}
-              {!phone && (
-                <ChoiceKey index={index} active={index === active} picked={on} collecting={collecting} onToggle={many ? () => pick(index, true) : undefined} />
-              )}
-              <span className="min-w-0 flex-1 break-words text-foreground">{choice}</span>
-              {index >= choices.length && <span className="shrink-0 text-muted-foreground">typed</span>}
-              {phone
-                ? many && <PickBox picked={on} onToggle={() => pick(index, true)} />
-                : index === active && <span className="shrink-0 text-muted-foreground">{many ? hint : "⏎"}</span>}
-            </button>
-          );
-        })}
-        {other &&
-          (typing ? (
-            <div className="flex items-center gap-2 rounded-md border border-amber-500 bg-background px-2.5 py-1.5 max-sm:min-h-12 max-sm:rounded-xl max-sm:px-3.5">
-              {!phone && <ChoiceKey index={otherIndex} active picked={false} collecting={collecting} />}
-              <input
-                autoFocus
-                data-testid="canvas-ask-other-input"
-                {...PLAIN_TEXT}
-                enterKeyHint={many && collecting ? "done" : "send"}
-                className="min-w-0 flex-1 bg-transparent font-mono text-xs text-foreground outline-none placeholder:text-muted-foreground"
-                placeholder="Something else…"
-                value={text}
-                onChange={(event) => setText(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    submitTyped();
-                  } else if (event.key === "Escape") {
-                    // Back to the list rather than out of the question: the field was one row of it.
-                    event.preventDefault();
-                    setTyping(false);
-                  }
-                }}
-              />
-              {!phone && <span className="shrink-0 text-muted-foreground">{many && collecting ? "⏎ add" : "⏎ answer"} · esc back to list</span>}
-            </div>
-          ) : (
-            <button
-              type="button"
-              role="option"
-              aria-selected={active === otherIndex}
-              data-testid="canvas-ask-other"
-              className={cn(
-                "flex items-center gap-2 rounded-md border bg-background px-2.5 py-1.5 text-left max-sm:min-h-12 max-sm:rounded-xl max-sm:px-3.5 max-sm:text-[15px]",
-                active === otherIndex && !phone ? "border-amber-500" : "border-border hover:border-amber-500/50",
-              )}
-              onMouseEnter={() => setActive(otherIndex)}
-              onClick={() => pick(otherIndex, false)}
-            >
-              {!phone && <ChoiceKey index={otherIndex} active={active === otherIndex} picked={false} collecting={collecting} />}
-              <span className="min-w-0 flex-1 italic text-muted-foreground">Something else…</span>
-              {!phone && active === otherIndex && <span className="shrink-0 text-muted-foreground">⏎</span>}
-            </button>
-          ))}
-      </div>
-      {many && (
-        <div className="flex min-h-7 flex-wrap items-center gap-3 text-muted-foreground" data-testid="canvas-ask-set">
-          {collecting ? (
-            <>
-              <span className="text-amber-600 dark:text-amber-400">{picked.size + typed.length} picked</span>
-              {!phone && <span>⏎ answer · esc clear</span>}
-              <span className="flex-1" />
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() => {
-                  setPicked(new Set());
-                  setTyped([]);
-                }}
-              >
-                Clear
-              </Button>
-              <Button size="sm" data-testid="canvas-ask-send" onClick={answerSet}>
-                Answer with {picked.size + typed.length}
-              </Button>
-            </>
-          ) : (
-            <span>{phone ? "Tap answers with one, the box picks several" : "1–9 or ⏎ answers with one · space picks several"}</span>
-          )}
-        </div>
-      )}
-    </div>
-  );
-};
-
-interface ChoiceKeyProps {
-  index: number;
-  active: boolean;
-  picked: boolean;
-  collecting: boolean;
-  onToggle?: () => void;
-}
-
-// In a set the key is the row's checkbox, holding its digit while unpicked so the
-// digits stay readable; past nine it is an empty box.
-function ChoiceKey({ index, active, picked, collecting, onToggle }: ChoiceKeyProps) {
-  const toggle = onToggle
-    ? (event: React.MouseEvent) => {
-        event.stopPropagation();
-        onToggle();
-      }
-    : undefined;
-  if (picked) {
-    return (
-      <span
-        onClick={toggle}
-        className="inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded border border-b-2 border-amber-500 bg-amber-500 text-background"
-      >
-        <Check size={13} strokeWidth={3} />
-      </span>
-    );
-  }
-  if (index >= 9) return <span onClick={toggle} className={cn("h-[18px] w-[18px] shrink-0 rounded", collecting && "border border-b-2 border-border")} />;
-  return (
-    <kbd
-      onClick={toggle}
-      className={cn(
-        "inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded border border-b-2 px-1 font-mono text-[11px]",
-        active ? "border-amber-500/50 text-amber-500" : "border-border text-muted-foreground",
-        onToggle && "hover:border-amber-500",
-      )}
-    >
-      {index + 1}
-    </kbd>
+    </>
   );
 }
 
-// A phone's way into a set: no space bar, so the box at the row's end is what starts one.
-function PickBox({ picked, onToggle }: { picked: boolean; onToggle: () => void }) {
+function GroupName({ step }: { step: Step }) {
   return (
-    <span
-      onClick={(event) => {
-        event.stopPropagation();
-        onToggle();
-      }}
-      className="-my-1 -mr-1 flex h-8 w-8 shrink-0 items-center justify-center"
-    >
-      <span
-        className={cn(
-          "inline-flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border-[1.5px]",
-          picked ? "border-amber-500 bg-amber-500 text-background" : "border-border",
-        )}
-      >
-        {picked && <Check size={13} strokeWidth={3} />}
-      </span>
+    <span className="min-w-0 truncate text-xs leading-5 text-muted-foreground max-sm:text-[13px]">
+      {step.title} <span className="font-mono">{step.parts.map((part) => part.text).join(" ")}</span>
     </span>
   );
 }
 
 /**
- * A failure nothing was drawn after — the canvas does not interrupt itself for one
- * the script reported in a better place. Stated once per method.
+ * A loop that ran. One that drew is read whole, a pass after a pass, since what it drew
+ * is the point of it; one that only called is read a pass at a time under its strip.
  */
-Canvas.Failure = function ({ failure, onOpen }: { failure: FailureNotice; onOpen: () => void }) {
-  const said = [failure.code, failure.message].filter(Boolean).join(" ");
+function LoopRow({ step, loop, context }: { step: Step; loop: number; context: Context & { ran: Ran } }) {
+  const { ran } = context;
+  const { group, marks, picks } = ran;
+  const [earlier, setEarlier] = useState(false);
+  const children = step.children ?? [];
+  const run = loopRun(group, marks, loop, picks);
+  const at = (pass: number): Context => ({ ...context, ran: { ...ran, picks: new Map(picks).set(loop, pass) } });
+  const name = <GroupName step={step} />;
+
+  if (loopDrew(group, marks, loop)) {
+    const hidden = earlier ? 0 : Math.max(0, run.passes.length - DRAWN_PASSES);
+    const passes = run.passes.slice(hidden);
+    return (
+      <>
+        {name}
+        <div className={cn(NESTED, "gap-4")}>
+          {hidden > 0 && (
+            <button type="button" onClick={() => setEarlier(true)} className={LINK}>
+              Show {hidden.toLocaleString()} earlier {hidden === 1 ? "pass" : "passes"}
+            </button>
+          )}
+          {passes.map((pass, index) => (
+            <div key={pass.pass} className="flex min-w-0 flex-col gap-2 empty:hidden">
+              <StepList
+                steps={children}
+                context={{ ...at(pass.pass), only: passes.length > 1 && !(group.running && index === passes.length - 1) ? "reached" : context.only }}
+              />
+            </div>
+          ))}
+        </div>
+      </>
+    );
+  }
+
+  const picked = context.look.passes.get(loop);
+  const shown = picked !== undefined && run.passes.some((pass) => pass.pass === picked) ? picked : openPass(run, group.running);
+  if (shown === undefined) {
+    return (
+      <>
+        {name}
+        <div className={cn(NESTED, "opacity-50")}>
+          <StepList steps={children} context={context} />
+        </div>
+      </>
+    );
+  }
+  return (
+    <>
+      {name}
+      <div className={NESTED}>
+        {run.passes.length > 1 && <PassStrip passes={run.passes} failed={run.failed} shown={shown} onPick={(pass) => context.pick(loop, pass)} />}
+        <StepList steps={children} context={{ ...at(shown), stepped: context.stepped || picked !== undefined }} />
+      </div>
+    </>
+  );
+}
+
+const LINK =
+  "self-start text-xs text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5 max-sm:text-[13px]";
+
+function Square({ color }: { color: string }) {
+  return <span aria-hidden className="mt-[6px] size-2.5 shrink-0 rounded-[3px] max-sm:mt-[9px]" style={{ backgroundColor: color }} />;
+}
+
+function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem[]; context: Context; dim: boolean }) {
+  const method = step.kind === "call" ? findMethod(context.apps, step) : undefined;
+  const verb = step.kind === "fetch" ? step.method : method?.http?.split(" ")[0]?.toUpperCase();
+  const writes = step.kind === "fetch" ? verb !== "GET" && verb !== "HEAD" : method !== undefined && methodTag(method) === "write";
+
+  const place = placeOf(step.at, [...(context.ran?.picks ?? NO_PICKS).values()]);
+  const picked = context.look.calls.get(place);
+  const shown = (picked !== undefined ? calls.find((item) => item.id === picked) : undefined) ?? leadItem(calls);
+  const open = shown !== undefined && context.isOpen(shown, context.stepped);
+  const sent = shown?.call && !shown.call.http ? shown.call.input : undefined;
+  const adds = step.kind === "call" && step.at !== undefined && context.takesFields.has(step.at);
 
   return (
-    <div
-      data-testid="canvas-failure"
-      className="flex items-center gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-1.5 text-destructive"
-    >
-      <AlertTriangle size={14} className="shrink-0" />
-      <span className="min-w-0 truncate">
-        {failure.count > 1 && `${failure.count} × `}
-        {failure.method} failed{said && `: ${said}`}
+    <>
+      <div
+        data-item={shown?.id}
+        className={cn(
+          "group/row flex min-w-0 items-start gap-x-2.5 gap-y-1 rounded-md outline outline-1 outline-offset-4 transition-[outline-color] duration-500 @max-[520px]/canvas:flex-wrap max-sm:flex-wrap",
+          shown !== undefined && (context.lit === shown.id || context.marked === shown.id) ? "outline-ring" : "outline-transparent",
+          dim && "opacity-50",
+        )}
+      >
+        <Square color="var(--code-type)" />
+        <span
+          className={cn(
+            "flex min-w-0 shrink-0 items-center gap-1.5 truncate font-mono text-[13px] leading-[22px] @max-[520px]/canvas:shrink max-sm:shrink max-sm:text-[14px] max-sm:leading-7",
+            method?.deprecated && "line-through",
+          )}
+        >
+          <span className="truncate">{step.title}</span>
+          {verb && writes && (
+            <span className="rounded border border-amber-500/50 px-1 text-[10px] font-semibold leading-[14px] tracking-wide text-amber-600 dark:text-amber-400">
+              {verb}
+            </span>
+          )}
+        </span>
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 py-px",
+            step.parts.length > 0 &&
+              "@max-[520px]/canvas:order-last @max-[520px]/canvas:basis-full @max-[520px]/canvas:pl-5 max-sm:order-last max-sm:basis-full max-sm:pl-5",
+          )}
+        >
+          <Parts step={step} context={context} sent={sent} />
+          {adds && <AddField call={step.at!} title={step.title} context={context} />}
+          {step.result && (
+            <span
+              title={step.result}
+              className="truncate pl-1 font-mono text-xs leading-5 text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 max-sm:hidden"
+            >
+              → {step.result}
+            </span>
+          )}
+        </div>
+        {shown && <Verdict items={calls} shown={shown} open={open} onToggle={() => context.setOpen(shown.id, !open)} />}
+      </div>
+      {shown && open && (
+        <div className="@container overflow-hidden rounded-lg border border-border bg-background">
+          <CallPayloadBox
+            item={shown}
+            {...context.payload}
+            header={calls.length > 1 && <CallStepper calls={calls} shown={shown} onShow={(item) => context.showCall(place, item.id)} />}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+function CallStepper({ calls, shown, onShow }: { calls: ConsoleItem[]; shown: ConsoleItem; onShow: (item: ConsoleItem) => void }) {
+  const at = calls.indexOf(shown);
+  return (
+    <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-border px-3 font-mono text-xs text-muted-foreground max-sm:h-11">
+      <button type="button" aria-label="Previous call" disabled={at === 0} onClick={() => onShow(calls[at - 1])} className={PASS_BUTTON}>
+        ‹
+      </button>
+      <span className="tabular-nums text-foreground">
+        Call {(at + 1).toLocaleString()} of {calls.length.toLocaleString()}
       </span>
-      <button type="button" className="ml-auto shrink-0 whitespace-nowrap hover:text-foreground" onClick={onOpen}>
-        Open in log
+      <button type="button" aria-label="Next call" disabled={at === calls.length - 1} onClick={() => onShow(calls[at + 1])} className={PASS_BUTTON}>
+        ›
       </button>
     </div>
   );
-};
+}
 
-// A script that threw is the run's own failure rather than any one call's.
-Canvas.Logs = function ({ logs }: { logs: Log[] }) {
-  const failed = logs.some((log) => log.level === LogLevel.LEVEL_ERROR);
+/** How the step's calls went, and what opens the one shown. */
+function Verdict({ items, shown, open, onToggle }: { items: ConsoleItem[]; shown: ConsoleItem; open: boolean; onToggle: () => void }) {
+  const status = items.length === 1 ? itemStatus(shown) : worstStatus(items);
+  const failed = items.length > 1 ? items.filter((item) => itemStatus(item) === "error").length : 0;
+  const call = shown.call!;
+  const said = items.length > 1 ? `${items.length.toLocaleString()} calls` : call.error !== undefined ? callErrorCode(call) : undefined;
+  // How long it took is the open card's to say, so on the row it waits to be pointed at,
+  // except on a phone, which has nothing to point with.
+  const took = items.length === 1 && !open ? formatDuration(callDurationMs(call)) : "";
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-label={open ? "Hide the call" : "Show the call"}
+      data-testid="step-verdict"
+      className={cn(
+        "group/verdict -mr-1.5 ml-auto flex h-[22px] shrink-0 items-center gap-2 rounded-md px-1.5 font-mono text-xs tabular-nums text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:h-7",
+        open && "text-foreground",
+      )}
+    >
+      {took && (
+        <span className="text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-visible/verdict:opacity-100 max-sm:opacity-100">
+          {took}
+        </span>
+      )}
+      {status === "pending" ? <Spinner className="size-3 shrink-0" /> : <span className={cn("size-1.5 shrink-0 rounded-full", dotClass(status))} />}
+      {said && <span className={cn(items.length === 1 && call.error !== undefined && "text-destructive")}>{said}</span>}
+      {failed > 0 && <span className="text-destructive">{failed.toLocaleString()} failed</span>}
+      {open ? <ChevronDown className="size-3 shrink-0" /> : <ChevronRight className="size-3 shrink-0" />}
+    </button>
+  );
+}
+
+function Drawn({ item, context }: { item: ConsoleItem; context: Context }) {
   return (
     <div
-      className={cn("flex flex-col gap-1 rounded-r-md border-l-2 py-2.5 pl-3 pr-3", failed ? "border-destructive bg-destructive/10" : "border-border bg-card")}
+      data-item={item.id}
+      className={cn(
+        "@container min-w-0 rounded-lg font-mono text-xs outline outline-1 outline-offset-4 transition-[outline-color] duration-500",
+        context.lit === item.id ? "outline-ring" : "outline-transparent",
+      )}
     >
-      {logs.map((log, index) => (
-        <div key={index} className={cn("whitespace-pre-wrap break-words", failed ? "text-destructive" : "text-foreground")}>
-          {log.message.trim()}
+      {item.block!.kind === "text" ? (
+        <div className={TEXT}>
+          <InlineText text={item.block!.text} />
         </div>
-      ))}
+      ) : (
+        <BlockView id={item.id} block={item.block!} {...context.blocks} />
+      )}
     </div>
   );
+}
+
+const TEXT = "max-w-[72ch] whitespace-pre-wrap break-words font-sans text-[14.5px] leading-[22px] text-foreground/85 max-sm:text-base max-sm:leading-6";
+
+/** A step that draws: what it drew once it has, and what it will draw until then. */
+function DrawnStep({ step, blocks, context, dim }: { step: Step; blocks: ConsoleItem[]; context: Context; dim: boolean }) {
+  const under = step.children && step.children.length > 0 && <StepList steps={step.children} context={context} />;
+  const drawn = blocks.map((item) => <Drawn key={item.id} item={item} context={context} />);
+  if (step.kind === "perfTest") {
+    return (
+      <>
+        {blocks.length === 0 && (
+          <div className={cn(dim && "opacity-50")}>
+            <VerbLine verb="perfTest" name="Load test">
+              <Parts step={step} context={context} />
+            </VerbLine>
+          </div>
+        )}
+        {drawn}
+        {under && <div className={NESTED}>{under}</div>}
+      </>
+    );
+  }
+  return (
+    <>
+      {under}
+      {blocks.length > 0 ? (
+        drawn
+      ) : (
+        <div className={cn(dim && "opacity-50")}>
+          <Blank step={step} context={context} />
+        </div>
+      )}
+    </>
+  );
+}
+
+const VERB_ICONS: Record<string, LucideIcon> = {
+  table: Table2,
+  code: Braces,
+  askStr: TextCursorInput,
+  askInt: Hash,
+  askSelect: CircleDot,
+  askSelectMany: ListChecks,
+  approve: Hand,
+  perfTest: Gauge,
+  rateLimit: Timer,
+  run: Link,
+  pages: Files,
+  input: LogIn,
 };
+
+/** A `kaja` verb in one line, its mark in the column the calls keep their squares in. */
+function VerbLine({ verb, name, children }: { verb: string; name: React.ReactNode; children?: React.ReactNode }) {
+  const Icon = VERB_ICONS[verb];
+  return (
+    <div className="flex min-w-0 items-start gap-2 max-sm:text-[15px]" data-verb={verb}>
+      <span className="-ml-0.5 flex h-[22px] w-3.5 shrink-0 items-center text-muted-foreground max-sm:h-6">
+        {Icon && <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />}
+      </span>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 text-xs leading-[22px] text-muted-foreground max-sm:text-[13px] max-sm:leading-6">
+        <span className="text-[13px] text-foreground max-sm:text-[15px]">{name}</span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// An expression in a text is one private-use character until a run, so a mark around it still closes.
+const SLOT = 0xe000;
+
+/** A step before it has made anything, which is not one that is loading. */
+function Blank({ step, context }: { step: Step; context: Context }) {
+  if (step.title === "Text") {
+    return (
+      <div className={TEXT}>
+        <InlineText
+          text={step.parts.map((part, index) => (part.role === "label" ? part.text : String.fromCharCode(SLOT + index))).join("")}
+          slot={(character) => {
+            const part = step.parts[character.charCodeAt(0) - SLOT];
+            return part && <span className="font-mono text-xs font-normal text-muted-foreground">{part.text}</span>;
+          }}
+        />
+      </div>
+    );
+  }
+  const verb = step.verb ?? "";
+  if (step.kind === "rateLimit") {
+    return (
+      <VerbLine verb={verb} name={step.title}>
+        <Parts step={step} context={context} />
+      </VerbLine>
+    );
+  }
+  const hint = stepHint(step);
+  return (
+    <VerbLine verb={verb} name={blankName(step)}>
+      {hint && <span className="min-w-0 break-words">{hint}</span>}
+    </VerbLine>
+  );
+}
+
+function blankName(step: Step): React.ReactNode {
+  if (step.kind === "approve") return "Asks before it sends";
+  if (step.kind !== "ask") return step.table?.title ?? step.title;
+  const question = step.parts[0];
+  return question?.role === "name" ? <span className="font-mono text-xs">{question.text}</span> : (question?.text ?? "Asks you");
+}
+
+function InputRow({ step, blocks, context, dim }: { step: Step; blocks: ConsoleItem[]; context: Context; dim: boolean }) {
+  const [key, ...asks] = step.parts;
+  const given = context.ran?.group.run.input?.[key.text];
+  if (blocks.length > 0) return <DrawnStep step={step} blocks={blocks} context={context} dim={dim} />;
+  return (
+    <div className={cn(dim && "opacity-50")}>
+      <VerbLine
+        verb="input"
+        name={
+          <>
+            Input <span className="font-mono">{key.text}</span>
+          </>
+        }
+      >
+        {given !== undefined ? (
+          <span className={cn(TOKEN, "bg-muted text-foreground")} title={given}>
+            <span className="truncate">{given === "" ? "empty" : given}</span>
+          </span>
+        ) : (
+          asks.length > 0 && (
+            <span className="min-w-0 break-words">
+              {asks
+                .slice(0, 2)
+                .map((part) => part.text)
+                .join(" ")}
+            </span>
+          )
+        )}
+      </VerbLine>
+    </div>
+  );
+}
+
+// What the run made that no step reports, since a page that left it out could not be trusted.
+function Unplaced({
+  ran,
+  placed,
+  context,
+  onOpenLog,
+  onShowPrinted,
+}: {
+  ran: Ran;
+  placed: ReadonlySet<number>;
+  context: Context;
+  onOpenLog: (itemId: string) => void;
+  onShowPrinted: () => void;
+}) {
+  const { group } = ran;
+  const isPlaced = (item: ConsoleItem) => item.at !== undefined && placed.has(item.at.mark);
+  const calls = group.calls.filter((item) => !isPlaced(item));
+  const blocks = group.drawn.filter((item) => item.block && !isPlaced(item));
+  const stopped = group.scriptFailed ? group.drawn.filter((item) => isScriptError(item) && !isPlaced(item)) : [];
+  const printed = group.printed.length;
+  if (calls.length + blocks.length + stopped.length + printed === 0) return null;
+  return (
+    <>
+      {blocks.map((item) => (
+        <Drawn key={item.id} item={item} context={context} />
+      ))}
+      {stopped.map((item) => (
+        <Stopped key={item.id} item={item} onShowCode={() => context.onShowCode()} />
+      ))}
+      {calls.length > 0 && (
+        <button type="button" onClick={() => onOpenLog(calls[0].id)} className={LINK}>
+          {calls.length.toLocaleString()} more {calls.length === 1 ? "call" : "calls"}
+        </button>
+      )}
+      {printed > 0 && (
+        <button type="button" onClick={onShowPrinted} className={cn(LINK, "mt-3")}>
+          {printed.toLocaleString()} {printed === 1 ? "line" : "lines"} printed
+        </button>
+      )}
+    </>
+  );
+}
+
+/**
+ * A loop's passes, one tick each: how long it took, and whether anything in it failed.
+ * Picking one is what the steps under it then show, and a loop too long for a tick a
+ * pass draws them in runs.
+ */
+function PassStrip({ passes, failed, shown, onPick }: { passes: LoopPass[]; failed: number; shown: number; onPick: (pass: number) => void }) {
+  const ticks = tickPasses(passes, STRIP_TICKS);
+  const slowest = passes.reduce((most, pass) => Math.max(most, pass.durationMs), 1);
+  const at = passes.findIndex((pass) => pass.pass === shown);
+  const next = failed > 0 ? nextFailedPass({ passes, failed }, shown) : undefined;
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="step-passes">
+      <div className="flex h-5 items-end gap-[3px] max-sm:h-7 max-sm:w-full">
+        {ticks.map((tick) => {
+          const held = tick.includes(passes[at]);
+          const broke = tick.some((pass) => pass.failed);
+          const empty = tick.every((pass) => pass.calls === 0 && !pass.failed && !pass.running);
+          const height = empty ? 2 : 4 + Math.round((Math.max(...tick.map((pass) => pass.durationMs)) / slowest) * 14);
+          const first = (tick.find((pass) => pass.failed) ?? tick[0]).pass;
+          return (
+            <button
+              key={tick[0].pass}
+              type="button"
+              aria-label={tick.length === 1 ? `Pass ${tick[0].pass}` : `Passes ${tick[0].pass} to ${tick[tick.length - 1].pass}`}
+              aria-pressed={held}
+              onClick={() => onPick(first)}
+              className="group flex h-full w-1.5 items-end outline-none max-sm:w-auto max-sm:flex-1"
+            >
+              <span
+                className={cn(
+                  "w-full rounded-[1.5px] group-hover:bg-foreground group-focus-visible:ring-2 group-focus-visible:ring-ring",
+                  broke ? "bg-destructive" : held ? "bg-foreground" : empty ? "bg-muted-foreground/30" : "bg-muted-foreground/50",
+                  held && broke && "ring-2 ring-foreground",
+                  tick.some((pass) => pass.running) && "animate-pulse",
+                )}
+                style={{ height }}
+              />
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-1.5 font-mono text-xs text-foreground">
+        <button type="button" aria-label="Previous pass" disabled={at <= 0} onClick={() => onPick(passes[at - 1].pass)} className={PASS_BUTTON}>
+          ‹
+        </button>
+        <span className="tabular-nums">
+          {(at + 1).toLocaleString()} of {passes.length.toLocaleString()}
+        </span>
+        <button type="button" aria-label="Next pass" disabled={at === passes.length - 1} onClick={() => onPick(passes[at + 1].pass)} className={PASS_BUTTON}>
+          ›
+        </button>
+        {failed > 0 && <span className="ml-1 text-destructive">{failed.toLocaleString()} failed</span>}
+        {next !== undefined && (
+          <button type="button" onClick={() => onPick(next)} className={cn(LINK, "ml-1 self-center font-sans")}>
+            Next failed pass
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const PASS_BUTTON =
+  "flex size-5 items-center justify-center rounded border border-border text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 max-sm:size-7";
+
+function Part({ part, context, sent, removable }: { part: StepPart; context: Context; sent?: unknown; removable: boolean }) {
+  if (part.role === "label" && removable && part.property !== undefined) return <FieldName part={part} context={context} />;
+  if (part.role === "label") return <span className="text-xs leading-5 text-muted-foreground max-sm:text-[13px] max-sm:leading-7">{part.text}</span>;
+  if (part.role === "name") {
+    const was = part.key !== undefined && sent !== undefined ? sentValue(sent, part.key) : undefined;
+    // `{ owner }` writes its field's name nowhere else.
+    const named = was !== undefined && part.property !== undefined;
+    return (
+      <>
+        {named && <span className="text-xs leading-5 text-muted-foreground max-sm:text-[13px] max-sm:leading-7">{part.text}</span>}
+        <span
+          className={cn(TOKEN, "border border-border px-[5px]", was === undefined ? "text-muted-foreground" : "max-w-[32ch] text-foreground")}
+          title={was === undefined ? part.text : `${part.text} = ${was}`}
+        >
+          <span className="truncate">{was === undefined ? part.text : was === "" ? "empty" : was}</span>
+        </span>
+      </>
+    );
+  }
+  const value = part.start === undefined ? undefined : context.values.get(part.start);
+  const control = value && controlFor(value, context.code);
+  if (!value || !control) {
+    return (
+      <span className={cn(TOKEN, "bg-muted text-foreground")} title={part.text}>
+        <span className="truncate">{part.text === "" ? " " : part.text}</span>
+      </span>
+    );
+  }
+  return (
+    <ValueToken
+      text={part.text}
+      label={value.key}
+      control={control}
+      fresh={context.fresh === value.start}
+      onFreshOpened={context.onFreshOpened}
+      onWrite={(written) => context.write(value, written)}
+    />
+  );
+}
+
+/**
+ * What the call could still send, a level at a time, and the way to take a value out
+ * again. A message is walked into rather than added, so only a field somebody picked is written.
+ */
+function AddField({ call, title, context }: { call: number; title: string; context: Context }) {
+  const [path, setPath] = useState<string[]>([]);
+  return (
+    <DropdownMenu onOpenChange={(open: boolean) => open && setPath([])}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Add a field to ${title}`}
+          data-testid="step-add-field"
+          className={cn(
+            TOKEN,
+            "border border-dashed border-muted-foreground/50 px-1 text-muted-foreground outline-none hover:border-solid hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:px-2",
+            // Out of the way until the row is pointed at, where there is something to point with.
+            "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/row:opacity-100 [@media(hover:hover)]:focus-visible:opacity-100 [@media(hover:hover)]:data-[popup-open]:opacity-100",
+          )}
+        >
+          <Plus className="size-3 max-sm:size-3.5" />
+        </button>
+      </DropdownMenuTrigger>
+      {/* The field a pick adds takes the focus, which the trigger would otherwise take back. */}
+      <DropdownMenuContent align="start" finalFocus={false} className="max-h-[min(24rem,70vh)] min-w-[16rem] overflow-y-auto">
+        <AddFieldItems call={call} title={title} path={path} onPath={setPath} context={context} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const MENU_HEAD = "px-2 py-1.5 text-xs text-muted-foreground max-sm:px-4 max-sm:py-2 max-sm:text-[13px]";
+
+function AddFieldItems({
+  call,
+  title,
+  path,
+  onPath,
+  context,
+}: {
+  call: number;
+  title: string;
+  path: string[];
+  onPath: (path: string[]) => void;
+  context: Context;
+}) {
+  const fields = addableFields(context.code, context.apps, call, path);
+  const written = path.length === 0 ? writtenFields(context.code, call) : [];
+  return (
+    <>
+      {path.length === 0 ? (
+        <div className={MENU_HEAD}>Add to {title}</div>
+      ) : (
+        <DropdownMenuItem closeOnClick={false} onSelect={() => onPath(path.slice(0, -1))} className="text-muted-foreground">
+          <ChevronLeft className="size-3.5" />
+          <span className="font-mono text-[13px] max-sm:text-[15px]">{path.join(".")}</span>
+        </DropdownMenuItem>
+      )}
+      {fields.length === 0 && <div className={MENU_HEAD}>Every field is written.</div>}
+      {fields.map((field) => {
+        const walked = opens(field);
+        return (
+          <DropdownMenuItem
+            key={field.localName}
+            closeOnClick={!walked}
+            onSelect={() => (walked ? onPath([...path, field.localName]) : context.add(call, [...path, field.localName]))}
+          >
+            <span className="flex-1 truncate font-mono text-[13px] max-sm:text-[15px]">{field.localName}</span>
+            <span className="text-xs text-muted-foreground max-sm:text-[13px]">{fieldKind(field)}</span>
+            {walked && <ChevronRight className="size-3.5 text-muted-foreground" />}
+          </DropdownMenuItem>
+        );
+      })}
+      {written.length > 0 && <DropdownMenuSeparator />}
+      {written.map((field) => (
+        <DropdownMenuItem key={field.property} variant="danger" onSelect={() => context.remove(field.property)}>
+          <span className="truncate">
+            Remove <span className="font-mono text-[13px] max-sm:text-[15px]">{field.name}</span>
+          </span>
+        </DropdownMenuItem>
+      ))}
+    </>
+  );
+}
+
+/** A field's name is the way to take the field out, beside its value being the way to change it. */
+function FieldName({ part, context }: { part: StepPart; context: Context }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          data-testid="step-field-name"
+          className="rounded text-xs leading-5 text-muted-foreground decoration-muted-foreground/40 decoration-dotted underline-offset-4 hover:underline outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:text-[13px] max-sm:leading-7"
+        >
+          {part.text}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuItem variant="danger" onSelect={() => context.remove(part.property!)}>
+          <Trash2 className="size-3.5 max-sm:size-[18px]" />
+          <span className="truncate">
+            Remove <span className="font-mono text-[13px] max-sm:text-[15px]">{part.text}</span>
+          </span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const OTHER = "\u0000other";
+
+function ValueToken({
+  text,
+  label,
+  control,
+  fresh,
+  onFreshOpened,
+  onWrite,
+}: {
+  text: string;
+  label: string;
+  control: ValueControl;
+  fresh: boolean;
+  onFreshOpened: () => void;
+  onWrite: (written: string) => void;
+}) {
+  const [typing, setTyping] = useState(fresh && control.kind !== "choice");
+  const field: TextControl | undefined = control.kind === "choice" ? control.other : control;
+  useEffect(() => {
+    if (fresh) onFreshOpened();
+  }, [fresh, onFreshOpened]);
+
+  if (typing && field) {
+    return (
+      <ValueField
+        label={label}
+        control={field}
+        onDone={(written) => {
+          setTyping(false);
+          if (written !== undefined) onWrite(written);
+        }}
+      />
+    );
+  }
+
+  if (control.kind === "choice") {
+    const selected = control.choices.findIndex((choice) => choice.selected);
+    return (
+      <select
+        aria-label={label}
+        value={selected === -1 ? "" : String(selected)}
+        onChange={(event) => {
+          if (event.target.value === OTHER) setTyping(true);
+          else if (event.target.value !== "") onWrite(control.choices[Number(event.target.value)].text);
+        }}
+        // A select is as wide as its longest option unless it is told what it is showing.
+        style={{ width: `${(selected === -1 ? text : control.choices[selected].label).length + 2}ch` }}
+        className={cn(
+          TOKEN,
+          "cursor-pointer appearance-none bg-muted pr-1.5 text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+        )}
+      >
+        {selected === -1 && <option value="">{text}</option>}
+        {control.choices.map((choice, index) => (
+          <option key={choice.label} value={String(index)}>
+            {choice.label}
+          </option>
+        ))}
+        {control.other && <option value={OTHER}>Other…</option>}
+      </select>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      aria-label={`${label}: ${text}`}
+      onClick={() => setTyping(true)}
+      className={cn(TOKEN, "cursor-text bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring")}
+    >
+      <span className="truncate">{text === "" ? "  " : text}</span>
+    </button>
+  );
+}
+
+function ValueField({ label, control, onDone }: { label: string; control: TextControl; onDone: (written: string | undefined) => void }) {
+  const [draft, setDraft] = useState(control.value);
+  const settled = useRef(false);
+  const settle = (keep: boolean) => {
+    if (settled.current) return;
+    settled.current = true;
+    onDone(keep && draft !== control.value ? control.write(draft) : undefined);
+  };
+  const listId = `canvas-${label}-suggestions`;
+  return (
+    <>
+      <input
+        {...PLAIN_TEXT}
+        autoFocus
+        aria-label={label}
+        inputMode={control.kind === "number" ? "decimal" : undefined}
+        list={control.suggestions.length > 0 ? listId : undefined}
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onFocus={(event) => event.target.select()}
+        onBlur={() => settle(true)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") settle(true);
+          if (event.key === "Escape") {
+            event.preventDefault();
+            settle(false);
+          }
+        }}
+        style={{ width: `${Math.max(draft.length, 4) + 3}ch` }}
+        className={cn(TOKEN, "bg-background text-foreground outline-none ring-2 ring-ring")}
+      />
+      {control.suggestions.length > 0 && (
+        <datalist id={listId}>
+          {control.suggestions.map((suggestion) => (
+            <option key={suggestion} value={suggestion} />
+          ))}
+        </datalist>
+      )}
+    </>
+  );
+}
+
+function findMethod(apps: App[], step: Step): Method | undefined {
+  const named = apps.filter((app) => step.module === app.configuration.name || step.module?.startsWith(`${app.configuration.name}/`));
+  for (const app of named.length > 0 ? named : apps) {
+    const service = app.services.find((candidate) => candidate.name === step.service);
+    const method = service?.methods.find((candidate) => candidate.name.toLowerCase() === step.method?.toLowerCase());
+    if (method) return method;
+  }
+  return undefined;
+}

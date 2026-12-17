@@ -356,17 +356,8 @@ export function printedCounts(group: RunGroup): { lines: number; errors: number 
   return { lines: group.printed.length, errors };
 }
 
-export function choosesOutput(group: RunGroup | undefined): boolean {
+export function drewAndCalled(group: RunGroup | undefined): boolean {
   return group !== undefined && group.drew && group.calls.length > 0;
-}
-
-/** What a run's log holds, in words: `12 calls`, `12 calls, 1 failed`, `3 lines printed`. */
-export function callsLabel(group: Pick<RunGroup, "calls" | "printed" | "tally">): string {
-  const calls = group.calls.length;
-  const failed = group.tally.failures;
-  if (calls === 0) return `${group.printed.length.toLocaleString()} ${group.printed.length === 1 ? "line" : "lines"} printed`;
-  if (calls === 1) return failed > 0 ? "1 call failed" : "1 call";
-  return `${calls.toLocaleString()} calls${failed > 0 ? `, ${failed.toLocaleString()} failed` : ""}`;
 }
 
 /**

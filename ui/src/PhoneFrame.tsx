@@ -58,7 +58,7 @@ interface PhoneFrameProps {
 
 /**
  * The window under 640px: the sidebar as a drawer under the page, and a page that is
- * the sidebar toggle, where you are and the action, the view under them, and on a script, its code, its steps and its log, one at a time. The page slides right to show
+ * the sidebar toggle, where you are and the action, the view under them, and on a script, its code, its canvas and its log, one at a time. The page slides right to show
  * the drawer, from the toggle or from a swipe at the left edge, and follows the
  * finger while it does.
  */
@@ -304,12 +304,7 @@ export function PhoneFrame({
                     onClick={() => buffer && showPane(buffer, pane, true)}
                     data-testid={`phone-${pane}`}
                   >
-                    <PaneLabel
-                      pane={pane}
-                      calls={group?.calls.length ?? 0}
-                      failed={(group?.tally.failures ?? 0) > 0}
-                      asking={page !== "steps" && group?.awaiting !== undefined}
-                    />
+                    <PaneLabel pane={pane} asking={page !== "canvas" && group?.awaiting !== undefined} />
                   </SegmentedControl.Button>
                 ))}
               </SegmentedControl>

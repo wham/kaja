@@ -1,13 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { movedShares } from "./paneShares";
 
-const EVEN = { code: 1, steps: 1, log: 1 };
+const EVEN = { code: 1, canvas: 1, log: 1 };
 
 describe("movedShares", () => {
   it("moves one seam and leaves the third view as it was", () => {
-    const next = movedShares(EVEN, ["code", "steps", "log"], 0, 100, 1200);
+    const next = movedShares(EVEN, ["code", "canvas", "log"], 0, 100, 1200);
     expect(next.code).toBeCloseTo(1.25);
-    expect(next.steps).toBeCloseTo(0.75);
+    expect(next.canvas).toBeCloseTo(0.75);
     expect(next.log).toBe(1);
   });
 
