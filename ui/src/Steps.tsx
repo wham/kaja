@@ -115,6 +115,8 @@ interface StepsProps {
   blocks: BlockHandlers;
   payload: CallPayloadProps;
   revealed?: Reveal;
+  // The call picked in the log beside the steps.
+  marked?: string;
   onOpenLog: (itemId: string) => void;
   onShowPrinted: () => void;
 }
@@ -129,7 +131,7 @@ const scrolled = new WeakMap<TextBuffer, number>();
  * read off the buffer and writes back only the literal a value was changed in and the
  * property a field was added or removed as, so the file stays the one thing that is true.
  */
-export function Steps({ script, reading, onRead, group, fullScreen, note, blocks, payload, revealed, onOpenLog, onShowPrinted }: StepsProps) {
+export function Steps({ script, reading, onRead, group, fullScreen, note, blocks, payload, revealed, marked, onOpenLog, onShowPrinted }: StepsProps) {
   const { buffer, apps, readOnly, onEdit, onShowCode } = script;
   const [opened, setOpened] = useState<Set<string>>(() => new Set());
 
@@ -192,15 +194,30 @@ export function Steps({ script, reading, onRead, group, fullScreen, note, blocks
   }, [buffer]);
 
   const [lit, setLit] = useState<string>();
+  const [showing, setShowing] = useState<{ itemId: string }>();
   useLayoutEffect(() => {
-    const itemId = freshReveal(revealed);
-    if (itemId === undefined || !showItem(scroller.current, itemId)) return;
-    following.current = undefined;
-    setLit(itemId);
-    const timer = setTimeout(() => setLit(undefined), REVEAL_LIT_MS);
-    return () => clearTimeout(timer);
+    const itemId = freshReveal(revealed, "output");
+    if (itemId === undefined) return;
+    const item = ran?.group.items.find((candidate) => candidate.id === itemId);
+    if (ran && item?.call && item.at) {
+      const { mark, passes = [] } = item.at;
+      const { at, loops } = ran.marks.list[mark];
+      update((now) => ({
+        passes: new Map([...now.passes, ...loops.flatMap((loop, depth) => (passes[depth] === undefined ? [] : [[loop, passes[depth]] as const]))]),
+        calls: new Map(now.calls).set(placeOf(at, passes), itemId),
+      }));
+    }
+    setShowing({ itemId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealed?.seq]);
+  // Once the pass and the call it is in are the ones drawn, which is a render later.
+  useLayoutEffect(() => {
+    if (!showing || !showItem(scroller.current, showing.itemId, true)) return;
+    following.current = undefined;
+    setLit(showing.itemId);
+    const timer = setTimeout(() => setLit(undefined), REVEAL_LIT_MS);
+    return () => clearTimeout(timer);
+  }, [showing]);
 
   // A run that stops to ask has to be seen asking, unless the page is being read.
   const touched = useRef<string | undefined>(undefined);
@@ -241,6 +258,7 @@ export function Steps({ script, reading, onRead, group, fullScreen, note, blocks
     },
     payload,
     lit,
+    marked,
     look,
     isOpen: (item, stepped) => look.open.get(item.id) ?? (item.id === firstFailed || (stepped === true && itemStatus(item) === "error")),
     setOpen: (itemId, open) => update((now) => ({ open: new Map(now.open).set(itemId, open) })),
@@ -391,6 +409,7 @@ interface Context {
   blocks: BlockHandlers;
   payload: CallPayloadProps;
   lit?: string;
+  marked?: string;
   look: Looking;
   // A pass somebody picked opens what failed in it, where a page of failures opens the first.
   stepped?: boolean;
@@ -401,6 +420,11 @@ interface Context {
   ran?: Ran;
   // One pass among several on the page, which draws only what it came to.
   only?: "reached";
+}
+
+// A call step in one pass of each loop around it, outermost first.
+function placeOf(at: number | undefined, passes: number[]): string {
+  return `${at}:${passes.join(",")}`;
 }
 
 function StepList({ steps, context }: { steps: Step[]; context: Context }) {
@@ -669,7 +693,7 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
   const verb = step.kind === "fetch" ? step.method : method?.http?.split(" ")[0]?.toUpperCase();
   const writes = step.kind === "fetch" ? verb !== "GET" && verb !== "HEAD" : method !== undefined && methodTag(method) === "write";
 
-  const place = `${step.at}:${[...(context.ran?.picks ?? NO_PICKS).values()].join(",")}`;
+  const place = placeOf(step.at, [...(context.ran?.picks ?? NO_PICKS).values()]);
   const picked = context.look.calls.get(place);
   const shown = (picked !== undefined ? calls.find((item) => item.id === picked) : undefined) ?? leadItem(calls);
   const open = shown !== undefined && context.isOpen(shown, context.stepped);
@@ -678,7 +702,14 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
 
   return (
     <>
-      <div data-item={shown?.id} className={cn("group/row flex min-w-0 items-start gap-x-2.5 gap-y-1 max-sm:flex-wrap", dim && "opacity-50")}>
+      <div
+        data-item={shown?.id}
+        className={cn(
+          "group/row flex min-w-0 items-start gap-x-2.5 gap-y-1 rounded-md outline outline-1 outline-offset-4 transition-[outline-color] duration-500 max-sm:flex-wrap",
+          shown !== undefined && (context.lit === shown.id || context.marked === shown.id) ? "outline-ring" : "outline-transparent",
+          dim && "opacity-50",
+        )}
+      >
         <Square color="var(--code-type)" />
         <span
           className={cn(
@@ -748,7 +779,8 @@ function Verdict({ items, shown, open, onToggle }: { items: ConsoleItem[]; shown
   const failed = items.length > 1 ? items.filter((item) => itemStatus(item) === "error").length : 0;
   const call = shown.call!;
   const said = items.length > 1 ? `${items.length.toLocaleString()} calls` : call.error !== undefined ? callErrorCode(call) : undefined;
-  // How long it took is the open card's to say, so on the row it waits to be pointed at.
+  // How long it took is the open card's to say, so on the row it waits to be pointed at,
+  // except on a phone, which has nothing to point with.
   const took = items.length === 1 && !open ? formatDuration(callDurationMs(call)) : "";
   return (
     <button
@@ -763,7 +795,7 @@ function Verdict({ items, shown, open, onToggle }: { items: ConsoleItem[]; shown
       )}
     >
       {took && (
-        <span className="text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-visible/verdict:opacity-100 max-sm:hidden">
+        <span className="text-muted-foreground opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-visible/verdict:opacity-100 max-sm:opacity-100">
           {took}
         </span>
       )}

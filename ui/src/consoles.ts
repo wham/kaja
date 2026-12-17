@@ -10,9 +10,6 @@ import {
   isScriptError,
   ItemStats,
   LogFloor,
-  OutputBody,
-  outputBody,
-  OutputHide,
   newItemId,
   Run,
   RunGroup,
@@ -177,6 +174,8 @@ class Group implements RunGroup {
 }
 
 export interface Reveal {
+  // Both can be on screen at once, so only the one that was asked shows it.
+  in: "output" | "calls";
   itemId: string;
   seq: number;
   at: number;
@@ -187,8 +186,8 @@ export interface Reveal {
 const REVEAL_FRESH_MS = 1500;
 
 /** The item to show, for a view drawn because it was asked for. */
-export function freshReveal(revealed: Reveal | undefined, now = Date.now()): string | undefined {
-  return revealed !== undefined && now - revealed.at < REVEAL_FRESH_MS ? revealed.itemId : undefined;
+export function freshReveal(revealed: Reveal | undefined, place: Reveal["in"], now = Date.now()): string | undefined {
+  return revealed?.in === place && now - revealed.at < REVEAL_FRESH_MS ? revealed.itemId : undefined;
 }
 
 export class FileConsole {
@@ -199,7 +198,8 @@ export class FileConsole {
   // path. Kept by the file rather than the call, so stepping through a loop of one
   // method keeps the same string closed.
   closedStrings: ReadonlySet<string> = new Set();
-  hide?: OutputHide;
+  // Undefined until somebody opens or shuts them, so a perf test can open on its calls.
+  callsOpen?: boolean;
   // Undefined until somebody opens or shuts them, so a perf test opens on its numbers.
   stats?: boolean;
   // Off by default, so the list is a clean audit of calls until asked otherwise.
@@ -228,10 +228,6 @@ export class FileConsole {
   get selectedGroup(): RunGroup | undefined {
     const runId = this.selection?.runId;
     return runId === undefined ? undefined : this.#groups.get(runId);
-  }
-
-  get body(): OutputBody {
-    return outputBody(this.selectedGroup, this.hide);
   }
 
   get statsOpen(): boolean {
@@ -696,27 +692,21 @@ export class Consoles {
     this.#touch(fileId, true);
   }
 
-  /**
-   * Show what a step made, where the output has it. Whatever was leaving its kind out
-   * stops doing so.
-   */
-  reveal(fileId: string | undefined, item: ConsoleItem, now: number): void {
+  /** Show an item where the output or the calls have it. */
+  reveal(fileId: string | undefined, item: ConsoleItem, place: Reveal["in"], now: number): void {
     if (!fileId) return;
     const file = this.#ensure(fileId, now);
     if (item.call) file.selection = { runId: item.runId, itemId: item.id };
     else if (file.selection?.runId !== item.runId) file.selection = { runId: item.runId };
-    if (file.hide === (item.call ? "calls" : "drawn")) file.hide = undefined;
-    file.revealed = { itemId: item.id, seq: (file.revealed?.seq ?? 0) + 1, at: now };
+    file.revealed = { in: place, itemId: item.id, seq: (file.revealed?.seq ?? 0) + 1, at: now };
     this.#touch(fileId, true);
   }
 
-  // What the output leaves out is a decision about how this script is being read, so
-  // it sticks until it is changed — a later run does not put it back.
-  setHide(fileId: string | undefined, hide: OutputHide | undefined, now: number): void {
+  setCalls(fileId: string | undefined, open: boolean, now: number): void {
     if (!fileId) return;
     const file = this.#ensure(fileId, now);
-    if (file.hide === hide) return;
-    file.hide = hide;
+    if (file.callsOpen === open) return;
+    file.callsOpen = open;
     this.#touch(fileId, true);
   }
 

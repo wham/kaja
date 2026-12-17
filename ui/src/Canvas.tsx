@@ -218,22 +218,13 @@ export function Canvas({
   // After the offset is restored, so what was asked for is where the canvas ends up.
   const [lit, setLit] = useState<string>();
   useLayoutEffect(() => {
-    const itemId = freshReveal(revealed);
+    const itemId = freshReveal(revealed, "output");
     if (itemId === undefined) return;
     followRef.current = undefined;
     const element = scroller.current;
     const target = element?.querySelector(`[data-item="${CSS.escape(itemId)}"]`);
-    const call = group.calls.some((item) => item.id === itemId);
-    if (call && !(target instanceof HTMLElement)) {
-      onSelectCall(itemId);
-      return;
-    }
     if (!element || !(target instanceof HTMLElement)) return;
     element.scrollTop += target.getBoundingClientRect().top - element.getBoundingClientRect().top - 12;
-    if (call) {
-      setOpened({ runId, itemId });
-      return;
-    }
     setLit(itemId);
     const timer = setTimeout(() => setLit(undefined), REVEAL_LIT_MS);
     return () => clearTimeout(timer);

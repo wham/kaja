@@ -52,8 +52,7 @@ interface StatsProps {
 }
 
 export function Stats({ group }: StatsProps) {
-  const phone = useMediaQuery(PHONE_QUERY);
-  const heights = phone ? PHONE_HEIGHTS : HEIGHTS;
+  const heights = useMediaQuery(PHONE_QUERY) ? PHONE_HEIGHTS : HEIGHTS;
   const body = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
 
@@ -67,6 +66,8 @@ export function Stats({ group }: StatsProps) {
     return () => observer.disconnect();
   }, []);
 
+  // A phone, or the pane beside the steps.
+  const narrow = width > 0 && width <= 560;
   const slots = slotsFor(width);
   const bars = barsFor(width);
   const stats = useMemo(
@@ -93,7 +94,7 @@ export function Stats({ group }: StatsProps) {
   const bands = schedule === undefined ? [] : phaseBands(schedule.phases, group.run.startedAt, stats.spanMs, group.run.startedAt + stats.spanMs);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-background">
+    <div className="@container flex min-h-0 flex-1 flex-col bg-background">
       <Stats.Tiles group={group} stats={stats} single={single} />
       <div ref={body} className="min-h-0 flex-1 overflow-y-auto">
         {!single && (
@@ -102,7 +103,7 @@ export function Stats({ group }: StatsProps) {
             <Stats.Throughput stats={stats} bands={bands} height={heights.rps} />
             <Stats.InFlight stats={stats} bands={bands} height={heights.inFlight} />
             <Stats.Distribution stats={stats} height={heights.distribution} />
-            <Stats.Methods stats={stats} phone={phone} />
+            <Stats.Methods stats={stats} narrow={narrow} />
           </>
         )}
       </div>
@@ -165,17 +166,17 @@ export function StatTiles({ cells, note }: { cells: TileCell[]; note?: string })
       data-testid="stats-tiles"
       className={cn(
         "flex shrink-0 items-stretch overflow-hidden border-b border-border bg-card",
-        // A phone can't hold six cells in a row, so they wrap into a grid whose
+        // A phone or a narrow pane can't hold six cells in a row, so they wrap into a grid whose
         // hairlines are the border showing through the gaps.
-        "max-sm:grid max-sm:gap-px max-sm:bg-border",
-        cells.length % 3 === 0 ? "max-sm:grid-cols-3" : "max-sm:grid-cols-2",
+        "@max-[560px]:grid @max-[560px]:gap-px @max-[560px]:bg-border",
+        cells.length % 3 === 0 ? "@max-[560px]:grid-cols-3" : "@max-[560px]:grid-cols-2",
       )}
     >
       {cells.map((cell, index) => (
         <div
           key={cell.label}
           className={cn(
-            "flex min-w-[96px] shrink flex-col justify-center px-3 py-2 max-sm:min-w-0 max-sm:border-l-0 max-sm:bg-card",
+            "flex min-w-[96px] shrink flex-col justify-center px-3 py-2 @max-[560px]:min-w-0 @max-[560px]:border-l-0 @max-[560px]:bg-card",
             index > 0 && "border-l border-border",
           )}
         >
@@ -187,8 +188,8 @@ export function StatTiles({ cells, note }: { cells: TileCell[]; note?: string })
       ))}
       <div
         className={cn(
-          "flex flex-1 items-center overflow-hidden border-l border-border px-3 max-sm:col-span-full max-sm:border-l-0 max-sm:bg-card max-sm:py-1.5",
-          note === undefined && "max-sm:hidden",
+          "flex flex-1 items-center overflow-hidden border-l border-border px-3 @max-[560px]:col-span-full @max-[560px]:border-l-0 @max-[560px]:bg-card @max-[560px]:py-1.5",
+          note === undefined && "@max-[560px]:hidden",
         )}
       >
         {note !== undefined && <span className="truncate text-xs text-muted-foreground">{note}</span>}
@@ -247,7 +248,7 @@ Stats.PhaseBands = function ({ bands, labels }: { bands: PhaseBand[]; labels?: b
           className={cn("absolute inset-y-0", PHASE_TINT[band.name] ?? "")}
           style={{ left: `${band.left}%`, width: `${band.width}%` }}
         >
-          {labels && <span className="absolute left-1.5 top-1 whitespace-nowrap text-[9px] text-muted-foreground max-sm:text-[11px]">{band.name}</span>}
+          {labels && <span className="absolute left-1.5 top-1 whitespace-nowrap text-[9px] text-muted-foreground @max-[560px]:text-[11px]">{band.name}</span>}
         </div>
       ))}
     </div>
@@ -464,14 +465,14 @@ const COLUMN = "w-[56px] shrink-0 text-right";
 const COLUMNS = ["calls", "err", "p50 ms", "p95 ms", "p99 ms", "max ms", "rps"];
 
 /**
- * The breakdown per method, and the one call worth naming. On a phone a row is a card,
+ * The breakdown per method, and the one call worth naming. Where it is narrow a row is a card,
  * the name over its numbers, because seven columns leave a 390px screen no room for
  * the name the row is about.
  */
-Stats.Methods = function ({ stats, phone }: { stats: RunStats; phone: boolean }) {
+Stats.Methods = function ({ stats, narrow }: { stats: RunStats; narrow: boolean }) {
   return (
     <div className="border-t border-border">
-      {!phone && (
+      {!narrow && (
         <div className="flex h-[22px] items-center gap-2 border-b border-border px-3">
           <span className="min-w-0 flex-1 text-xs text-muted-foreground">Method</span>
           {COLUMNS.map((column) => (
@@ -481,7 +482,7 @@ Stats.Methods = function ({ stats, phone }: { stats: RunStats; phone: boolean })
           ))}
         </div>
       )}
-      {stats.methods.map((row) => (phone ? <Stats.MethodCard key={row.method} row={row} /> : <Stats.MethodRow key={row.method} row={row} />))}
+      {stats.methods.map((row) => (narrow ? <Stats.MethodCard key={row.method} row={row} /> : <Stats.MethodRow key={row.method} row={row} />))}
       {stats.slowest && (
         <div className="flex h-[24px] items-center gap-2 px-3">
           <span className="shrink-0 text-xs text-muted-foreground">slowest</span>

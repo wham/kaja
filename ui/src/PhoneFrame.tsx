@@ -34,6 +34,8 @@ const SEGMENT = "h-[26px] flex-1 justify-center px-2.5 py-0 text-xs max-sm:min-h
 export interface PhoneConsole {
   // Full screen on a phone is leaving the code for the run.
   onShowRun: () => void;
+  // The run's calls are over its output, and their way back stands where the switch was.
+  onCovered: (covered: boolean) => void;
 }
 
 export interface PhoneScript {
@@ -121,7 +123,8 @@ export function PhoneFrame({
     if (fresh) showRun();
   }, [fileId, revealSeq, showRun]);
 
-  const phone = useMemo<PhoneConsole>(() => ({ onShowRun: showRun }), [showRun]);
+  const [covered, setCovered] = useState(false);
+  const phone = useMemo<PhoneConsole>(() => ({ onShowRun: showRun, onCovered: setCovered }), [showRun]);
 
   // The app gives the keyboard no bar of its own (keyboard_accessory_ios.m), so while
   // the script has it the header's action is the way to put it away. A value edited
@@ -330,7 +333,7 @@ export function PhoneFrame({
         </div>
         <div className="relative flex min-h-0 flex-1 flex-col">
           {onScript && notice}
-          {onScript && (
+          {onScript && (code || !covered) && (
             <div className="flex h-[44px] shrink-0 items-center px-3">
               <SegmentedControl className="flex h-[32px] w-full p-[2px]" aria-label="Script view">
                 <SegmentedControl.Button selected={!code} className={cn(SEGMENT, "gap-1.5")} onClick={showRun} data-testid="phone-steps">

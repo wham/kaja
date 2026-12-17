@@ -1,4 +1,4 @@
-import { AppWindow, ArrowDown, Check, ChevronLeft, ChevronRight, CodeXml, Copy } from "lucide-react";
+import { AppWindow, ArrowDown, Check, ChevronLeft, ChevronRight, CodeXml, Copy, CornerUpLeft } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { barFraction, callErrorCode, dotClass, exchangeStatus, formatBytes, formatDuration, payloadBytes, statusClass, StatusTone } from "./callFormat";
 import { formatClockTime, formatElapsed } from "./callTime";
@@ -49,7 +49,7 @@ const payloadTabActiveClass = "font-medium text-foreground";
 // Same weight as the console header's utilities: no resting chrome.
 const utilityButtonClass = "h-6 w-6 rounded-md hover:bg-accent hover:text-foreground max-sm:h-9 max-sm:w-9";
 
-interface RunLogProps {
+export interface RunLogProps {
   // What a step asked to be shown.
   revealed?: Reveal;
   group: RunGroup;
@@ -77,7 +77,13 @@ interface RunLogProps {
   onTabChange: (tab: ConsoleTab) => void;
   onToggleString: (key: string) => void;
   onShowLogs: () => void;
-  onGoToCanvas: () => void;
+  // Absent where the log is the output, with nothing beside it to go to.
+  onGoToOutput?: () => void;
+  // Absent where the picked row has no step, or its step is on screen already.
+  onShowInSteps?: () => void;
+  // A call walked into on a phone, held above the log because what is over it makes way.
+  opened: boolean;
+  onOpenedChange: (opened: boolean) => void;
   onRevealVariable: (name: string) => void;
 }
 
@@ -108,7 +114,10 @@ export const RunLog = memo(function RunLog({
   onTabChange,
   onToggleString,
   onShowLogs,
-  onGoToCanvas,
+  onGoToOutput,
+  onShowInSteps,
+  opened,
+  onOpenedChange: setOpened,
   onRevealVariable,
   revealed,
 }: RunLogProps) {
@@ -117,9 +126,8 @@ export const RunLog = memo(function RunLog({
   const rowHeight = phone ? PHONE_ROW_HEIGHT : CALL_ROW_HEIGHT;
   // A phone walks into a call rather than reading it under the log: the list has the
   // screen until a row is tapped, and the call has it until the way back is.
-  const [opened, setOpened] = useState(false);
   const runId = group.run.id;
-  useEffect(() => setOpened(false), [runId]);
+  useEffect(() => setOpened(false), [runId, setOpened]);
   const listOnly = phone && !sole && !opened;
   const callOnly = phone && !sole && opened;
   const onRow = useCallback(
@@ -127,13 +135,13 @@ export const RunLog = memo(function RunLog({
       onSelectRow(itemId);
       setOpened(true);
     },
-    [onSelectRow],
+    [onSelectRow, setOpened],
   );
   const scrollRef = useRef<HTMLDivElement>(null);
   const [window, setWindow] = useState({ top: 0, height: 0 });
   // After the effect that closes the level for a new run, so a call asked for stays open.
   useEffect(() => {
-    const itemId = freshReveal(revealed);
+    const itemId = freshReveal(revealed, "calls");
     if (itemId === undefined) return;
     setOpened(true);
     const element = scrollRef.current;
@@ -277,8 +285,20 @@ export const RunLog = memo(function RunLog({
           tailing={tailing}
           onFollow={() => onTailingChange(true)}
           onShowLogs={onShowLogs}
-          onGoToCanvas={onGoToCanvas}
+          onGoToOutput={onGoToOutput}
         />
+      )}
+
+      {onShowInSteps && !listOnly && (
+        <button
+          type="button"
+          data-testid="console-show-in-steps"
+          onClick={onShowInSteps}
+          className="flex h-8 shrink-0 items-center gap-2 border-t border-border px-3 text-left text-xs text-foreground outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:h-11 max-sm:border-t-0 max-sm:px-4 max-sm:text-[15px]"
+        >
+          <CornerUpLeft className="size-3.5 shrink-0 text-muted-foreground max-sm:size-4" />
+          Show in steps
+        </button>
       )}
 
       {/* The payload sits in a pane of its own that never reflows as you move
@@ -492,7 +512,7 @@ interface TailBarProps {
   tailing: boolean;
   onFollow: () => void;
   onShowLogs: () => void;
-  onGoToCanvas: () => void;
+  onGoToOutput?: () => void;
 }
 
 /**
@@ -513,7 +533,7 @@ const TailBar = function ({
   tailing,
   onFollow,
   onShowLogs,
-  onGoToCanvas,
+  onGoToOutput,
 }: TailBarProps) {
   if (!waiting && !scriptFailed && !running && rowsBelow <= 0 && dropped === 0 && hiddenLines === 0 && tailing) return null;
 
@@ -571,16 +591,16 @@ const TailBar = function ({
             Latest
           </button>
         )}
-        {(state === "waiting" || state === "failed") && (
+        {onGoToOutput && (state === "waiting" || state === "failed") && (
           <button
             type="button"
             className={cn(
               "rounded-full border px-2 py-0.5 text-xs",
               state === "waiting" ? "border-amber-500 text-amber-600 dark:text-amber-400" : "border-destructive text-destructive",
             )}
-            onClick={onGoToCanvas}
+            onClick={onGoToOutput}
           >
-            Go to canvas
+            {state === "waiting" ? "Answer" : "Show error"}
           </button>
         )}
       </div>
