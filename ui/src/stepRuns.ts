@@ -58,6 +58,15 @@ export function readsOnto(group: RunGroup | undefined, marks: Marks | undefined)
   return group !== undefined && marks !== undefined && marks.list.length > 0 && group.run.steps?.shape === marks.shape;
 }
 
+/**
+ * Whether the steps have changed since the run was made, which leaves it no place among
+ * them. One still going is never left out, since it may be waiting for an answer.
+ */
+export function isOutdated(group: RunGroup | undefined, marks: Marks | undefined): boolean {
+  const steps = group?.run.steps;
+  return group !== undefined && !group.running && steps !== undefined && marks !== undefined && steps.shape !== marks.shape;
+}
+
 /** What a step made in the run, in the order it happened, in the passes that are picked. */
 export function stepItems(group: RunGroup, marks: Marks, mark: number, picks: Picks): ConsoleItem[] {
   const items = indexOf(group).byMark.get(mark) ?? [];
