@@ -28,7 +28,6 @@ import {
   RunGroup,
   RunSelection,
   ConsoleItem,
-  isScriptError,
   streamEntries,
 } from "./runs";
 import { hasSteps } from "./scriptSteps";
@@ -306,10 +305,8 @@ export function Console({
     (item: ConsoleItem | undefined) => sameScript && item?.at !== undefined && placed?.has(item.at.mark) === true,
     [sameScript, placed],
   );
-  // What stopped the run, or what it is stopped on.
-  const onGoToCanvas = useCallback(() => {
-    const item = selectedGroup?.awaiting ?? selectedGroup?.drawn.find(isScriptError);
-    if (item) showOnCanvas(item);
+  const onGoToQuestion = useCallback(() => {
+    if (selectedGroup?.awaiting) showOnCanvas(selectedGroup.awaiting);
   }, [selectedGroup, showOnCanvas]);
 
   const selectRun = useCallback(
@@ -569,7 +566,7 @@ export function Console({
             onTabChange={onTabChange}
             onToggleString={onToggleString}
             onShowLogs={onShowLogs}
-            onGoToCanvas={outdated ? undefined : onGoToCanvas}
+            onGoToQuestion={outdated ? undefined : onGoToQuestion}
             onRevealVariable={onRevealVariable}
             revealed={revealed}
           />

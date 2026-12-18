@@ -15,7 +15,7 @@ import { ArchivedPayload, readArchivedPayload } from "./payloadArchive";
 import { PayloadFields } from "./PayloadFields";
 import { documentPath, isContainer, nodeAt, Path } from "./payloadRows";
 import { printJson, runsPast } from "./payloadText";
-import { callStatus, ConsoleItem, ConsoleTab, itemStatus, LogFloor, printedLevel, RunGroup, RunStatus } from "./runs";
+import { callStatus, ConsoleItem, ConsoleTab, isScriptError, itemStatus, LogFloor, printedLevel, RunGroup, RunStatus } from "./runs";
 import { useShortcutLabel } from "./shortcuts";
 import { getPersistedValue, setPersistedValue } from "./storage";
 import { PHONE_QUERY } from "./phone";
@@ -79,7 +79,7 @@ export interface RunLogProps {
   onTabChange: (tab: ConsoleTab) => void;
   onToggleString: (key: string) => void;
   onShowLogs: () => void;
-  onGoToCanvas?: () => void;
+  onGoToQuestion?: () => void;
   // A call walked into on a phone, held above the log because what is over it makes way.
   opened: boolean;
   onOpenedChange: (opened: boolean) => void;
@@ -114,7 +114,7 @@ export const RunLog = memo(function RunLog({
   onTabChange,
   onToggleString,
   onShowLogs,
-  onGoToCanvas,
+  onGoToQuestion,
   opened,
   onOpenedChange: setOpened,
   onRevealVariable,
@@ -127,8 +127,6 @@ export const RunLog = memo(function RunLog({
   // screen until a row is tapped, and the call has it until the way back is.
   const runId = group.run.id;
   useEffect(() => setOpened(false), [runId, setOpened]);
-  const listOnly = phone && !sole && !opened;
-  const callOnly = phone && !sole && opened;
   const onRow = useCallback(
     (itemId: string) => {
       onSelectRow(itemId);
@@ -157,6 +155,19 @@ export const RunLog = memo(function RunLog({
   const beside = wide && !sole && total > 0;
   const slowest = group.stats.slowest;
   const scriptFailed = group.scriptFailed;
+  // Said here as the canvas says it rather than as a way over there: the log may be the
+  // only view on.
+  const crash = scriptFailed ? group.drawn.find(isScriptError) : undefined;
+  const crashMessage = crash?.logs?.map((log) => log.message.trim()).join("\n") ?? "";
+  const showingCrash = crash !== undefined && (selectedItemId === crash.id || selectedItem === undefined);
+  // A run that made no calls has nothing to list, so its error has the screen.
+  const listOnly = phone && !sole && !opened && !(crash && rows.length === 0);
+  const callOnly = phone && !sole && opened;
+  const onShowError = useCallback(() => {
+    if (!crash) return;
+    onSelectRow(crash.id);
+    setOpened(true);
+  }, [crash, onSelectRow, setOpened]);
   // With the floor off that is everything the script printed, which is exactly when
   // the tail bar has something to offer.
   const shown = rows.length - group.calls.length;
@@ -271,15 +282,23 @@ export const RunLog = memo(function RunLog({
             <ChevronLeft size={24} className="shrink-0" />
             <span className="shrink-0">Log</span>
             <span className="ml-3 min-w-0 flex-1 truncate text-right font-mono text-[13px] text-foreground">
-              {selectedItem?.call ? callLabel(selectedItem.call) : selectedItem?.printed ? logLevelLabel(printedLevel(selectedItem)) : ""}
+              {showingCrash
+                ? "Script failed"
+                : selectedItem?.call
+                  ? callLabel(selectedItem.call)
+                  : selectedItem?.printed
+                    ? logLevelLabel(printedLevel(selectedItem))
+                    : ""}
             </span>
-            {selectedItem?.call && <CallVerdict methodCall={selectedItem.call} className="ml-2 text-[13px]" />}
+            {!showingCrash && selectedItem?.call && <CallVerdict methodCall={selectedItem.call} className="ml-2 text-[13px]" />}
           </button>
         )}
         {!callOnly && (
           <TailBar
             waiting={waiting}
             scriptFailed={scriptFailed}
+            crashMessage={crashMessage}
+            onShowError={onShowError}
             // The run's own pill counts the clock; the count is news from the second call.
             running={group.running && !waiting && (group.calls.length > 1 || group.heldCalls > 0)}
             calls={group.calls.length}
@@ -292,7 +311,7 @@ export const RunLog = memo(function RunLog({
             tailing={tailing}
             onFollow={() => onTailingChange(true)}
             onShowLogs={onShowLogs}
-            onGoToCanvas={onGoToCanvas}
+            onGoToQuestion={onGoToQuestion}
           />
         )}
       </div>
@@ -308,7 +327,9 @@ export const RunLog = memo(function RunLog({
           listOnly && "hidden",
         )}
       >
-        {selectedItem?.payloadsDropped && selectedItem.call ? (
+        {showingCrash ? (
+          <ScriptErrorPane message={crashMessage} />
+        ) : selectedItem?.payloadsDropped && selectedItem.call ? (
           <ShelvedPayloadPane
             key={selectedItem.id}
             item={selectedItem}
@@ -497,6 +518,8 @@ function logLevelLabel(level: LogLevel): string {
 interface TailBarProps {
   waiting: boolean;
   scriptFailed: boolean;
+  crashMessage: string;
+  onShowError: () => void;
   // The one state here that is about the run rather than about what the log is
   // leaving out.
   running: boolean;
@@ -515,7 +538,7 @@ interface TailBarProps {
   tailing: boolean;
   onFollow: () => void;
   onShowLogs: () => void;
-  onGoToCanvas?: () => void;
+  onGoToQuestion?: () => void;
 }
 
 /**
@@ -525,6 +548,8 @@ interface TailBarProps {
 const TailBar = function ({
   waiting,
   scriptFailed,
+  crashMessage,
+  onShowError,
   running,
   calls,
   held,
@@ -536,7 +561,7 @@ const TailBar = function ({
   tailing,
   onFollow,
   onShowLogs,
-  onGoToCanvas,
+  onGoToQuestion,
 }: TailBarProps) {
   if (!waiting && !scriptFailed && !running && rowsBelow <= 0 && dropped === 0 && hiddenLines === 0 && tailing) return null;
 
@@ -558,7 +583,18 @@ const TailBar = function ({
           <span className="text-amber-600 dark:text-amber-400">Waiting for an answer</span>
         </>
       )}
-      {state === "failed" && <span className="text-destructive">Script failed</span>}
+      {state === "failed" && (
+        <button
+          type="button"
+          data-testid="console-script-failed"
+          className="flex min-w-0 items-center gap-2 text-left text-destructive hover:underline"
+          onClick={onShowError}
+          title={crashMessage}
+        >
+          <span className="shrink-0">Script failed</span>
+          {crashMessage && <span className="min-w-0 truncate text-destructive/80">{crashMessage.split("\n")[0]}</span>}
+        </button>
+      )}
       {state === "running" && (
         <>
           <Spinner className="size-3" />
@@ -594,22 +630,29 @@ const TailBar = function ({
             Latest
           </button>
         )}
-        {onGoToCanvas && (state === "waiting" || state === "failed") && (
+        {onGoToQuestion && state === "waiting" && (
           <button
             type="button"
-            className={cn(
-              "rounded-full border px-2 py-0.5 text-xs",
-              state === "waiting" ? "border-amber-500 text-amber-600 dark:text-amber-400" : "border-destructive text-destructive",
-            )}
-            onClick={onGoToCanvas}
+            className="rounded-full border border-amber-500 px-2 py-0.5 text-xs text-amber-600 dark:text-amber-400"
+            onClick={onGoToQuestion}
           >
-            {state === "waiting" ? "Answer" : "Show error"}
+            Answer
           </button>
         )}
       </div>
     </div>
   );
 };
+
+function ScriptErrorPane({ message }: { message: string }) {
+  return (
+    <div data-testid="console-script-error" className="min-h-0 flex-1 overflow-y-auto p-3 font-mono text-xs">
+      <div className="whitespace-pre-wrap break-words rounded-r-md border-l-2 border-destructive bg-destructive/10 py-2.5 pr-3 pl-3 text-destructive">
+        {message}
+      </div>
+    </div>
+  );
+}
 
 interface CallRowProps {
   id: string;
