@@ -12,33 +12,33 @@ differs in.
 ## Name (30, shared)
 
 ```
-Kaja: gRPC, OpenAPI & MCP
+Kaja: Explore APIs
 ```
 
 ## Subtitle (30, shared)
 
 ```
-API client for people & agents
+By hand or with your agent
 ```
 
 ## Promotional text (170)
 
 ```
-Connect OpenAPI, MCP or gRPC and sign in from the form. Explore an API yourself, or let an agent write and run typed scripts. Every request stays visible.
+Explore OpenAPI, MCP and gRPC APIs by hand or with your agent. Ask it to teach you how an API works and watch every real call it makes.
 ```
 
 ## Keywords (100)
 
 ```
-twirp,rest,protobuf,proto,swagger,http,json,typescript,script,ai,load test,reflection,debug,oauth
+grpc,openapi,mcp,twirp,rest,protobuf,swagger,http,json,typescript,script,ai,load test,debug,oauth
 ```
 
 ## Description (4000)
 
 ```
-Kaja is the API client for people and agents.
+Explore any API, by hand or with your agent.
 
-Connect OpenAPI, MCP, or gRPC. Explore APIs yourself, or let an agent write and run typed scripts. Every request stays visible and inspectable.
+Connect OpenAPI, MCP, or gRPC. Click through it yourself, or ask your agent to teach you how it works: "Use Kaja to teach me how the Linear MCP works." Every request stays visible and inspectable.
 
 CONNECT YOUR API
 • OpenAPI from a URL or a file
@@ -132,7 +132,7 @@ rest,grpc,openapi,mcp,swagger,protobuf,http,json,typescript,script,siri,shortcut
 ### Description (4000)
 
 ```
-Kaja is the API client for people and agents, now in your pocket.
+Explore any API, now in your pocket.
 
 Connect OpenAPI, MCP, or gRPC. Tap a method, run the call, and see exactly what went over the wire.
 
