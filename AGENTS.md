@@ -768,6 +768,8 @@ The `variables` map in `kaja.json` is read by scripts as `kaja.variables.<name>`
 
 **The pair is nested, and asked of the call rather than of the answer.** `{ response, headers }` is a new object holding the message whole, so an API declaring its own `headers` or `response` field is untouched — laying kaja's key over the message would shadow the API's own data. And a `Call` is kaja's type where the message is the app's, which is the same line `X-Kaja-App` is on. Asking the call is also what keeps the rare path from disturbing the common one: `await Service.Method(req)` still means the response. There is **no second spelling** — no `call.headers` beside it, because two doors to one answer is a decision without a capability.
 
+**`call.json()` is the payload pane's reading of a document in a string, handed to a script** (`callJson.ts`), so no script opens on a helper that digs an MCP tool's text out and parses it. It is asked of the call for the reason the headers are: what awaiting a call hands back is still what the API sent. Unwrapping the response itself was the alternative and was left alone, being a guess made on every call rather than where a script asked for it. It is `undefined` where there is no answer to read, a failed call and a tool's `isError` alike, and refuses a response holding no document or more than one rather than picking. **A fetch is left out**: the editor's `fetch` is the standard one, whose `Response` already reads its own body.
+
 ## Kaja's own MCP server
 
 This is the door an agent drives kaja through. The MCP **app** above points the other way; nothing is shared but the protocol's name.

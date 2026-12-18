@@ -120,6 +120,19 @@ describe("Call.withHeaders", () => {
   });
 });
 
+describe("Call.json", () => {
+  it("sends the call and hands back the document in its answer", async () => {
+    const stubbed = stub({ content: [{ type: "text", text: '{"teams":[]}' }] });
+    expect(await stubbed.call.json()).toEqual({ teams: [] });
+    expect(stubbed.sends).toBe(1);
+  });
+
+  it("leaves a fetch's body to fetch", async () => {
+    const call = new Call("GET example.com", {}, async () => new Response('{"ok":true}'));
+    expect(call.json()).rejects.toThrow("(await fetch(url)).json()");
+  });
+});
+
 describe("callResponseHeaders", () => {
   const call = (fields: Partial<MethodCall>) => callResponseHeaders(fields as MethodCall);
 
