@@ -19,7 +19,7 @@ Kaja: Explore APIs
 ## Subtitle (30, shared)
 
 ```
-Yourself or with your agent
+On your own or with an agent
 ```
 
 ## Keywords (100)
@@ -31,7 +31,7 @@ grpc,openapi,mcp,twirp,rest,protobuf,swagger,http,json,typescript,script,ai,load
 ## Description (4000)
 
 ```
-Explore any API, yourself or with your agent.
+Explore any API, on your own or with an agent.
 
 Connect OpenAPI, MCP, or gRPC. Click through it yourself, or ask your agent to teach you how it works: "Use Kaja to teach me how the Linear MCP works." Every request stays visible and inspectable.
 
