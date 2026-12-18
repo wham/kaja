@@ -226,7 +226,7 @@ export const RunLog = memo(function RunLog({
           className={cn("@container shrink overflow-y-auto", (sole || callOnly) && "hidden", (listOnly || beside) && "flex-1")}
           style={{ maxHeight: phone || beside ? undefined : MAX_LOG_HEIGHT }}
         >
-          {total === 0 ? (
+          {total === 0 && crash ? null : total === 0 ? (
             <div className="flex h-[24px] items-center px-3 text-xs text-muted-foreground">
               {/* A run parked on a question is in flight but is not on its way to
                 a call — the tail bar below already says what it is doing. */}
@@ -297,7 +297,7 @@ export const RunLog = memo(function RunLog({
           <TailBar
             waiting={waiting}
             scriptFailed={scriptFailed}
-            crashMessage={crashMessage}
+            crashMessage={showingCrash ? "" : crashMessage}
             onShowError={onShowError}
             // The run's own pill counts the clock; the count is news from the second call.
             running={group.running && !waiting && (group.calls.length > 1 || group.heldCalls > 0)}
@@ -644,12 +644,11 @@ const TailBar = function ({
   );
 };
 
+// Flush with the tail bar's own edge, so the two read as one statement.
 function ScriptErrorPane({ message }: { message: string }) {
   return (
-    <div data-testid="console-script-error" className="min-h-0 flex-1 overflow-y-auto p-3 font-mono text-xs">
-      <div className="whitespace-pre-wrap break-words rounded-r-md border-l-2 border-destructive bg-destructive/10 py-2.5 pr-3 pl-3 text-destructive">
-        {message}
-      </div>
+    <div data-testid="console-script-error" className="min-h-0 flex-1 overflow-y-auto font-mono text-xs">
+      <div className="whitespace-pre-wrap break-words border-l-2 border-destructive bg-destructive/10 px-3 py-2.5 text-destructive">{message}</div>
     </div>
   );
 }
