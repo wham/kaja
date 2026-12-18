@@ -306,7 +306,6 @@ export function Console({
     (item: ConsoleItem | undefined) => sameScript && item?.at !== undefined && placed?.has(item.at.mark) === true,
     [sameScript, placed],
   );
-  const onShowOnCanvas = useCallback(() => selectedItem && showOnCanvas(selectedItem), [selectedItem, showOnCanvas]);
   // What stopped the run, or what it is stopped on.
   const onGoToCanvas = useCallback(() => {
     const item = selectedGroup?.awaiting ?? selectedGroup?.drawn.find(isScriptError);
@@ -551,7 +550,6 @@ export function Console({
             statsOpen={statsOpen}
             onStats={onStats}
             onLogFloorChange={onLogFloorChange}
-            onShowOnCanvas={phone && hasStep(selectedItem) ? onShowOnCanvas : undefined}
             group={selectedGroup}
             rows={rows}
             selectedItemId={selection?.itemId}
