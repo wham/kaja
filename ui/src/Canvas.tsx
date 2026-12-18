@@ -22,7 +22,6 @@ import {
   Timer,
 } from "lucide-react";
 import { App, Method } from "./apps";
-import { appType, getAppType } from "./appTypes";
 import { callErrorCode, formatDuration } from "./callFormat";
 import { BlockProps, BlockView } from "./BlockView";
 import { cn } from "./cn";
@@ -736,9 +735,7 @@ const LINK =
   "self-start text-xs text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5 max-sm:text-[13px]";
 
 function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem[]; context: Context; dim: boolean }) {
-  const called = step.kind === "call" ? findCalled(context.apps, step) : undefined;
-  const method = called?.method;
-  const icon = step.kind === "fetch" ? Globe : called && getAppType(appType(called.app.configuration))?.icon;
+  const method = step.kind === "call" ? findMethod(context.apps, step) : undefined;
   const verb = step.kind === "fetch" ? step.method : method?.http?.split(" ")[0]?.toUpperCase();
   const writes = step.kind === "fetch" ? verb !== "GET" && verb !== "HEAD" : method !== undefined && methodTag(method) === "write";
 
@@ -752,7 +749,7 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
   const busy = status === "pending" || status === "streaming";
 
   return (
-    <Railed node={<Node icon={icon ?? Globe} tone={status === "success" || status === "error" ? status : "idle"} busy={busy} />}>
+    <Railed node={<Node icon={Globe} tone={status === "success" || status === "error" ? status : "idle"} busy={busy} />}>
       <div
         data-item={shown?.id}
         className={cn(
@@ -881,7 +878,7 @@ function Drawn({ item, context, verb }: { item: ConsoleItem; context: Context; v
   return <Railed node={<Node icon={(verb && VERB_ICONS[verb]) || KIND_ICONS[block.kind] || Braces} tone={waiting ? "waiting" : "idle"} low />}>{drawn}</Railed>;
 }
 
-const TEXT = "max-w-[72ch] whitespace-pre-wrap break-words font-sans text-sm leading-[21px] text-muted-foreground max-sm:text-[15px] max-sm:leading-[22px]";
+const TEXT = "max-w-[72ch] whitespace-pre-wrap break-words font-sans text-sm leading-[21px] text-foreground/70 max-sm:text-[15px] max-sm:leading-[22px]";
 
 /** A step that draws: what it drew once it has, and what it will draw until then. */
 function DrawnStep({ step, blocks, context, dim }: { step: Step; blocks: ConsoleItem[]; context: Context; dim: boolean }) {
@@ -1376,12 +1373,12 @@ function ValueField({ label, control, onDone }: { label: string; control: TextCo
   );
 }
 
-function findCalled(apps: App[], step: Step): { app: App; method: Method } | undefined {
+function findMethod(apps: App[], step: Step): Method | undefined {
   const named = apps.filter((app) => step.module === app.configuration.name || step.module?.startsWith(`${app.configuration.name}/`));
   for (const app of named.length > 0 ? named : apps) {
     const service = app.services.find((candidate) => candidate.name === step.service);
     const method = service?.methods.find((candidate) => candidate.name.toLowerCase() === step.method?.toLowerCase());
-    if (method) return { app, method };
+    if (method) return method;
   }
   return undefined;
 }
