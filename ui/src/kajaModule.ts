@@ -473,6 +473,10 @@ export declare const kaja: {
    *
    *   kaja.text(\`Reconciling **\${accounts.length}** accounts\`);
    *
+   * It is for what the run computed. Words that are the same on every run are a
+   * \`//\` comment directly over the step they explain, which the canvas draws
+   * in the same place before the script has run at all.
+   *
    * Inline Markdown is drawn: \`code\`, **bold**, *italic* and [links](https://…),
    * and a backslash in front of a mark writes it plain. Nothing else of Markdown is:
    * a heading or a list stays the characters it was written with, a snippet is

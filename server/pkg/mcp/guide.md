@@ -134,6 +134,7 @@ one you were not asked for.
 import { kaja } from "kaja";
 import { Issues, Repos } from "github";
 
+// How much is waiting on the maintainers, and what came in last.
 const about = await Repos.Get({ owner: "wham", repo: "kaja" });
 const { items: issues } = await Issues.ListForRepo({ owner: "wham", repo: "kaja", state: "open", perPage: 5 });
 kaja.text(`${about.fullName} has ${about.openIssuesCount} open issues. Newest: ${issues.map((issue) => `#${issue.number}`).join(", ")}`);
@@ -166,13 +167,20 @@ Rules that matter:
   against the same generated declarations `describe_method` prints. Writing a file
   checks nothing — `write_script` and `create_script` save what they are given — so
   run what you wrote before you leave it behind.
-- **Comment the tricky part, and there usually isn't one.** A call names its
-  method, the declarations say what its fields are, and the canvas says what came
-  out, so a comment restating any of those is a line the reader has to check
-  against the code. Write one where the code cannot say *why*: a magic value the
-  API insists on, a workaround for something that is broken upstream, an ordering
-  that matters. Not a header block over the file, not a banner over each section,
-  and not a line above a call saying which call it is.
+- **A `//` line directly over a step is its caption on the canvas.** A person
+  reads a script on its canvas, and a comment on its own line touching the
+  statement under it, with no blank line between, is drawn there as that step's
+  text. So **fixed words that explain the script are a comment, never
+  `kaja.text`**: say what a stretch of the script is for, in a sentence, over
+  its first statement. `kaja.text` is for what the run computed — a count, a
+  name, a verdict — which a comment cannot hold. A comment beside code, after
+  it, or past a blank line is an ordinary comment and is not drawn.
+- **Caption the steps worth explaining, and comment nothing else.** A caption
+  that names the call under it ("Get the repository") is a line the reader has
+  already read in the step; say why, or what the next few steps add up to. Any
+  other comment is for what the code cannot say: a magic value the API insists
+  on, a workaround for something broken upstream, an ordering that matters. No
+  header block over the file.
 - **No helpers over the script.** A script opens on its first call, not on a
   block of types and functions for reading responses. Where an API answers with
   JSON inside a string, as an MCP tool with no output schema does,
@@ -399,8 +407,10 @@ editor itself is checked against, with this workspace's own variable names in it
 What each member is for:
 
 - `kaja.text(text)`, `kaja.code(code, language?)` — draw a line or a snippet on
+- `kaja.text(text)`, `kaja.code(code, language?)` — draw a line or a snippet on
   the canvas, a value that is not a string printed as JSON. A text takes inline Markdown (code, bold, italic, links) and no
-  headings, lists or fences.
+  headings, lists or fences. A text that computes nothing is a `//` caption
+  instead.
 - `kaja.table(rows, columns?, options?)` — draw a table: each item turned into a
   row by `columns`, whose keys are the column names. Without rows it hands back a
   handle that rows are added to and rewritten through; a cell can be a promise the
