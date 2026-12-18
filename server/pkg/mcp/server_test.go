@@ -815,7 +815,7 @@ func TestRunScriptReportsWhatItDrew(t *testing.T) {
 	}
 	srv := NewServer(bridge, token, version)
 
-	contains(t, tool(t, srv, "run_script", map[string]string{"code": "kaja.text('x')"}),
+	contains(t, tool(t, srv, "run_script", map[string]string{"code": "kaja.code('x')"}),
 		"canvas",
 		"1. text  Reconciling 12 accounts",
 		"2. table  3 column(s) × 42 row(s)  [id, name, status]",
@@ -831,7 +831,7 @@ func TestRunScriptReportsWhatItWrote(t *testing.T) {
 	}
 	srv := NewServer(bridge, token, version)
 
-	contains(t, tool(t, srv, "run_script", map[string]string{"code": "kaja.text('x')"}),
+	contains(t, tool(t, srv, "run_script", map[string]string{"code": "kaja.code('x')"}),
 		"1. text\n     Why did the chicken\n     cross the road?",
 	)
 	report := reportRun("inline script", bridge.runValue)

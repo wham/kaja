@@ -134,10 +134,12 @@ one you were not asked for.
 import { kaja } from "kaja";
 import { Issues, Repos } from "github";
 
-// How much is waiting on the maintainers, and what came in last.
+// How much is waiting on the **maintainers**, and what came in last.
 const about = await Repos.Get({ owner: "wham", repo: "kaja" });
 const { items: issues } = await Issues.ListForRepo({ owner: "wham", repo: "kaja", state: "open", perPage: 5 });
-kaja.text(`${about.fullName} has ${about.openIssuesCount} open issues. Newest: ${issues.map((issue) => `#${issue.number}`).join(", ")}`);
+kaja.table(issues, (issue) => ({ number: issue.number, title: issue.title, opened: issue.createdAt }), {
+  title: `Newest of ${about.openIssuesCount} open issues`,
+});
 ```
 
 Rules that matter:
@@ -170,11 +172,30 @@ Rules that matter:
 - **A `//` line directly over a step is its caption on the canvas.** A person
   reads a script on its canvas, and a comment on its own line touching the
   statement under it, with no blank line between, is drawn there as that step's
-  text. So **fixed words that explain the script are a comment, never
-  `kaja.text`**: say what a stretch of the script is for, in a sentence, over
-  its first statement. `kaja.text` is for what the run computed — a count, a
-  name, a verdict — which a comment cannot hold. A comment beside code, after
-  it, or past a blank line is an ordinary comment and is not drawn.
+  text. **Captions are how a script says anything in words** — there is no
+  verb that draws prose. Say what a stretch of the script is for, in a sentence,
+  over its first statement. A comment beside code, after it, or past a blank
+  line is an ordinary comment and is not drawn.
+- **A caption is Markdown.** Inline marks are drawn — `` `code` ``, `**bold**`,
+  `*italic*` and `[links](https://…)` — consecutive `//` lines run on into one
+  paragraph, an empty `//` line starts the next, and a fence opened and closed
+  by `` // ``` `` lines is drawn as a code block, which is where an example
+  command or a sample payload goes. Headings, lists and tables are not drawn.
+
+  ```ts
+  // Open a release for the [changelog](https://github.com/wham/kaja/releases):
+  // run it with **one** of
+  //
+  // ```
+  // kaja://run/release?tag=v1.2.0
+  // ```
+  const tag = kaja.input.tag || (await kaja.askStr("Which tag?"));
+  ```
+- **What the run computed is a table or `kaja.code`.** A caption is the same on
+  every run, so it cannot hold a count, a name or a verdict. Rows go in
+  `kaja.table`, and a heading built from the run's values is its `title`; a
+  value that is no row is `kaja.code({ open, stale })`; a verdict that fails the
+  run is a thrown `Error`, which ends it red with the sentence on it.
 - **Caption the steps worth explaining, and comment nothing else.** A caption
   that names the call under it ("Get the repository") is a line the reader has
   already read in the step; say why, or what the next few steps add up to. Any
@@ -199,8 +220,8 @@ top-level `return` is a TypeScript error, and Kaja will not run a script that ha
 one — so a script that hands its answer back by returning it is a file the person
 who asked for it cannot press Run on.
 
-**Draw what you produced instead.** `kaja.text(...)`, `kaja.code(...)` and
-`kaja.table(...)` are the run's **canvas**, and the canvas is the output — a
+**Draw what you produced instead.** `kaja.table(...)` and `kaja.code(...)` are
+the run's **canvas**, with the captions over its steps,, and the canvas is the output — a
 script is a file someone opens and presses Run on, so everything it has to say
 belongs where they will see it. Never build a table out of Markdown, ASCII or
 `console.table`; `kaja.table` is the table.
@@ -313,7 +334,8 @@ headline and the way there.
 **So don't draw those numbers again.** A `kaja.table` of p50/p90/p99 is the Stats
 page retyped, and a narrower reading of it. The report handed back is there to be
 judged against something — a budget, another schedule, the method that got slow —
-which is the one thing Stats cannot say. Draw that sentence, or draw nothing:
+which is the one thing Stats cannot say. Fail the run when the verdict is a
+failure, and draw nothing when it passes:
 
 ```ts
 const report = await kaja.perfTest(
@@ -321,7 +343,7 @@ const report = await kaja.perfTest(
   { duration: "30s", concurrency: 10, warmup: "2s", rampUp: "5s", rampDown: "2s" },
 );
 const p99 = Math.round(report.latency.p99 ?? 0);
-kaja.text(p99 <= 400 ? `p99 ${p99} ms, inside the budget.` : `p99 ${p99} ms, over the 400 ms budget.`);
+if (p99 > 400) throw new Error(`p99 ${p99} ms, over the 400 ms budget.`);
 ```
 
 The budget is `iterations` or `duration`, never both, and `duration` is the whole
@@ -353,7 +375,7 @@ wearing a dialog — so ask before the test, or take the value from `kaja.input`
     { owner: "wham", repo: "kaja", title: "Flaky test on main" },
     { headers: { "X-GitHub-Api-Version": "2022-11-28" } },
   ).withHeaders();
-  kaja.text(`Opened #${response.number}, ${headers["x-ratelimit-remaining"]} calls left this hour.`);
+  kaja.code({ opened: response.number, remaining: headers["x-ratelimit-remaining"] });
   ```
 - **`json()` is the document an answer carries in a string**, parsed:
   `const { issues } = await Tools.ListIssues({ team }).json()`. It is `undefined`
@@ -390,11 +412,11 @@ somewhere further on:
 
 | Refused | Why, and what instead |
 | --- | --- |
-| `prompt`, `alert`, `confirm` | They do nothing, and nobody may be watching the window. Ask with `kaja.askStr`/`askInt`/`askSelect`, draw with `kaja.text`. |
+| `prompt`, `alert`, `confirm` | They do nothing, and nobody may be watching the window. Ask with `kaja.askStr`/`askInt`/`askSelect`, draw with `kaja.table` or `kaja.code`. |
 | `XMLHttpRequest` | A request made with it goes unrecorded. Use `fetch`. |
 | `WebSocket`, `EventSource` | Not supported: a run is a script that ends, and there is nowhere to draw a connection that outlives it. |
 | `localStorage`, `sessionStorage`, `indexedDB` | They are Kaja's own, and the desktop's page has none. A run keeps nothing of its own. |
-| `document`, `window` | The page is Kaja's own window. A script draws with `kaja.text`, `kaja.code` and `kaja.table`. |
+| `document`, `window` | The page is Kaja's own window. A script draws with `kaja.table` and `kaja.code`, and says things in `//` captions. |
 | `require`, `process` | A script runs in a browser, not in Node. An import names an app; the variables are `kaja.variables`. |
 
 This is a signpost rather than a fence — it is there so a script that reached for
@@ -406,11 +428,9 @@ the wrong thing is told which thing to reach for.
 editor itself is checked against, with this workspace's own variable names in it.
 What each member is for:
 
-- `kaja.text(text)`, `kaja.code(code, language?)` — draw a line or a snippet on
-- `kaja.text(text)`, `kaja.code(code, language?)` — draw a line or a snippet on
-  the canvas, a value that is not a string printed as JSON. A text takes inline Markdown (code, bold, italic, links) and no
-  headings, lists or fences. A text that computes nothing is a `//` caption
-  instead.
+- `kaja.code(code, language?)` — draw a snippet on the canvas, a value that is
+  not a string printed as JSON. It is how a computed value that is no row of a
+  table is stated; words are a `//` caption instead.
 - `kaja.table(rows, columns?, options?)` — draw a table: each item turned into a
   row by `columns`, whose keys are the column names. Without rows it hands back a
   handle that rows are added to and rewritten through; a cell can be a promise the

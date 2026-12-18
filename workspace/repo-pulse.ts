@@ -13,9 +13,12 @@ const [about, commits, pulls] = await Promise.all([
   Pulls.List({ owner, repo, state: "open", sort: "updated", direction: "desc", perPage: 20 }),
 ]);
 
-kaja.text(
-  `**${about.fullName}**: ${count(about.stargazersCount, "star")}, ${count(about.forksCount, "fork")}, ${count(commits.items.length, "commit")} in the last week.`,
-);
+kaja.table([about], (repository) => ({
+  repo: repository.fullName,
+  stars: repository.stargazersCount,
+  forks: repository.forksCount,
+  "commits this week": commits.items.length,
+}));
 
 // Count the week's commits by author.
 const byAuthor = new Map<string, number>();
@@ -42,8 +45,4 @@ if (pulls.items.length > 0) {
     }),
     { title: "Open pull requests" },
   );
-}
-
-function count(n: number, noun: string): string {
-  return `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
 }

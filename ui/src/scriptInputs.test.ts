@@ -13,7 +13,7 @@ describe("readInputKeys", () => {
   });
 
   it("names each key once, however often it is read", () => {
-    expect(readInputKeys(script(`if (kaja.input.url) kaja.text(kaja.input.url);`))).toEqual(["url"]);
+    expect(readInputKeys(script(`if (kaja.input.url) kaja.code(kaja.input.url);`))).toEqual(["url"]);
   });
 
   it("reads an optional chain", () => {
@@ -51,7 +51,7 @@ describe("readInputKeys", () => {
   });
 
   it("ignores a mention in a comment or a string", () => {
-    const code = script(`// kaja.input.stale\nkaja.text("kaja.input.quoted");`);
+    const code = script(`// kaja.input.stale\nkaja.code("kaja.input.quoted");`);
     expect(readInputKeys(code)).toEqual([]);
   });
 
@@ -60,7 +60,7 @@ describe("readInputKeys", () => {
   });
 
   it("says nothing about a script that reads the map whole", () => {
-    expect(readInputKeys(script(`for (const [name, value] of Object.entries(kaja.input)) kaja.text(name + value);`))).toEqual([]);
+    expect(readInputKeys(script(`for (const [name, value] of Object.entries(kaja.input)) kaja.code(name + value);`))).toEqual([]);
   });
 
   it("reads a key deep inside the script", () => {
@@ -73,7 +73,7 @@ describe("readInputKeys", () => {
   });
 
   it("has nothing to say about a script that takes nothing", () => {
-    expect(readInputKeys(script(`kaja.text("hello");`))).toEqual([]);
+    expect(readInputKeys(script(`kaja.code("hello");`))).toEqual([]);
   });
 });
 
@@ -93,7 +93,7 @@ describe("readInputParameters", () => {
   });
 
   it("is open where the map is handed somewhere whole", () => {
-    expect(open(`for (const [name] of Object.entries(kaja.input)) kaja.text(name);`)).toBe(true);
+    expect(open(`for (const [name] of Object.entries(kaja.input)) kaja.code(name);`)).toBe(true);
   });
 
   // The name being bound is spelled like a use of the map and is the opposite of one.
@@ -106,11 +106,11 @@ describe("readInputParameters", () => {
   });
 
   it("is open where an alias goes somewhere whole", () => {
-    expect(open(`const input = kaja.input;\nkaja.text(JSON.stringify(input));`)).toBe(true);
+    expect(open(`const input = kaja.input;\nkaja.code(JSON.stringify(input));`)).toBe(true);
   });
 
   it("is closed over a script that reads nothing", () => {
-    expect(readInputParameters(script(`kaja.text("hello");`))).toEqual({ keys: [], open: false });
+    expect(readInputParameters(script(`kaja.code("hello");`))).toEqual({ keys: [], open: false });
   });
 });
 

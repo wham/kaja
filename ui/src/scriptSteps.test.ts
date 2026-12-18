@@ -37,7 +37,7 @@ describe("readSteps", () => {
       `${HEAD}// Read the **thing**\n// and its friends.\nconst found = await Things.List({});\n\n// A note after a gap\n\nawait Others.Get({}); // beside\n// Count them.\nconst n = found.length;\nfor (const x of found) {\n  // One more.\n  await Things.Get({ x });\n}\n`,
     );
     expect(outline(steps)).toEqual([
-      "Text Read the **thing** and its friends.",
+      "Text Read the **thing**\nand its friends.",
       "Things.List -> found",
       "Others.Get",
       "Text Count them.",
@@ -47,6 +47,11 @@ describe("readSteps", () => {
       "  Things.Get <x>",
     ]);
     expect(steps![0]).toMatchObject({ caption: true });
+  });
+
+  it("keeps a caption's lines apart, so a fence in it stays a block", () => {
+    const steps = readSteps(`${HEAD}// Try:\n//\n// \`\`\`\n// kaja://run/x\n// \`\`\`\nawait Things.Get({});\n`);
+    expect(steps![0].parts[0].text).toBe("Try:\n\n```\nkaja://run/x\n```");
   });
 
   it("does not count a caption as a step", () => {
@@ -77,9 +82,9 @@ describe("readSteps", () => {
 
   it("keeps a condition and a loop as groups, code inside them included", () => {
     const steps = readSteps(
-      `${HEAD}if (rows.length > 0) {\n  const top = rows[0];\n  kaja.text(\`Top: \${top.name}\`);\n}\nfor (const row of rows) {\n  await Things.Get({ id: row.id });\n}\n`,
+      `${HEAD}if (rows.length > 0) {\n  const top = rows[0];\n  kaja.code(\`Top: \${top.name}\`);\n}\nfor (const row of rows) {\n  await Things.Get({ id: row.id });\n}\n`,
     );
-    expect(outline(steps)).toEqual(["If <rows.length > 0>", "  {1} -> top", "  Text Top:  <top.name>", "Each <row of rows>", "  Things.Get id <row.id>"]);
+    expect(outline(steps)).toEqual(["If <rows.length > 0>", "  {1} -> top", "  Code <`Top: ${top.name}`>", "Each <row of rows>", "  Things.Get id <row.id>"]);
   });
 
   it("reads an approval as the call it holds and a load test as its body", () => {
@@ -101,8 +106,8 @@ describe("readSteps", () => {
   });
 
   it("follows kaja under another name and ignores a type import", () => {
-    const steps = readSteps(`import { kaja as k } from "kaja";\nimport type { Thing } from "example";\nk.text("hi");\nThing.Get({});\n`);
-    expect(outline(steps)).toEqual(["Text hi", "{1}"]);
+    const steps = readSteps(`import { kaja as k } from "kaja";\nimport type { Thing } from "example";\nk.code("hi");\nThing.Get({});\n`);
+    expect(outline(steps)).toEqual(["Code [hi]", "{1}"]);
   });
 
   it("has nothing to say about a file that does not parse", () => {
@@ -118,7 +123,7 @@ describe("hasSteps", () => {
   });
 
   it("is true once the script calls or draws", () => {
-    expect(hasSteps(readSteps(`${HEAD}kaja.text("hi");\n`))).toBe(true);
+    expect(hasSteps(readSteps(`${HEAD}kaja.code("hi");\n`))).toBe(true);
   });
 });
 

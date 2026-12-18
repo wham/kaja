@@ -43,7 +43,7 @@ import { uuidV4 } from "./uuid";
  * enforces have to be one list, or the one an agent reads is the one that rots.
  */
 export const REFUSED_GLOBALS: { readonly [name: string]: string } = {
-  alert: "alert does nothing in Kaja, and nobody may be watching the window. Draw with kaja.text, or ask with kaja.askStr.",
+  alert: "alert does nothing in Kaja, and nobody may be watching the window. Draw with kaja.code or kaja.table, or ask with kaja.askStr.",
   confirm: "confirm does nothing in Kaja. kaja.approve(Service.Method({…})) holds a call until someone says yes; kaja.askSelect asks anything else.",
   prompt: "prompt does nothing in Kaja. Ask with kaja.askStr, kaja.askInt or kaja.askSelect, which draw the question on the run's canvas.",
   XMLHttpRequest: "XMLHttpRequest is not available in Kaja, and a request made with it would go unrecorded. Use fetch, which is a call in the run's log.",
@@ -54,8 +54,8 @@ export const REFUSED_GLOBALS: { readonly [name: string]: string } = {
   sessionStorage:
     "sessionStorage is Kaja's, not the script's, and the desktop's page has none. A run keeps nothing of its own; write what has to outlive it through an app.",
   indexedDB: "indexedDB is where Kaja keeps its own drafts and runs. A run keeps nothing of its own; write what has to outlive it through an app.",
-  document: "document is Kaja's own window, not a page the script may write to. A script draws with kaja.text, kaja.code and kaja.table.",
-  window: "window is Kaja's own, not a page the script may write to. A script draws with kaja.text, kaja.code and kaja.table.",
+  document: "document is Kaja's own window, not a page the script may write to. A script draws with kaja.table and kaja.code.",
+  window: "window is Kaja's own, not a page the script may write to. A script draws with kaja.table and kaja.code.",
   require:
     'require is not defined in a script, and there is no module system to reach a package through. An import names an app, like import { Repos } from "github". Everything else is the standard library.',
   process: "process is Node's, and a script runs in a browser. The workspace's variables are kaja.variables.<name>, resolved for you.",

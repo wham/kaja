@@ -27,9 +27,13 @@ function header(): string {
 //
 // A script is a body of statements, not a function: top-level \`await\` works and
 // a top-level \`return\` is an error, so a script never returns anything. What it
-// produces it draws — kaja.text/code/table draw on the run's canvas, which is
-// what the person who ran it reads, and the calls it makes are recorded whether
-// or not it mentions them.
+// produces it draws — kaja.table and kaja.code draw on the run's canvas, which
+// is what the person who ran it reads, and the calls it makes are recorded
+// whether or not it mentions them. Words that are the same on every run are a
+// \`//\` comment directly over the step they explain, which the canvas draws as
+// that step's caption before the script has run at all. A caption takes
+// Markdown: \`code\`, **bold**, *italic*, [links](https://…), a blank \`//\` line
+// between paragraphs, and a fenced block between two \`//\` lines of \`\`\`.
 //
 // console.log and friends write a log beside that: the console's Calls view can
 // mix those lines in among the calls, which is where a line is worth reading
@@ -469,26 +473,18 @@ export declare const kaja: {
    */
   approve<T>(call: Call<T>): Promise<T>;
   /**
-   * Write a line onto the run's canvas.
-   *
-   *   kaja.text(\`Reconciling **\${accounts.length}** accounts\`);
-   *
-   * It is for what the run computed. Words that are the same on every run are a
-   * \`//\` comment directly over the step they explain, which the canvas draws
-   * in the same place before the script has run at all.
-   *
-   * Inline Markdown is drawn: \`code\`, **bold**, *italic* and [links](https://…),
-   * and a backslash in front of a mark writes it plain. Nothing else of Markdown is:
-   * a heading or a list stays the characters it was written with, a snippet is
-   * kaja.code and a table is kaja.table.
-   */
-  text(text: string): void;
-  /**
    * Put a snippet of code on the run's canvas. A value that is not a string is
    * printed as JSON, so there is no JSON.stringify to write.
    *
    *   kaja.code(query, "sql");
    *   kaja.code(settings);
+   *
+   * It is also how a run states a value it computed that is no row of a table:
+   *
+   *   kaja.code({ open: pulls.length, stale });
+   *
+   * There is no verb for prose. Words that are the same on every run are a \`//\`
+   * comment over the step they explain, which the canvas draws as its caption.
    */
   code(code: unknown, language?: string): void;
   /**
@@ -626,7 +622,7 @@ export declare const kaja: {
    *     { iterations: 1000, concurrency: 10, warmup: 50, rampUp: "10s" },
    *   );
    *   if ((report.latency.p99 ?? 0) > budgetMs) {
-   *     kaja.text(\`p99 \${report.latency.p99} ms, over the \${budgetMs} ms budget\`);
+   *     throw new Error(\`p99 \${report.latency.p99} ms, over the \${budgetMs} ms budget\`);
    *   }
    *
    * The test reports itself. The run opens on its Stats page — requests,
@@ -637,7 +633,8 @@ export declare const kaja: {
    *
    * The report is handed back to be judged against something — a budget, another
    * schedule, the method that got slow — which is the one thing Stats cannot say.
-   * Draw that sentence, or draw nothing.
+   * A verdict that fails the test is a thrown error, which ends the run red with
+   * the sentence on it; one that passes needs nothing drawn.
    *
    * The budget is \`iterations\` or \`duration\` ("30s"), not both; \`duration\` is the
    * whole test, ramps included. A numeric \`warmup\` is iterations and a string is
@@ -690,7 +687,7 @@ export declare const kaja: {
    *
    *   const limit = kaja.rateLimit(Repos);
    *   // …
-   *   if (limit.held > 0) kaja.text(\`held \${limit.held} calls for \${limit.waitedMs} ms\`);
+   *   if (limit.held > 0) kaja.code({ held: limit.held, waitedMs: limit.waitedMs });
    */
   rateLimit(target: object | string, options?: RateLimitOptions): RateLimit;
   /**

@@ -38,7 +38,7 @@ describe("remapEditorCode", () => {
   });
 
   it("leaves a script naming no app alone", () => {
-    const code = 'import { kaja } from "kaja";\nkaja.text("hello");\n';
+    const code = 'import { kaja } from "kaja";\nkaja.code("hello");\n';
     expect(remapEditorCode(code, "github", "gh")).toBe(code);
   });
 });

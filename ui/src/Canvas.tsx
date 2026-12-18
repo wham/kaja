@@ -29,7 +29,7 @@ import { PLAIN_TEXT } from "./components/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/dropdown-menu";
 import { KIND_ICONS, Node } from "./railNode";
 import { freshReveal, Reveal, REVEAL_LIT_MS } from "./consoles";
-import { InlineText } from "./InlineText";
+import { InlineText, MarkdownText } from "./InlineText";
 import { callDurationMs } from "./kaja";
 import { methodTag } from "./phone";
 import { addField, callsListingFields, fieldKind, fieldRows, removeField } from "./requestFields";
@@ -916,21 +916,12 @@ function VerbLine({ verb, name, children }: { verb: string; name: React.ReactNod
   );
 }
 
-// An expression in a text is one private-use character until a run, so a mark around it still closes.
-const SLOT = 0xe000;
-
 /** A step before it has made anything, which is not one that is loading. */
 function Blank({ step, context }: { step: Step; context: Context }) {
-  if (step.title === "Text") {
+  if (step.caption) {
     return (
       <div className={TEXT}>
-        <InlineText
-          text={step.parts.map((part, index) => (part.role === "label" ? part.text : String.fromCharCode(SLOT + index))).join("")}
-          slot={(character) => {
-            const part = step.parts[character.charCodeAt(0) - SLOT];
-            return part && <span className="font-mono text-xs font-normal text-muted-foreground">{part.text}</span>;
-          }}
-        />
+        <MarkdownText text={step.parts[0]?.text ?? ""} />
       </div>
     );
   }

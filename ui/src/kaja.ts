@@ -17,7 +17,6 @@ import {
   RateLimitBlock,
   RunCell,
   TableBlock,
-  TextBlock,
   withCellRun,
   withCellStatus,
   withoutRowRuns,
@@ -873,11 +872,6 @@ export class Kaja {
     throw new Error(
       `${verb} cannot be used inside kaja.perfTest: ${verb === "kaja.approve" ? "a held call" : "a question"} would park every virtual user on one answer. Ask before the test, or take the value from kaja.input.`,
     );
-  }
-
-  text(text: string): void {
-    const block: TextBlock = { kind: "text", text };
-    this.#onBlockUpdate(this.#newBlock(), block);
   }
 
   code(code: unknown, language?: string): void {

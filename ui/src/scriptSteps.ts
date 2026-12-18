@@ -145,7 +145,7 @@ export interface Marks {
   shape: string;
 }
 
-const DRAWS = new Set(["text", "code", "table", "approve", "perfTest", "rateLimit", ...ASKS]);
+const DRAWS = new Set(["code", "table", "approve", "perfTest", "rateLimit", ...ASKS]);
 const LOOPS = new Set(["ForStatement", "ForOfStatement", "ForInStatement", "WhileStatement", "DoWhileStatement"]);
 
 export function readMarks(code: string, file: File | undefined = parseScript(code)): Marks | undefined {
@@ -238,6 +238,7 @@ function statementSteps(statements: Statement[], reading: Reading): Step[] {
 /**
  * The `//` lines directly over a statement, with no blank line between, read as the
  * text the canvas draws over its step. A comment beside code or after it says nothing.
+ * The lines are kept apart, since a fence in them is a code block.
  */
 function caption(statement: Statement, reading: Reading): Step | undefined {
   const comments = reading.comments ?? [];
@@ -251,7 +252,7 @@ function caption(statement: Statement, reading: Reading): Step | undefined {
   }
   const text = lines
     .map((comment) => comment.value.replace(/^ /, ""))
-    .join(" ")
+    .join("\n")
     .trim();
   if (lines.length === 0 || text === "" || /^(@|eslint|prettier-ignore)/.test(text)) return undefined;
   return {
@@ -472,7 +473,6 @@ function markOf(node: Node, reading: Reading): Step | undefined {
 }
 
 function verbStep(verb: string, args: Node[], reading: Reading, range: { from: number; to: number; at?: number }): Step | undefined {
-  if (verb === "text") return { kind: "draw", title: "Text", parts: args[0] ? templateParts(args[0], reading) : [], ...range };
   if (verb === "code") return { kind: "draw", title: "Code", parts: args[0] ? [valuePart(args[0], reading)] : [], ...range };
   if (verb === "table") return tableStep(args, reading, range);
   if (ASKS.has(verb)) {
@@ -579,21 +579,6 @@ function requestParts(node: Node, reading: Reading, prefix: string): StepPart[] 
       parts.push({ role: "label", text: prefix + key, property: member.start! }, part.role === "name" ? { ...part, key: prefix + key } : part);
     }
   }
-  return parts;
-}
-
-function templateParts(node: Node, reading: Reading): StepPart[] {
-  if (node.type !== "TemplateLiteral") {
-    const literal = literalText(node);
-    return [literal !== undefined ? { role: "label", text: literal } : { role: "name", text: short(text(node, reading)) }];
-  }
-  const parts: StepPart[] = [];
-  node.quasis.forEach((quasi, index) => {
-    const written = quasi.value.cooked ?? quasi.value.raw;
-    if (written !== "") parts.push({ role: "label", text: written });
-    const expression = node.expressions[index];
-    if (expression) parts.push({ role: "name", text: short(text(expression, reading)) });
-  });
   return parts;
 }
 

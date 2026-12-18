@@ -86,8 +86,8 @@ describe("two runs at once", () => {
     const a = run(host, "a");
     const b = run(host, "b");
 
-    a.kaja.text("from a");
-    b.kaja.text("from b");
+    a.kaja.code("from a");
+    b.kaja.code("from b");
     a.kaja._internal.onLog(LogLevel.LEVEL_INFO, "a said so");
     b.kaja._internal.onLog(LogLevel.LEVEL_INFO, "b said so");
 
@@ -164,7 +164,7 @@ describe("a table outlives the run that drew it", () => {
     expect(afterFirstPage).toBeGreaterThan(0);
 
     // B is running now. Paging A's table is still A's work.
-    b.kaja.text("b is busy");
+    b.kaja.code("b is busy");
     expect(await host.pullTable(blockId, "", afterFirstPage + 2)).toBe(true);
 
     expect(a.calls.length).toBeGreaterThan(afterFirstPage);

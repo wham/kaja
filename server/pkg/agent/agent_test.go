@@ -249,7 +249,7 @@ func TestARunIsForwardedToTheWindow(t *testing.T) {
 
 	text, isError := toolText(t, call(t, registry, "tools/call", map[string]any{
 		"name":      "run_script",
-		"arguments": map[string]string{"code": "kaja.text('hi')"},
+		"arguments": map[string]string{"code": "kaja.code('hi')"},
 	}))
 	if isError {
 		t.Fatalf("expected the run to be reported, got a failure: %s", text)

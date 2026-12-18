@@ -202,7 +202,7 @@ describe("drewInOrder", () => {
   };
 
   it("holds for a page drawn from the top, a loop's passes one after another", () => {
-    const loop = `for (const a of await kaja.askSelectMany("Which?", as)) {\n  kaja.text("a");\n  kaja.text("b");\n}`;
+    const loop = `for (const a of await kaja.askSelectMany("Which?", as)) {\n  kaja.code("a");\n  kaja.code("b");\n}`;
     const { inOrder, made, read } = drew(loop, [
       { mark: 1 },
       { mark: 2, passes: [1] },
@@ -219,12 +219,12 @@ describe("drewInOrder", () => {
   });
 
   it("does not hold for a helper drawing between two steps", () => {
-    expect(drew(`kaja.text("a");\nshow();\nkaja.text("b");\nfunction show() {\n  kaja.text("c");\n}`, [{ mark: 0 }, { mark: 2 }, { mark: 1 }]).inOrder).toBe(
+    expect(drew(`kaja.code("a");\nshow();\nkaja.code("b");\nfunction show() {\n  kaja.code("c");\n}`, [{ mark: 0 }, { mark: 2 }, { mark: 1 }]).inOrder).toBe(
       false,
     );
   });
 
   it("does not hold for a block no step reports", () => {
-    expect(drew(`kaja.text(await kaja.askStr("Who?"));`, [{ mark: 1 }, { mark: 0 }]).inOrder).toBe(false);
+    expect(drew(`kaja.code(await kaja.askStr("Who?"));`, [{ mark: 1 }, { mark: 0 }]).inOrder).toBe(false);
   });
 });

@@ -26,7 +26,7 @@ func TestACallInTheProcessRunsAsTheNamedClient(t *testing.T) {
 		session.Result(message.RunID, mcp.RunResult{Console: []string{"[INFO] 2 issues"}})
 	}()
 
-	result, err := session.Call(context.Background(), "Siri", "run_script", map[string]any{"code": "kaja.text('hi')"})
+	result, err := session.Call(context.Background(), "Siri", "run_script", map[string]any{"code": "kaja.code('hi')"})
 	if err != nil {
 		t.Fatalf("call: %v", err)
 	}
