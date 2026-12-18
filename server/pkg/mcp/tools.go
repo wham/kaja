@@ -59,9 +59,10 @@ const writtenNote = "A file is saved as given - nothing checks it on the way to 
 // What a comment in a script is worth saying. A script's calls name their own
 // methods and its declarations state their own fields, so the comments an agent
 // writes are mostly a second copy of the code beside it.
-const commentsNote = "Keep comments sparse: the calls and the declarations already say what a script does, so comment only what the code cannot say - " +
-	"a magic value the API insists on, a workaround, an ordering that matters. No header block over the file, no banner over a section, " +
-	"and no line above a call restating which call it is."
+const commentsNote = "A // line directly over a statement, with no blank line between, is drawn on the canvas as that step's caption, " +
+	"so fixed explanatory text is a comment there and never kaja.text, which is for what the run computed. " +
+	"Caption what a stretch of steps is for rather than which call it is, and otherwise comment only what the code cannot say - " +
+	"a magic value the API insists on, a workaround, an ordering that matters. No header block over the file."
 
 // writeTools are the tools that put a file on disk. They are listed only where
 // there is a disk to put one on (Bridge.CanWriteScripts).

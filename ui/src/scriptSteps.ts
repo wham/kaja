@@ -1,4 +1,4 @@
-import type { File, Node, ObjectExpression, Statement } from "@babel/types";
+import type { Comment, File, Node, ObjectExpression, Statement } from "@babel/types";
 import { runtimeNames } from "./scriptBindings";
 import { isCall, keyName, literalText, memberAccess, parseScript, walk } from "./scriptSyntax";
 
@@ -45,12 +45,15 @@ export interface Step {
   lines?: number;
   // What a table will be drawn as, as far as the script states it.
   table?: { title?: string; columns: string[] };
+  // A text read off the comment over a step rather than drawn by a run.
+  caption?: boolean;
 }
 
 interface Reading {
   code: string;
   runtime: Set<string>;
   services: Map<string, string>;
+  comments?: Comment[];
 }
 
 const TEXT_LIMIT = 48;
@@ -63,7 +66,7 @@ export function readSteps(code: string): Step[] | undefined {
   const file = parseScript(code);
   if (!file || ((file as { errors?: unknown[] }).errors?.length ?? 0) > 0) return undefined;
   const runtime = runtimeNames(file);
-  const reading: Reading = { code, runtime: runtime.size > 0 ? runtime : new Set(["kaja"]), services: serviceNames(file) };
+  const reading: Reading = { code, runtime: runtime.size > 0 ? runtime : new Set(["kaja"]), services: serviceNames(file), comments: file.comments ?? [] };
   return statementSteps(
     file.program.body.filter((statement) => statement.type !== "ImportDeclaration"),
     reading,
@@ -113,11 +116,11 @@ const CALLS = new Set<StepKind>(["call", "fetch", "code", "group"]);
 
 /** Whether a run of it leaves anything to see beyond its calls. */
 export function drawsBlocks(steps: Step[] | undefined): boolean {
-  return (steps ?? []).some((step) => !CALLS.has(step.kind) || drawsBlocks(step.children));
+  return (steps ?? []).some((step) => (!CALLS.has(step.kind) && !step.caption) || drawsBlocks(step.children));
 }
 
 function countSteps(steps: Step[]): number {
-  return steps.reduce((count, step) => count + (step.kind === "code" || step.kind === "group" ? 0 : 1) + countSteps(step.children ?? []), 0);
+  return steps.reduce((count, step) => count + (step.kind === "code" || step.kind === "group" || step.caption ? 0 : 1) + countSteps(step.children ?? []), 0);
 }
 
 /**
@@ -218,15 +221,52 @@ function statementSteps(statements: Statement[], reading: Reading): Step[] {
   };
   for (const statement of statements) {
     const read = hasMark(statement, reading) ? stepsOf(statement, reading) : [];
-    if (read.length === 0) {
+    const said = caption(statement, reading);
+    if (read.length === 0 && !said) {
       plain.push(statement);
       continue;
     }
     flush();
-    steps.push(...read);
+    if (said) steps.push(said);
+    if (read.length === 0) plain.push(statement);
+    else steps.push(...read);
   }
   flush();
   return steps;
+}
+
+/**
+ * The `//` lines directly over a statement, with no blank line between, read as the
+ * text the canvas draws over its step. A comment beside code or after it says nothing.
+ */
+function caption(statement: Statement, reading: Reading): Step | undefined {
+  const comments = reading.comments ?? [];
+  let index = comments.findIndex((comment) => comment.end! <= statement.start! && reading.code.slice(comment.end!, statement.start!).trim() === "");
+  if (index === -1) return undefined;
+  const lines: Comment[] = [];
+  for (let line = statement.loc!.start.line - 1; index >= 0; index--, line--) {
+    const comment = comments[index];
+    if (comment.type !== "CommentLine" || comment.loc!.end.line !== line || !ownLine(comment, reading.code)) break;
+    lines.unshift(comment);
+  }
+  const text = lines
+    .map((comment) => comment.value.replace(/^ /, ""))
+    .join(" ")
+    .trim();
+  if (lines.length === 0 || text === "" || /^(@|eslint|prettier-ignore)/.test(text)) return undefined;
+  return {
+    kind: "draw",
+    title: "Text",
+    verb: "text",
+    caption: true,
+    parts: [{ role: "label", text }],
+    from: lines[0].start!,
+    to: lines[lines.length - 1].end!,
+  };
+}
+
+function ownLine(comment: Comment, code: string): boolean {
+  return code.slice(code.lastIndexOf("\n", comment.start! - 1) + 1, comment.start!).trim() === "";
 }
 
 function codeStep(statements: Statement[], reading: Reading): Step {
