@@ -521,11 +521,11 @@ function StepRow({ step, context, inline }: { step: Step; context: Context; inli
 
 // The hairline from a step's mark to the next one's, which a text breaks.
 const RAIL =
-  "relative before:absolute before:-bottom-2 before:left-[10px] before:top-3 before:w-px before:bg-border last:before:hidden has-[+[data-text]]:before:hidden";
+  "relative before:absolute before:-bottom-2 before:left-[10px] before:top-3 before:w-px before:bg-foreground/20 last:before:hidden has-[+[data-text]]:before:hidden";
 
 const TONES = {
-  idle: "border-foreground/15 text-muted-foreground",
-  success: "border-emerald-500/50 from-emerald-500/10 to-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  idle: "border-foreground/30 text-foreground/80",
+  success: "border-emerald-500/70 from-emerald-500/15 to-emerald-500/15 text-emerald-600 dark:text-emerald-400",
   error: "border-destructive/50 from-destructive/10 to-destructive/10 text-destructive",
   waiting: "border-amber-500/50 from-amber-500/10 to-amber-500/10 text-amber-600 dark:text-amber-400",
 };
@@ -738,7 +738,8 @@ const LINK =
 function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem[]; context: Context; dim: boolean }) {
   const called = step.kind === "call" ? findCalled(context.apps, step) : undefined;
   const method = called?.method;
-  const icon = step.kind === "fetch" ? Globe : called && getAppType(appType(called.app.configuration))?.icon;
+  const app = called?.app ?? importedApp(context.apps, step);
+  const icon = step.kind === "fetch" ? Globe : app && getAppType(appType(app.configuration))?.icon;
   const verb = step.kind === "fetch" ? step.method : method?.http?.split(" ")[0]?.toUpperCase();
   const writes = step.kind === "fetch" ? verb !== "GET" && verb !== "HEAD" : method !== undefined && methodTag(method) === "write";
 
@@ -881,7 +882,7 @@ function Drawn({ item, context, verb }: { item: ConsoleItem; context: Context; v
   return <Railed node={<Node icon={(verb && VERB_ICONS[verb]) || KIND_ICONS[block.kind] || Braces} tone={waiting ? "waiting" : "idle"} low />}>{drawn}</Railed>;
 }
 
-const TEXT = "max-w-[72ch] whitespace-pre-wrap break-words font-sans text-sm leading-[21px] text-muted-foreground max-sm:text-[15px] max-sm:leading-[22px]";
+const TEXT = "max-w-[72ch] whitespace-pre-wrap break-words font-sans text-sm leading-[21px] text-foreground/85 max-sm:text-[15px] max-sm:leading-[22px]";
 
 /** A step that draws: what it drew once it has, and what it will draw until then. */
 function DrawnStep({ step, blocks, context, dim }: { step: Step; blocks: ConsoleItem[]; context: Context; dim: boolean }) {
@@ -1374,6 +1375,10 @@ function ValueField({ label, control, onDone }: { label: string; control: TextCo
       )}
     </>
   );
+}
+
+function importedApp(apps: App[], step: Step): App | undefined {
+  return apps.find((app) => step.module === app.configuration.name || step.module?.startsWith(`${app.configuration.name}/`));
 }
 
 function findCalled(apps: App[], step: Step): { app: App; method: Method } | undefined {
