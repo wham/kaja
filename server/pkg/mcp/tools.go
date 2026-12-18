@@ -33,6 +33,9 @@ const runtimeNote = "Scripts are TypeScript run inside Kaja: top-level await wor
 	"The call is where headers are said, either way round: `Service.Method(request, { headers: { \"Idempotency-Key\": id } })` sends one for that call alone, " +
 	"over the app's own, and `const { response, headers } = await Service.Method(request).withHeaders()` is how the answer's headers are read " +
 	"(lowercase names; awaiting a call without it still hands back the response alone). " +
+	"Where a response carries JSON inside a string, as an MCP tool's text block does, `await Service.Method(request).json()` is that document parsed, " +
+	"and `kaja.code(value)` prints any value as JSON: write no parsing helper and no `JSON.stringify`, and no helper functions over the script at all. " +
+	"A call is already a step on the canvas that opens onto its response, so do not draw a response just to show it. " +
 	"The app's configured headers and credential are sent without a script saying anything, so add one only where the call itself needs it. " +
 	"A request is an `Input<T>` - every field optional - and a field you leave out is sent as its zero value, so write the fields you mean and no others: " +
 	"spelling out the whole shape as `\"\"` and `0` sends those values and buries the ones that carry meaning. " +

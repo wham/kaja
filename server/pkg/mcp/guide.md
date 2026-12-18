@@ -173,6 +173,16 @@ Rules that matter:
   API insists on, a workaround for something that is broken upstream, an ordering
   that matters. Not a header block over the file, not a banner over each section,
   and not a line above a call saying which call it is.
+- **No helpers over the script.** A script opens on its first call, not on a
+  block of types and functions for reading responses. Where an API answers with
+  JSON inside a string, as an MCP tool with no output schema does,
+  `await Tools.ListTeams({}).json()` is the document, so there is no `parse` to
+  write; and `kaja.code(value)` prints any value, so there is no
+  `JSON.stringify` either.
+- **Don't draw a response to show that it came.** Every call is a step on the
+  canvas that opens onto its request and response, so `kaja.code(response)`
+  under a call draws the same thing twice. Draw what the reader is meant to take
+  from it: the rows as a table, the one value in a sentence.
 
 ## A script has no return value
 
@@ -337,6 +347,10 @@ wearing a dialog — so ask before the test, or take the value from `kaja.input`
   ).withHeaders();
   kaja.text(`Opened #${response.number}, ${headers["x-ratelimit-remaining"]} calls left this hour.`);
   ```
+- **`json()` is the document an answer carries in a string**, parsed:
+  `const { issues } = await Tools.ListIssues({ team }).json()`. It is `undefined`
+  for a call that failed and for a tool that answered with `isError`. A response
+  that is typed already has nothing to parse: read its fields.
 - **Server streaming is called like any other method**, and hands back the last
   message; all of them are in the run's log. **Client and bidirectional streaming
   are not supported by Kaja yet** — `list_services` marks such a method, and
@@ -385,7 +399,7 @@ editor itself is checked against, with this workspace's own variable names in it
 What each member is for:
 
 - `kaja.text(text)`, `kaja.code(code, language?)` — draw a line or a snippet on
-  the canvas. A text takes inline Markdown (code, bold, italic, links) and no
+  the canvas, a value that is not a string printed as JSON. A text takes inline Markdown (code, bold, italic, links) and no
   headings, lists or fences.
 - `kaja.table(rows, columns?, options?)` — draw a table: each item turned into a
   row by `columns`, whose keys are the column names. Without rows it hands back a

@@ -104,6 +104,19 @@ export interface Call<T> extends PromiseLike<T> {
    * with, which is usually when they are worth reading.
    */
   withHeaders(): Promise<{ response: T; headers: { [name: string]: string } }>;
+  /**
+   * The JSON document the response carries in a string, parsed. An API with nowhere
+   * to put structure puts it there: an MCP tool that declares no output schema answers
+   * with its result as the text of a content block.
+   *
+   *   const { teams } = await Tools.ListTeams({}).json();
+   *   kaja.table(teams, ["key", "name"]);
+   *
+   * So a script never writes a helper to dig the text out and parse it. A call that
+   * failed, and a tool that answered with \`isError\`, hand back \`undefined\`. A response
+   * that is typed already has no document to read: use its fields.
+   */
+  json(): Promise<any>;
 }
 
 /**
@@ -467,11 +480,13 @@ export declare const kaja: {
    */
   text(text: string): void;
   /**
-   * Put a snippet of code on the run's canvas.
+   * Put a snippet of code on the run's canvas. A value that is not a string is
+   * printed as JSON, so there is no JSON.stringify to write.
    *
    *   kaja.code(query, "sql");
+   *   kaja.code(settings);
    */
-  code(code: string, language?: string): void;
+  code(code: unknown, language?: string): void;
   /**
    * A table cell that runs another script when it is clicked, with the values you
    * give it. The same script, the same parameters and the same grammar as a

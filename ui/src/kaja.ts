@@ -2,6 +2,7 @@ import { IMessageType } from "@protobuf-ts/runtime";
 import { Method, Methods, Service } from "./apps";
 import { APP_OF, RateLimiter, RateLimitOptions, RateLimitState } from "./rateLimit";
 import { parseInteger } from "./ask";
+import { printJson } from "./payloadText";
 import {
   ApproveBlock,
   ApproveGesture,
@@ -24,6 +25,7 @@ import {
   PerfBlock,
 } from "./blocks";
 import { classifyFailure } from "./callFailure";
+import { readJson } from "./callJson";
 import {
   combineSignals,
   describeRequest,
@@ -101,6 +103,11 @@ export class Call<T> implements PromiseLike<T> {
    */
   withHeaders(): Promise<{ response: T; headers: MethodCallHeaders }> {
     return this.start().then((response) => ({ response, headers: this.#readHeaders() }));
+  }
+
+  /** The JSON document the response carries in a string, parsed. */
+  json(): Promise<any> {
+    return this.start().then((response) => readJson(this.label, response));
   }
 
   /** Whether the request has gone out. Approving one that has is too late. */
@@ -873,8 +880,9 @@ export class Kaja {
     this.#onBlockUpdate(this.#newBlock(), block);
   }
 
-  code(code: string, language?: string): void {
-    const block: CodeBlock = { kind: "code", code, language };
+  code(code: unknown, language?: string): void {
+    const block: CodeBlock =
+      typeof code === "string" ? { kind: "code", code, language } : { kind: "code", code: printJson(code), language: language ?? "json" };
     this.#onBlockUpdate(this.#newBlock(), block);
   }
 
