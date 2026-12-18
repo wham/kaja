@@ -8,6 +8,7 @@ import {
   CircleDot,
   Files,
   Gauge,
+  Globe,
   Hand,
   Hash,
   Link,
@@ -15,12 +16,14 @@ import {
   LogIn,
   LucideIcon,
   Plus,
+  Repeat,
   Table2,
   TextCursorInput,
   Timer,
 } from "lucide-react";
 import { App, Method } from "./apps";
-import { callErrorCode, dotClass, formatDuration } from "./callFormat";
+import { appType, getAppType } from "./appTypes";
+import { callErrorCode, formatDuration } from "./callFormat";
 import { BlockProps, BlockView } from "./BlockView";
 import { cn } from "./cn";
 import { PLAIN_TEXT } from "./components/input";
@@ -291,7 +294,9 @@ export function Canvas({ script, reading, onRead, group, fullScreen, note, block
       >
         {note}
         {hasSteps(reading.steps) ? (
-          <StepList steps={reading.steps} context={context} />
+          <div className="flex min-w-0 flex-col gap-2">
+            <StepList steps={reading.steps} context={context} />
+          </div>
         ) : (
           <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
             <span>This script calls no API and draws nothing, so its canvas is empty.</span>
@@ -427,11 +432,12 @@ function placeOf(at: number | undefined, passes: number[]): string {
   return `${at}:${passes.join(",")}`;
 }
 
-function StepList({ steps, context }: { steps: Step[]; context: Context }) {
+// A list inside another step's own row is that step's, so it draws no rail of its own.
+function StepList({ steps, context, inline }: { steps: Step[]; context: Context; inline?: boolean }) {
   return (
     <>
       {steps.map((step, index) => (
-        <StepRow key={`${index}:${step.kind}:${step.title}`} step={step} context={context} />
+        <StepRow key={`${index}:${step.kind}:${step.title}`} step={step} context={context} inline={inline} />
       ))}
     </>
   );
@@ -470,7 +476,7 @@ function madeBy(step: Step, ran: Ran | undefined): Made {
   return { calls: items.filter((item) => item.call), blocks: items.filter((item) => item.block), stopped: items.find(isScriptError) };
 }
 
-function StepRow({ step, context }: { step: Step; context: Context }) {
+function StepRow({ step, context, inline }: { step: Step; context: Context; inline?: boolean }) {
   const { ran } = context;
   const came = ran && reached(step, ran);
   if (context.only === "reached" && came !== true) return null;
@@ -486,7 +492,7 @@ function StepRow({ step, context }: { step: Step; context: Context }) {
       case "fetch":
         return <CallRow step={step} calls={made.calls} context={context} dim={came === false} />;
       case "pages":
-        return step.children?.length ? <StepList steps={step.children} context={context} /> : <VerbLine verb="pages" name="Pages" />;
+        return step.children?.length ? <StepList steps={step.children} context={context} inline /> : <VerbLine verb="pages" name="Pages" />;
       case "run":
         return (
           <VerbLine verb="run" name="Link">
@@ -505,13 +511,53 @@ function StepRow({ step, context }: { step: Step; context: Context }) {
     <div
       data-step={step.kind}
       data-text={isText || undefined}
-      className={cn("flex min-w-0 flex-col gap-2", isText && "mb-1 mt-[18px] first:mt-0 [[data-text]+&]:mt-0")}
+      className={cn("flex min-w-0 flex-col gap-2", isText ? "mb-1 mt-[18px] first:mt-0 [[data-text]+&]:mt-0" : !inline && RAIL)}
     >
       {body()}
       {made.stopped && <Stopped item={made.stopped} onShowCode={() => context.onShowCode(step.from)} />}
     </div>
   );
 }
+
+// The hairline from a step's mark to the next one's, which a text breaks.
+const RAIL =
+  "relative before:absolute before:-bottom-2 before:left-[10px] before:top-3 before:w-px before:bg-border last:before:hidden has-[+[data-text]]:before:hidden";
+
+const TONES = {
+  idle: "border-foreground/15 text-muted-foreground",
+  success: "border-emerald-500/50 from-emerald-500/10 to-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  error: "border-destructive/50 from-destructive/10 to-destructive/10 text-destructive",
+  waiting: "border-amber-500/50 from-amber-500/10 to-amber-500/10 text-amber-600 dark:text-amber-400",
+};
+
+type Tone = keyof typeof TONES;
+
+/** A step's mark on the rail, in the colour of how it went. One with no icon is a dot. */
+function Node({ icon: Icon, tone = "idle", busy, low }: { icon?: LucideIcon; tone?: Tone; busy?: boolean; low?: boolean }) {
+  return (
+    <span aria-hidden className={cn("relative flex h-[22px] w-[21px] shrink-0 items-center justify-center max-sm:h-7", low && "mt-1.5")}>
+      {busy || Icon ? (
+        <span className={cn("flex size-[21px] items-center justify-center rounded-full border bg-background bg-linear-to-b", TONES[tone])}>
+          {busy ? <Spinner className="size-3 shrink-0" /> : Icon && <Icon className="size-3 shrink-0" strokeWidth={1.75} />}
+        </span>
+      ) : (
+        <span className="size-[7px] rounded-full border border-foreground/25 bg-background" />
+      )}
+    </span>
+  );
+}
+
+function Railed({ node, children }: { node: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <div className="grid min-w-0 grid-cols-[21px_minmax(0,1fr)] items-start gap-x-3 max-sm:gap-x-2.5">
+      {node}
+      <div className="flex min-w-0 flex-col gap-2">{children}</div>
+    </div>
+  );
+}
+
+// Where a step's own row starts, for what stands under it.
+const UNDER_NODE = "ml-[33px] max-sm:ml-[31px]";
 
 function Parts({ step, context, sent }: { step: Step; context: Context; sent?: unknown }) {
   return (
@@ -528,7 +574,7 @@ function Stopped({ item, onShowCode }: { item: ConsoleItem; onShowCode: () => vo
     <div
       data-testid="step-stopped"
       data-item={item.id}
-      className="flex flex-col gap-1 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-[13px] leading-5"
+      className={cn("flex flex-col gap-1 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-[13px] leading-5", UNDER_NODE)}
     >
       <span className="font-medium text-destructive">The script stopped here.</span>
       <span className="break-words font-mono text-xs leading-5 text-foreground">{item.logs?.map((log) => log.message).join("\n")}</span>
@@ -548,7 +594,7 @@ function CodeRow({ step, context }: { step: Step; context: Context }) {
   const open = context.opened.has(source);
   const named = step.parts.map((part) => part.text).join(" ");
   return (
-    <>
+    <Railed node={<Node />}>
       <button
         type="button"
         aria-expanded={open}
@@ -570,38 +616,39 @@ function CodeRow({ step, context }: { step: Step; context: Context }) {
           </button>
         </div>
       )}
-    </>
+    </Railed>
   );
 }
 
-const NESTED = "flex min-w-0 flex-col gap-2 border-l border-border pl-4 max-sm:pl-3";
+const NESTED = "flex min-w-0 flex-col gap-2 pl-[33px] max-sm:pl-4";
 
 function GroupRow({ step, context, came }: { step: Step; context: Context; came: boolean | undefined }) {
   const { ran } = context;
   const children = step.children ?? [];
   const mark = ran && step.at !== undefined ? ran.marks.byOffset.get(step.at) : undefined;
-  if (step.title === "At once") return <StepList steps={children} context={context} />;
+  if (step.title === "At once") return <StepList steps={children} context={context} inline />;
   if (ran && mark !== undefined && ran.group.run.steps!.passes[mark] !== undefined) return <LoopRow step={step} loop={mark} context={{ ...context, ran }} />;
 
   const key = `${step.from}:${step.title}`;
   // A branch nothing went into is said in a line, and is still there to be read.
   const folded = came === false && ran?.group.running === false && !context.opened.has(key);
-  const name = <GroupName step={step} />;
   return (
     <>
       {came === false && ran?.group.running === false ? (
-        <button
-          type="button"
-          aria-expanded={!folded}
-          onClick={() => context.toggle(key)}
-          className="flex max-w-full items-center gap-1.5 self-start rounded opacity-60 outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1"
-        >
-          {folded ? <ChevronRight className="size-3 shrink-0" /> : <ChevronDown className="size-3 shrink-0" />}
-          {name}
-          <span className="shrink-0 text-xs text-muted-foreground">not reached</span>
-        </button>
+        <GroupName step={step}>
+          <button
+            type="button"
+            aria-expanded={!folded}
+            onClick={() => context.toggle(key)}
+            className="flex max-w-full items-center gap-1.5 self-start rounded opacity-60 outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1"
+          >
+            {folded ? <ChevronRight className="size-3 shrink-0" /> : <ChevronDown className="size-3 shrink-0" />}
+            <GroupLabel step={step} />
+            <span className="shrink-0 text-xs text-muted-foreground">not reached</span>
+          </button>
+        </GroupName>
       ) : (
-        name
+        <GroupName step={step} />
       )}
       {!folded && (
         <div className={NESTED}>
@@ -612,12 +659,16 @@ function GroupRow({ step, context, came }: { step: Step; context: Context; came:
   );
 }
 
-function GroupName({ step }: { step: Step }) {
+function GroupLabel({ step }: { step: Step }) {
   return (
-    <span className="min-w-0 truncate text-xs leading-5 text-muted-foreground max-sm:text-[13px]">
+    <span className="min-w-0 truncate text-xs leading-[22px] text-muted-foreground max-sm:text-[13px] max-sm:leading-7">
       {step.title} <span className="font-mono">{step.parts.map((part) => part.text).join(" ")}</span>
     </span>
   );
+}
+
+function GroupName({ step, children }: { step: Step; children?: React.ReactNode }) {
+  return <Railed node={<Node icon={step.at === undefined ? undefined : Repeat} />}>{children ?? <GroupLabel step={step} />}</Railed>;
 }
 
 /**
@@ -684,12 +735,10 @@ function LoopRow({ step, loop, context }: { step: Step; loop: number; context: C
 const LINK =
   "self-start text-xs text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5 max-sm:text-[13px]";
 
-function Square({ color }: { color: string }) {
-  return <span aria-hidden className="mt-[6px] size-2.5 shrink-0 rounded-[3px] max-sm:mt-[9px]" style={{ backgroundColor: color }} />;
-}
-
 function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem[]; context: Context; dim: boolean }) {
-  const method = step.kind === "call" ? findMethod(context.apps, step) : undefined;
+  const called = step.kind === "call" ? findCalled(context.apps, step) : undefined;
+  const method = called?.method;
+  const icon = step.kind === "fetch" ? Globe : called && getAppType(appType(called.app.configuration))?.icon;
   const verb = step.kind === "fetch" ? step.method : method?.http?.split(" ")[0]?.toUpperCase();
   const writes = step.kind === "fetch" ? verb !== "GET" && verb !== "HEAD" : method !== undefined && methodTag(method) === "write";
 
@@ -699,9 +748,11 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
   const open = shown !== undefined && context.isOpen(shown, context.stepped);
   const sent = shown?.call && !shown.call.http ? shown.call.input : undefined;
   const adds = step.kind === "call" && step.at !== undefined && context.listsFields.has(step.at);
+  const status = shown === undefined ? undefined : calls.length === 1 ? itemStatus(shown) : worstStatus(calls);
+  const busy = status === "pending" || status === "streaming";
 
   return (
-    <>
+    <Railed node={<Node icon={icon ?? Globe} tone={status === "success" || status === "error" ? status : "idle"} busy={busy} />}>
       <div
         data-item={shown?.id}
         className={cn(
@@ -710,7 +761,6 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
           dim && "opacity-50",
         )}
       >
-        <Square color="var(--code-type)" />
         <span
           className={cn(
             "flex min-w-0 shrink-0 items-center gap-1.5 truncate font-mono text-[13px] leading-[22px] @max-[520px]/canvas:shrink max-sm:shrink max-sm:text-[14px] max-sm:leading-7",
@@ -727,8 +777,7 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
         <div
           className={cn(
             "flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 py-px",
-            step.parts.length > 0 &&
-              "@max-[520px]/canvas:order-last @max-[520px]/canvas:basis-full @max-[520px]/canvas:pl-5 max-sm:order-last max-sm:basis-full max-sm:pl-5",
+            step.parts.length > 0 && "@max-[520px]/canvas:order-last @max-[520px]/canvas:basis-full max-sm:order-last max-sm:basis-full",
           )}
         >
           <Parts step={step} context={context} sent={sent} />
@@ -753,7 +802,7 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
           />
         </div>
       )}
-    </>
+    </Railed>
   );
 }
 
@@ -776,7 +825,6 @@ function CallStepper({ calls, shown, onShow }: { calls: ConsoleItem[]; shown: Co
 
 /** How the step's calls went, and what opens the one shown. */
 function Verdict({ items, shown, open, onToggle }: { items: ConsoleItem[]; shown: ConsoleItem; open: boolean; onToggle: () => void }) {
-  const status = items.length === 1 ? itemStatus(shown) : worstStatus(items);
   const failed = items.length > 1 ? items.filter((item) => itemStatus(item) === "error").length : 0;
   const call = shown.call!;
   const said = items.length > 1 ? `${items.length.toLocaleString()} calls` : call.error !== undefined ? callErrorCode(call) : undefined;
@@ -800,7 +848,6 @@ function Verdict({ items, shown, open, onToggle }: { items: ConsoleItem[]; shown
           {took}
         </span>
       )}
-      {status === "pending" ? <Spinner className="size-3 shrink-0" /> : <span className={cn("size-1.5 shrink-0 rounded-full", dotClass(status))} />}
       {said && <span className={cn(items.length === 1 && call.error !== undefined && "text-destructive")}>{said}</span>}
       {failed > 0 && <span className="text-destructive">{failed.toLocaleString()} failed</span>}
       {open ? <ChevronDown className="size-3 shrink-0" /> : <ChevronRight className="size-3 shrink-0" />}
@@ -808,8 +855,11 @@ function Verdict({ items, shown, open, onToggle }: { items: ConsoleItem[]; shown
   );
 }
 
-function Drawn({ item, context }: { item: ConsoleItem; context: Context }) {
-  return (
+const KIND_ICONS: Record<string, LucideIcon> = { code: Braces, table: Table2, ask: CircleDot, approve: Hand, perf: Gauge, limit: Timer };
+
+function Drawn({ item, context, verb }: { item: ConsoleItem; context: Context; verb?: string }) {
+  const block = item.block!;
+  const drawn = (
     <div
       data-item={item.id}
       className={cn(
@@ -826,14 +876,17 @@ function Drawn({ item, context }: { item: ConsoleItem; context: Context }) {
       )}
     </div>
   );
+  if (block.kind === "text") return drawn;
+  const waiting = context.ran?.group.awaiting?.id === item.id;
+  return <Railed node={<Node icon={(verb && VERB_ICONS[verb]) || KIND_ICONS[block.kind] || Braces} tone={waiting ? "waiting" : "idle"} low />}>{drawn}</Railed>;
 }
 
-const TEXT = "max-w-[72ch] whitespace-pre-wrap break-words font-sans text-[14.5px] leading-[22px] text-foreground/85 max-sm:text-base max-sm:leading-6";
+const TEXT = "max-w-[72ch] whitespace-pre-wrap break-words font-sans text-sm leading-[21px] text-muted-foreground max-sm:text-[15px] max-sm:leading-[22px]";
 
 /** A step that draws: what it drew once it has, and what it will draw until then. */
 function DrawnStep({ step, blocks, context, dim }: { step: Step; blocks: ConsoleItem[]; context: Context; dim: boolean }) {
-  const under = step.children && step.children.length > 0 && <StepList steps={step.children} context={context} />;
-  const drawn = blocks.map((item) => <Drawn key={item.id} item={item} context={context} />);
+  const under = step.children && step.children.length > 0 && <StepList steps={step.children} context={context} inline={step.kind !== "perfTest"} />;
+  const drawn = blocks.map((item) => <Drawn key={item.id} item={item} context={context} verb={step.verb} />);
   if (step.kind === "perfTest") {
     return (
       <>
@@ -878,18 +931,16 @@ const VERB_ICONS: Record<string, LucideIcon> = {
   input: LogIn,
 };
 
-/** A `kaja` verb in one line, its mark in the column the calls keep their squares in. */
+/** A `kaja` verb in one line, its mark on the rail the calls keep theirs on. */
 function VerbLine({ verb, name, children }: { verb: string; name: React.ReactNode; children?: React.ReactNode }) {
-  const Icon = VERB_ICONS[verb];
   return (
-    <div className="flex min-w-0 items-start gap-2 max-sm:text-[15px]" data-verb={verb}>
-      <span className="-ml-0.5 flex h-[22px] w-3.5 shrink-0 items-center text-muted-foreground max-sm:h-6">
-        {Icon && <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />}
-      </span>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 text-xs leading-[22px] text-muted-foreground max-sm:text-[13px] max-sm:leading-6">
-        <span className="text-[13px] text-foreground max-sm:text-[15px]">{name}</span>
-        {children}
-      </div>
+    <div className="max-sm:text-[15px]" data-verb={verb}>
+      <Railed node={<Node icon={VERB_ICONS[verb] ?? Braces} />}>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 text-xs leading-[22px] text-muted-foreground max-sm:text-[13px] max-sm:leading-7">
+          <span className="text-[13px] text-foreground max-sm:text-[15px]">{name}</span>
+          {children}
+        </div>
+      </Railed>
     </div>
   );
 }
@@ -1325,12 +1376,12 @@ function ValueField({ label, control, onDone }: { label: string; control: TextCo
   );
 }
 
-function findMethod(apps: App[], step: Step): Method | undefined {
+function findCalled(apps: App[], step: Step): { app: App; method: Method } | undefined {
   const named = apps.filter((app) => step.module === app.configuration.name || step.module?.startsWith(`${app.configuration.name}/`));
   for (const app of named.length > 0 ? named : apps) {
     const service = app.services.find((candidate) => candidate.name === step.service);
     const method = service?.methods.find((candidate) => candidate.name.toLowerCase() === step.method?.toLowerCase());
-    if (method) return method;
+    if (method) return { app, method };
   }
   return undefined;
 }
