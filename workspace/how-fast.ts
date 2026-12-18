@@ -9,9 +9,6 @@ const report = await kaja.perfTest(({ iteration }) => HelloService.SayHello({ gr
   warmup: 10,
 });
 
+// A p99 over the budget fails the run.
 const p99 = Math.round(report.latency.p99 ?? 0);
-kaja.text(
-  p99 <= budgetMs
-    ? `p99 ${p99} ms, inside the ${budgetMs} ms budget, over ${report.requests} calls to grpcb.in.`
-    : `p99 ${p99} ms, over the ${budgetMs} ms budget, across ${report.requests} calls to grpcb.in.`,
-);
+if (p99 > budgetMs) throw new Error(`p99 ${p99} ms, over the ${budgetMs} ms budget, across ${report.requests} calls to grpcb.in.`);

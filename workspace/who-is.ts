@@ -5,13 +5,13 @@ const username = (kaja.input.user || (await kaja.askStr("Which GitHub user?"))).
 
 const [person, repos] = await Promise.all([Users.GetByUsername({ username }), Repos.ListForUser({ username, sort: "pushed", direction: "desc", perPage: 30 })]);
 
-kaja.text(
-  [
-    `${person.name || person.login}${person.location ? `, ${person.location}` : ""}.`,
-    `${person.followers.toLocaleString()} followers, ${person.publicRepos.toLocaleString()} public repositories, on GitHub since ${new Date(person.createdAt).getFullYear()}.`,
-    person.bio ?? "",
-  ].join(" "),
-);
+kaja.table([person], (who) => ({
+  name: who.name || who.login,
+  location: who.location ?? "",
+  followers: who.followers,
+  repos: who.publicRepos,
+  since: who.createdAt,
+}));
 
 kaja.table(
   repos.items.filter((repository) => !repository.fork),

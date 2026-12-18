@@ -8,9 +8,7 @@ const CODE = /(`+)(?!`)([^\n]*?[^`\n])\1(?!`)/y;
 const STRONG = /\*\*(?!\s)([^\n]*?[^\s])\*\*(?!\*)/y;
 const EM = /\*(?![\s*])((?:[^*\n]|\*\*[^*\n]+\*\*)*(?:[^\s*]|\*\*[^*\n]+\*\*))\*(?![\w*])/y;
 const EM_UNDERSCORE = /_(?![\s_])([^\n]*?[^\s_])_(?!\w)/y;
-// The target may be one private-use character, which is how the steps stand an expression
-// in for a value before a run.
-const LINK = /\[((?:[^[\]\n]|\[[^[\]\n]*\])+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+|[\uE000-\uF8FF])\)/y;
+const LINK = /\[((?:[^[\]\n]|\[[^[\]\n]*\])+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/y;
 
 /**
  * Reads the inline half of Markdown. Text often carries values an API sent, so a mark counts
@@ -71,4 +69,39 @@ export function parseInline(source: string): Inline[] {
 export function plainText(source: string): string {
   const flatten = (nodes: Inline[]): string => nodes.map((node) => ("text" in node ? node.text : flatten(node.children))).join("");
   return flatten(parseInline(source));
+}
+
+export type Paragraph = { kind: "prose"; text: string } | { kind: "fence"; language?: string; code: string };
+
+/**
+ * Reads lines as paragraphs of inline Markdown and fenced code blocks, which is all a caption
+ * draws. Lines of prose run on into one paragraph and a blank line ends it; a fence left open
+ * runs to the end.
+ */
+export function parseParagraphs(source: string): Paragraph[] {
+  const paragraphs: Paragraph[] = [];
+  let prose: string[] = [];
+  let fence: { marker: string; language?: string; lines: string[] } | undefined;
+  const flush = () => {
+    if (prose.length > 0) paragraphs.push({ kind: "prose", text: prose.join(" ") });
+    prose = [];
+  };
+  for (const line of source.split("\n")) {
+    if (fence) {
+      if (line.trim().startsWith(fence.marker) && line.trim().replace(/`+|~+/, "") === "") {
+        paragraphs.push({ kind: "fence", language: fence.language, code: fence.lines.join("\n") });
+        fence = undefined;
+      } else fence.lines.push(line);
+      continue;
+    }
+    const opens = /^\s*(`{3,}|~{3,})\s*([\w+#.-]*)\s*$/.exec(line);
+    if (opens) {
+      flush();
+      fence = { marker: opens[1], language: opens[2] || undefined, lines: [] };
+    } else if (line.trim() === "") flush();
+    else prose.push(line.trim());
+  }
+  flush();
+  if (fence) paragraphs.push({ kind: "fence", language: fence.language, code: fence.lines.join("\n") });
+  return paragraphs;
 }

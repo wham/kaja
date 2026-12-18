@@ -13,7 +13,7 @@ describe("scriptShape", () => {
   });
 
   it("is a table where the script draws one", () => {
-    expect(scriptShape(`import { kaja } from "kaja";\nkaja.text("hi");\nkaja.table([], (row) => row);\n`)?.kind).toBe("table");
+    expect(scriptShape(`import { kaja } from "kaja";\nkaja.code("hi");\nkaja.table([], (row) => row);\n`)?.kind).toBe("table");
   });
 
   it("is a load test before anything it also draws", () => {

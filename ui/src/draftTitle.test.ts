@@ -156,12 +156,12 @@ describe("scripts that draw", () => {
   // kaja is imported like a service and called like one, but `kaja.table(...)`
   // is the script drawing rather than a call it made.
   it("is not named after the canvas verbs", () => {
-    const code = `import { kaja } from "kaja";\nkaja.text("hello");\nkaja.table({ title: "Repositories" });\nkaja.code("SELECT 1", "sql");`;
+    const code = `import { kaja } from "kaja";\nkaja.code("hello");\nkaja.table({ title: "Repositories" });\nkaja.code("SELECT 1", "sql");`;
     expect(deriveDraftTitle(code)).toBeUndefined();
   });
 
   it("still names the call a drawing script makes", () => {
-    const code = `import { kaja } from "kaja";\nimport { Repos } from "github/service";\nkaja.text("listing");\nawait Repos.ListForUser({});`;
+    const code = `import { kaja } from "kaja";\nimport { Repos } from "github/service";\nkaja.code("listing");\nawait Repos.ListForUser({});`;
     expect(deriveDraftTitle(code)).toBe("ListForUser");
   });
 

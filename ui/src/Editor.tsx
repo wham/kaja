@@ -251,7 +251,7 @@ function kajaImportCompletion(buffer: TextBuffer) {
           label: "kaja",
           type: "variable",
           detail: 'import from "kaja"',
-          info: "The Kaja runtime object (kaja.table, kaja.text, kaja.askStr, kaja.variables, kaja.value).",
+          info: "The Kaja runtime object (kaja.table, kaja.code, kaja.askStr, kaja.variables, kaja.value).",
           boost: 99,
           apply: (view, _completion, from, to) => {
             view.dispatch({

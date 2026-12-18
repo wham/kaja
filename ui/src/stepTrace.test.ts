@@ -58,10 +58,10 @@ describe("a run's marks", () => {
 
   it("names the block a verb drew, whatever its arguments went and did first", async () => {
     const { run, blocks, calls } = trace();
-    const result = await run(`kaja.text("a");\nkaja.table((await Things.List({})).items, (item) => ({ item }));\nawait kaja.askStr("Sure?");`);
+    const result = await run(`kaja.code("a");\nkaja.table((await Things.List({})).items, (item) => ({ item }));\nawait kaja.askStr("Sure?");`);
     expect(result.error).toBeUndefined();
     expect(blocks.map(({ block, at }) => [block.kind, at?.mark])).toEqual([
-      ["text", 0],
+      ["code", 0],
       ["table", 1],
       ["ask", 3],
     ]);
@@ -85,7 +85,7 @@ describe("a run's marks", () => {
 
   it("says the last step it came to, which a verb is before its arguments are read", async () => {
     const { run, steps } = trace();
-    const result = await run(`kaja.text("a");\nconst nothing: any = undefined;\nkaja.text(nothing.name);\nkaja.text("b");`);
+    const result = await run(`kaja.code("a");\nconst nothing: any = undefined;\nkaja.code(nothing.name);\nkaja.code("b");`);
     expect(result.error).toBeDefined();
     expect(steps()?.last).toEqual({ mark: 1 });
   });
@@ -100,19 +100,19 @@ describe("a run's marks", () => {
 describe("readMarks", () => {
   it("keeps its shape through an edit to a value, and loses it to an edit to a step", () => {
     const shape = (code: string) => readMarks(HEAD + code)?.shape;
-    const written = `for (const id of [1]) {\n  await Things.Get({ id, name: "a" });\n}\nkaja.text("done");`;
+    const written = `for (const id of [1]) {\n  await Things.Get({ id, name: "a" });\n}\nkaja.code("done");`;
     expect(shape(written.replace('"a"', '"b"').replace("[1]", "[1, 2, 3]"))).toBe(shape(written));
     expect(shape(written.replace("Things.Get", "Things.List"))).not.toBe(shape(written));
-    expect(shape(written.replace('kaja.text("done");', ""))).not.toBe(shape(written));
+    expect(shape(written.replace('kaja.code("done");', ""))).not.toBe(shape(written));
   });
 
   it("wraps a call whole, a verb at its receiver and a loop at the top of its body", () => {
-    const code = `for (const id of [1]) {await Things.Get({ id });}\nkaja.text("done");`;
+    const code = `for (const id of [1]) {await Things.Get({ id });}\nkaja.code("done");`;
     expect(
       traced(
         code,
         readMarks(HEAD + code)!.list.map((mark) => ({ ...mark, wrap: [mark.wrap[0] - HEAD.length, mark.wrap[1] - HEAD.length] })),
       ),
-    ).toBe(`for (const id of [1]) {__kajaStep(0);await __kajaStep(1,Things.Get({ id }));}\n__kajaStep(2,kaja).text("done");`);
+    ).toBe(`for (const id of [1]) {__kajaStep(0);await __kajaStep(1,Things.Get({ id }));}\n__kajaStep(2,kaja).code("done");`);
   });
 });

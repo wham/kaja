@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { Inline, parseInline, plainText } from "./inlineMarkdown";
+import { Inline, parseInline, parseParagraphs, plainText } from "./inlineMarkdown";
 
 function marked(source: string): string {
   const write = (nodes: Inline[]): string =>
@@ -69,5 +69,26 @@ describe("parseInline", () => {
 describe("plainText", () => {
   it("drops the marks and keeps the words", () => {
     expect(plainText("**Done**: `3` of [5](https://example.com)")).toBe("Done: 3 of 5");
+  });
+});
+
+describe("parseParagraphs", () => {
+  it("runs lines on into a paragraph and breaks at a blank line", () => {
+    expect(parseParagraphs("Read the **repo**\nand its pulls.\n\nThen count.")).toEqual([
+      { kind: "prose", text: "Read the **repo** and its pulls." },
+      { kind: "prose", text: "Then count." },
+    ]);
+  });
+
+  it("keeps a fence's lines as they were written", () => {
+    expect(parseParagraphs("Run it as\n```sh\nkaja://run/x?id=1\n  indented\n```\nand wait.")).toEqual([
+      { kind: "prose", text: "Run it as" },
+      { kind: "fence", language: "sh", code: "kaja://run/x?id=1\n  indented" },
+      { kind: "prose", text: "and wait." },
+    ]);
+  });
+
+  it("runs a fence left open to the end", () => {
+    expect(parseParagraphs("```\na\nb")).toEqual([{ kind: "fence", code: "a\nb" }]);
   });
 });

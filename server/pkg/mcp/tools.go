@@ -17,7 +17,7 @@ const runtimeNote = "Scripts are TypeScript run inside Kaja: top-level await wor
 	"A script is a body of statements, not a function: it has NO return value, and a top-level `return` is an error the app refuses to run. " +
 	"A run reports the script's type errors, checked against the same declarations describe_method prints: a script is transpiled rather than compiled, " +
 	"so a type error does not stop a run - but it is red in the file the person whose Kaja this is opens. " +
-	"It draws what it produced instead: `kaja.text(...)`, `kaja.code(...)` and `kaja.table(rows, (item) => ({ column: item.field }))` draw on the run's canvas, " +
+	"It draws what it produced instead: `kaja.table(rows, (item) => ({ column: item.field }))` and `kaja.code(value)` draw on the run's canvas, " +
 	"which is the output the person who opens the script sees, and is how a script renders a table (never build one out of Markdown). " +
 	"`console.log(...)` writes the log back to you - use it to probe while you work, and leave it out of a script " +
 	"you keep; every call's request and response is reported to you without it. Every level is recorded as itself (debug/log/info/warn/error), " +
@@ -60,7 +60,8 @@ const writtenNote = "A file is saved as given - nothing checks it on the way to 
 // methods and its declarations state their own fields, so the comments an agent
 // writes are mostly a second copy of the code beside it.
 const commentsNote = "A // line directly over a statement, with no blank line between, is drawn on the canvas as that step's caption, " +
-	"so fixed explanatory text is a comment there and never kaja.text, which is for what the run computed. " +
+	"and captions are the only prose a script draws - there is no kaja.text. A caption is Markdown: `code`, **bold**, *italic*, [links](https://...), " +
+	"an empty // line between paragraphs, and a fenced block between two // ``` lines. What the run computed is a kaja.table (its title can carry values) or kaja.code(value). " +
 	"Caption what a stretch of steps is for rather than which call it is, and otherwise comment only what the code cannot say - " +
 	"a magic value the API insists on, a workaround, an ordering that matters. No header block over the file."
 
