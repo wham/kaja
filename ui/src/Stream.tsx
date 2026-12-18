@@ -1,4 +1,5 @@
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Braces, Globe, OctagonX } from "lucide-react";
+import { KIND_ICONS, Node } from "./railNode";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { freshReveal, Reveal, REVEAL_LIT_MS } from "./consoles";
 import { BlockProps, BlockView } from "./BlockView";
@@ -9,7 +10,7 @@ import { PHONE_QUERY } from "./phone";
 import { useAnswerFollow } from "./useAnswerFollow";
 import { useMediaQuery } from "./useMediaQuery";
 import { CellRef, TableView } from "./tableView";
-import { ConsoleItem, FailureNotice, isScriptError, itemStatus, printedLevel, RunGroup, StreamEntry } from "./runs";
+import { ConsoleItem, FailureNotice, isScriptError, itemStatus, printedLevel, RunGroup, StreamEntry, worstStatus } from "./runs";
 import { CallPayloadBox, CallPayloadProps, CallRow, LogRow } from "./RunLog";
 import { callDurationMs, callLabel } from "./kaja";
 import { Log, LogLevel } from "./server/api";
@@ -66,14 +67,19 @@ function pieces(entries: StreamEntry[]): Piece[] {
   return list;
 }
 
-// The colour of the step that made it, so a row here and its step read as one thing.
-function markColor(item: ConsoleItem): string {
-  if (item.block?.kind === "ask" || item.block?.kind === "approve") return "var(--code-number)";
-  return item.block ? "var(--code-string)" : "var(--muted-foreground)";
+// The step canvas's rail, so a run read in the order it ran wears the same marks.
+const RAIL =
+  "relative grid grid-cols-[21px_minmax(0,1fr)] items-start gap-x-3 before:absolute before:-bottom-4 before:left-[10px] before:top-3 before:w-px before:bg-border last:before:hidden has-[+[data-text]]:before:hidden max-sm:gap-x-2.5";
+
+function itemNode(item: ConsoleItem, waiting: boolean) {
+  if (isScriptError(item)) return <Node icon={OctagonX} tone="error" />;
+  if (!item.block) return <Node />;
+  return <Node icon={KIND_ICONS[item.block.kind] ?? Braces} tone={waiting ? "waiting" : "idle"} low />;
 }
 
-function Mark({ color, className }: { color: string; className?: string }) {
-  return <span aria-hidden className={cn("size-2.5 shrink-0 rounded-[3px]", className)} style={{ backgroundColor: color }} />;
+function CallsNode({ rows }: { rows: StreamEntry[] }) {
+  const status = worstStatus(rows.flatMap((row) => ("item" in row && row.item.call ? [row.item] : [])));
+  return <Node icon={Globe} tone={status === "success" || status === "error" ? status : "idle"} busy={status === "pending" || status === "streaming"} />;
 }
 
 /**
@@ -198,9 +204,11 @@ export function Stream({
     >
       {pieces(shown).map((piece) =>
         "rows" in piece ? (
-          <div key={"folded" in piece.rows[0] ? piece.rows[0].first.id : piece.rows[0].item.id} className="flex shrink-0 items-start gap-2.5">
-            {!fullScreen && <Mark color="var(--code-type)" className="mt-[7px] max-sm:mt-[23px]" />}
-            <div data-testid="canvas-calls" className="min-w-0 flex-1 overflow-hidden rounded-md border border-border bg-card">
+          <div key={"folded" in piece.rows[0] ? piece.rows[0].first.id : piece.rows[0].item.id} className={cn("shrink-0", RAIL)}>
+            <span className="max-sm:mt-2">
+              <CallsNode rows={piece.rows} />
+            </span>
+            <div data-testid="canvas-calls" className="min-w-0 overflow-hidden rounded-md border border-border bg-card">
               {piece.rows.map((row) =>
                 "folded" in row ? (
                   <button
@@ -255,8 +263,13 @@ export function Stream({
         ) : (
           // Blocks keep their full height and the canvas scrolls. Without this a long table
           // is squeezed to a couple of rows to make the run fit.
-          <div key={piece.item.id} data-item={piece.item.id} className="flex shrink-0 items-start gap-2.5">
-            {!fullScreen && <Mark color={markColor(piece.item)} className="mt-1" />}
+          <div
+            key={piece.item.id}
+            data-item={piece.item.id}
+            data-text={piece.item.block?.kind === "text" || undefined}
+            className={cn("shrink-0", piece.item.block?.kind === "text" ? "flex" : RAIL)}
+          >
+            {piece.item.block?.kind !== "text" && itemNode(piece.item, group.awaiting?.id === piece.item.id)}
             <div
               className={cn(
                 "min-w-0 flex-1 rounded-lg outline outline-1 outline-offset-4 transition-[outline-color] duration-500",
@@ -269,12 +282,14 @@ export function Stream({
         ),
       )}
       {unreported.map((failure) => (
-        <div key={failure.itemId} className="shrink-0">
+        <div key={failure.itemId} className={cn("shrink-0", RAIL)}>
+          <Node icon={Globe} tone="error" />
           <Stream.Failure failure={failure} onOpen={() => onSelectCall(failure.itemId)} />
         </div>
       ))}
       {crashes.map((item) => (
-        <div key={item.id} className="shrink-0">
+        <div key={item.id} className={cn("shrink-0", RAIL)}>
+          {itemNode(item, false)}
           {entry(item)}
         </div>
       ))}

@@ -27,7 +27,7 @@ import { BlockProps, BlockView } from "./BlockView";
 import { cn } from "./cn";
 import { PLAIN_TEXT } from "./components/input";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/dropdown-menu";
-import { Spinner } from "./components/spinner";
+import { KIND_ICONS, Node } from "./railNode";
 import { freshReveal, Reveal, REVEAL_LIT_MS } from "./consoles";
 import { InlineText } from "./InlineText";
 import { callDurationMs } from "./kaja";
@@ -522,30 +522,6 @@ function StepRow({ step, context, inline }: { step: Step; context: Context; inli
 const RAIL =
   "relative before:absolute before:-bottom-2 before:left-[10px] before:top-3 before:w-px before:bg-border last:before:hidden has-[+[data-text]]:before:hidden";
 
-const TONES = {
-  idle: "border-foreground/15 text-muted-foreground",
-  success: "border-emerald-500/50 from-emerald-500/10 to-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  error: "border-destructive/50 from-destructive/10 to-destructive/10 text-destructive",
-  waiting: "border-amber-500/50 from-amber-500/10 to-amber-500/10 text-amber-600 dark:text-amber-400",
-};
-
-type Tone = keyof typeof TONES;
-
-/** A step's mark on the rail, in the colour of how it went. One with no icon is a dot. */
-function Node({ icon: Icon, tone = "idle", busy, low }: { icon?: LucideIcon; tone?: Tone; busy?: boolean; low?: boolean }) {
-  return (
-    <span aria-hidden className={cn("relative flex h-[22px] w-[21px] shrink-0 items-center justify-center max-sm:h-7", low && "mt-1.5")}>
-      {busy || Icon ? (
-        <span className={cn("flex size-[21px] items-center justify-center rounded-full border bg-background bg-linear-to-b", TONES[tone])}>
-          {busy ? <Spinner className="size-3 shrink-0" /> : Icon && <Icon className="size-3 shrink-0" strokeWidth={1.75} />}
-        </span>
-      ) : (
-        <span className="size-[7px] rounded-full border border-foreground/25 bg-background" />
-      )}
-    </span>
-  );
-}
-
 function Railed({ node, children }: { node: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="grid min-w-0 grid-cols-[21px_minmax(0,1fr)] items-start gap-x-3 max-sm:gap-x-2.5">
@@ -851,8 +827,6 @@ function Verdict({ items, shown, open, onToggle }: { items: ConsoleItem[]; shown
     </button>
   );
 }
-
-const KIND_ICONS: Record<string, LucideIcon> = { code: Braces, table: Table2, ask: CircleDot, approve: Hand, perf: Gauge, limit: Timer };
 
 function Drawn({ item, context, verb }: { item: ConsoleItem; context: Context; verb?: string }) {
   const block = item.block!;
