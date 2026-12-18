@@ -1,4 +1,4 @@
-import { AppWindow, ArrowDown, Check, ChevronLeft, ChevronRight, CodeXml, Copy, CornerUpLeft } from "lucide-react";
+import { AppWindow, ArrowDown, Check, ChevronLeft, ChevronRight, CodeXml, Copy } from "lucide-react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { barFraction, callErrorCode, dotClass, exchangeStatus, formatBytes, formatDuration, payloadBytes, statusClass, StatusTone } from "./callFormat";
 import { formatClockTime, formatElapsed } from "./callTime";
@@ -80,8 +80,6 @@ export interface RunLogProps {
   onToggleString: (key: string) => void;
   onShowLogs: () => void;
   onGoToCanvas?: () => void;
-  // Absent where the picked row has no step, or the canvas stands beside the log.
-  onShowOnCanvas?: () => void;
   // A call walked into on a phone, held above the log because what is over it makes way.
   opened: boolean;
   onOpenedChange: (opened: boolean) => void;
@@ -117,7 +115,6 @@ export const RunLog = memo(function RunLog({
   onToggleString,
   onShowLogs,
   onGoToCanvas,
-  onShowOnCanvas,
   opened,
   onOpenedChange: setOpened,
   onRevealVariable,
@@ -297,18 +294,6 @@ export const RunLog = memo(function RunLog({
             onShowLogs={onShowLogs}
             onGoToCanvas={onGoToCanvas}
           />
-        )}
-
-        {onShowOnCanvas && !listOnly && (
-          <button
-            type="button"
-            data-testid="console-show-on-canvas"
-            onClick={onShowOnCanvas}
-            className="flex h-8 shrink-0 items-center gap-2 border-t border-border px-3 text-left text-xs text-foreground outline-none hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring max-sm:h-11 max-sm:border-t-0 max-sm:px-4 max-sm:text-[15px]"
-          >
-            <CornerUpLeft className="size-3.5 shrink-0 text-muted-foreground max-sm:size-4" />
-            Show on canvas
-          </button>
         )}
       </div>
 
