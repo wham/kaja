@@ -6,14 +6,16 @@
   <sub><b>macOS · Docker</b></sub>
 </p>
 
-<h3 align="center">API Stories</h3>
+<h3 align="center">Explore any API.</h3>
 
 <p align="center">
-  The API client for people and agents.
-  <br/>
-  Connect OpenAPI, MCP, or gRPC. Explore APIs yourself, or let an agent write and run typed scripts.
+  Connect OpenAPI, MCP or gRPC, then explore it on your own or with an agent.
   <br/>
   Every request stays visible and inspectable.
+</p>
+
+<p align="center">
+  <i>“Use Kaja to teach me how the Linear MCP works.”</i>
 </p>
 
 <p align="center">

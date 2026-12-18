@@ -1,44 +1,39 @@
 # App Store listing
 
 What to put in each App Store Connect field, and which screenshots to upload.
-The wording follows the website's.
+Promotional text is left empty: it is drawn right above the description, so
+anything in it was the description's opening said twice.
 
 Kaja is one app record with a macOS and an iOS version, since both builds carry
-the same bundle identifier. The name and subtitle are shared; the promotional
-text, keywords, description, what's new and screenshots are each version's own.
+the same bundle identifier. The name and subtitle are shared; the keywords,
+description, what's new and screenshots are each version's own.
 The macOS fields come first, and [iPhone](#iphone) is what the iOS version
 differs in.
 
 ## Name (30, shared)
 
 ```
-Kaja: gRPC, OpenAPI & MCP
+Kaja: Explore APIs
 ```
 
 ## Subtitle (30, shared)
 
 ```
-API client for people & agents
-```
-
-## Promotional text (170)
-
-```
-Connect OpenAPI, MCP or gRPC and sign in from the form. Explore an API yourself, or let an agent write and run typed scripts. Every request stays visible.
+On your own or with an agent
 ```
 
 ## Keywords (100)
 
 ```
-twirp,rest,protobuf,proto,swagger,http,json,typescript,script,ai,load test,reflection,debug,oauth
+grpc,openapi,mcp,twirp,rest,protobuf,swagger,http,json,typescript,script,ai,load test,debug,oauth
 ```
 
 ## Description (4000)
 
 ```
-Kaja is the API client for people and agents.
+Explore any API, on your own or with an agent.
 
-Connect OpenAPI, MCP, or gRPC. Explore APIs yourself, or let an agent write and run typed scripts. Every request stays visible and inspectable.
+Connect OpenAPI, MCP, or gRPC. Click through it yourself, or ask your agent to teach you how it works: "Use Kaja to teach me how the Linear MCP works." Every request stays visible and inspectable.
 
 CONNECT YOUR API
 • OpenAPI from a URL or a file
@@ -117,12 +112,6 @@ price, URLs, privacy answers and copyright are the ones above.
 An agent cannot reach Kaja on a phone, so the copy leads with what a person does
 there, and Siri and Shortcuts take the place the agents have on the Mac.
 
-### Promotional text (170)
-
-```
-Call OpenAPI, MCP and gRPC APIs from your iPhone. Tap a method to get a typed script, run it, and read every request. Ask Siri to run the ones you use.
-```
-
 ### Keywords (100)
 
 ```
@@ -132,7 +121,7 @@ rest,grpc,openapi,mcp,swagger,protobuf,http,json,typescript,script,siri,shortcut
 ### Description (4000)
 
 ```
-Kaja is the API client for people and agents, now in your pocket.
+Explore any API, now in your pocket.
 
 Connect OpenAPI, MCP, or gRPC. Tap a method, run the call, and see exactly what went over the wire.
 
