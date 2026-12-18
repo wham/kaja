@@ -32,6 +32,27 @@ describe("readSteps", () => {
     expect(outline(steps)).toEqual(["{2} -> owner, repo, since", "Things.Get <owner>", "{3} function soon"]);
   });
 
+  it("reads the comment directly over a step as its caption", () => {
+    const steps = readSteps(
+      `${HEAD}// Read the **thing**\n// and its friends.\nconst found = await Things.List({});\n\n// A note after a gap\n\nawait Others.Get({}); // beside\n// Count them.\nconst n = found.length;\nfor (const x of found) {\n  // One more.\n  await Things.Get({ x });\n}\n`,
+    );
+    expect(outline(steps)).toEqual([
+      "Text Read the **thing** and its friends.",
+      "Things.List -> found",
+      "Others.Get",
+      "Text Count them.",
+      "{1} -> n",
+      "Each <x of found>",
+      "  Text One more.",
+      "  Things.Get <x>",
+    ]);
+    expect(steps![0]).toMatchObject({ caption: true });
+  });
+
+  it("does not count a caption as a step", () => {
+    expect(opensOnCanvas(readSteps(`${HEAD}// Fetch it.\nawait Things.Get({});\n`))).toBe(false);
+  });
+
   it("merges an input with the ask that stands in for it", () => {
     const steps = readSteps(`${HEAD}const full = kaja.input.repo || (await kaja.askStr("Which?"));\n`);
     expect(outline(steps)).toEqual(["Input [repo] or ask [Which?] -> full"]);
