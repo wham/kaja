@@ -9,7 +9,7 @@
 <h3 align="center">Explore any API.</h3>
 
 <p align="center">
-  Connect OpenAPI, MCP or gRPC, then explore it by hand or with your agent.
+  Connect OpenAPI, MCP or gRPC, then explore it yourself or with your agent.
   <br/>
   Every request stays visible and inspectable.
 </p>

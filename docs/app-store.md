@@ -1,11 +1,12 @@
 # App Store listing
 
 What to put in each App Store Connect field, and which screenshots to upload.
-The wording follows the website's.
+Promotional text is left empty: it is drawn right above the description, so
+anything in it was the description's opening said twice.
 
 Kaja is one app record with a macOS and an iOS version, since both builds carry
-the same bundle identifier. The name and subtitle are shared; the promotional
-text, keywords, description, what's new and screenshots are each version's own.
+the same bundle identifier. The name and subtitle are shared; the keywords,
+description, what's new and screenshots are each version's own.
 The macOS fields come first, and [iPhone](#iphone) is what the iOS version
 differs in.
 
@@ -18,13 +19,7 @@ Kaja: Explore APIs
 ## Subtitle (30, shared)
 
 ```
-By hand or with your agent
-```
-
-## Promotional text (170)
-
-```
-Explore OpenAPI, MCP and gRPC APIs by hand or with your agent. Ask it to teach you how an API works and watch every real call it makes.
+Yourself or with your agent
 ```
 
 ## Keywords (100)
@@ -36,7 +31,7 @@ grpc,openapi,mcp,twirp,rest,protobuf,swagger,http,json,typescript,script,ai,load
 ## Description (4000)
 
 ```
-Explore any API, by hand or with your agent.
+Explore any API, yourself or with your agent.
 
 Connect OpenAPI, MCP, or gRPC. Click through it yourself, or ask your agent to teach you how it works: "Use Kaja to teach me how the Linear MCP works." Every request stays visible and inspectable.
 
@@ -116,12 +111,6 @@ price, URLs, privacy answers and copyright are the ones above.
 
 An agent cannot reach Kaja on a phone, so the copy leads with what a person does
 there, and Siri and Shortcuts take the place the agents have on the Mac.
-
-### Promotional text (170)
-
-```
-Call OpenAPI, MCP and gRPC APIs from your iPhone. Tap a method to get a typed script, run it, and read every request. Ask Siri to run the ones you use.
-```
 
 ### Keywords (100)
 
