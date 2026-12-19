@@ -522,17 +522,23 @@ function StepRow({ step, context, inline }: { step: Step; context: Context; inli
 const RAIL =
   "relative before:absolute before:-bottom-2 before:left-[10px] before:top-3 before:w-px before:bg-border last:before:hidden has-[+[data-text]]:before:hidden";
 
-function Railed({ node, children }: { node: React.ReactNode; children: React.ReactNode }) {
+/**
+ * A step's mark beside its own row, with what the step made under it. On a phone what
+ * it made hangs from the rail rather than beside the mark, its left edge on the line,
+ * since the gutter is width a payload has no other way to get back.
+ */
+function Railed({ node, children, under }: { node: React.ReactNode; children?: React.ReactNode; under?: React.ReactNode }) {
   return (
-    <div className="grid min-w-0 grid-cols-[21px_minmax(0,1fr)] items-start gap-x-3 max-sm:gap-x-2.5">
+    <div className="grid min-w-0 grid-cols-[21px_minmax(0,1fr)] items-start gap-x-3 gap-y-2 max-sm:gap-x-2.5">
       {node}
-      <div className="flex min-w-0 flex-col gap-2">{children}</div>
+      {children}
+      {under && <div className="col-start-2 flex min-w-0 flex-col gap-2 max-sm:col-span-2 max-sm:col-start-1 max-sm:ml-[10px]">{under}</div>}
     </div>
   );
 }
 
 // Where a step's own row starts, for what stands under it.
-const UNDER_NODE = "ml-[33px] max-sm:ml-[31px]";
+const UNDER_NODE = "ml-[33px] max-sm:ml-[10px]";
 
 function Parts({ step, context, sent }: { step: Step; context: Context; sent?: unknown }) {
   return (
@@ -569,7 +575,23 @@ function CodeRow({ step, context }: { step: Step; context: Context }) {
   const open = context.opened.has(source);
   const named = step.parts.map((part) => part.text).join(" ");
   return (
-    <Railed node={<Node />}>
+    <Railed
+      node={<Node />}
+      under={
+        open && (
+          <div className="overflow-hidden rounded-md border border-border bg-card">
+            <pre className="overflow-x-auto px-3 py-2 font-mono text-xs leading-[18px] text-[var(--code-text)]">{source}</pre>
+            <button
+              type="button"
+              onClick={() => context.onShowCode(step.from)}
+              className="w-full border-t border-border px-3 py-1.5 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-2.5"
+            >
+              Edit in code
+            </button>
+          </div>
+        )
+      }
+    >
       <button
         type="button"
         aria-expanded={open}
@@ -579,18 +601,6 @@ function CodeRow({ step, context }: { step: Step; context: Context }) {
         {open ? <ChevronDown className="size-3 shrink-0" /> : <ChevronRight className="size-3 shrink-0" />}
         <span className="truncate">{named || (step.lines === 1 ? "1 line of code" : `${step.lines} lines of code`)}</span>
       </button>
-      {open && (
-        <div className="overflow-hidden rounded-md border border-border bg-card">
-          <pre className="overflow-x-auto px-3 py-2 font-mono text-xs leading-[18px] text-[var(--code-text)]">{source}</pre>
-          <button
-            type="button"
-            onClick={() => context.onShowCode(step.from)}
-            className="w-full border-t border-border px-3 py-1.5 text-left text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-2.5"
-          >
-            Edit in code
-          </button>
-        </div>
-      )}
     </Railed>
   );
 }
@@ -725,7 +735,21 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
   const busy = status === "pending" || status === "streaming";
 
   return (
-    <Railed node={<Node icon={Globe} tone={status === "success" || status === "error" ? status : "idle"} busy={busy} />}>
+    <Railed
+      node={<Node icon={Globe} tone={status === "success" || status === "error" ? status : "idle"} busy={busy} />}
+      under={
+        shown &&
+        open && (
+          <div className={cn("@container overflow-hidden rounded-lg border border-border bg-background", VERDICT_EDGE[status ?? ""])}>
+            <CallPayloadBox
+              item={shown}
+              {...context.payload}
+              header={calls.length > 1 && <CallStepper calls={calls} shown={shown} onShow={(item) => context.showCall(place, item.id)} />}
+            />
+          </div>
+        )
+      }
+    >
       <div
         data-item={shown?.id}
         className={cn(
@@ -766,18 +790,15 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
         </div>
         {shown && <Verdict items={calls} shown={shown} open={open} onToggle={() => context.setOpen(shown.id, !open)} />}
       </div>
-      {shown && open && (
-        <div className="@container overflow-hidden rounded-lg border border-border bg-background">
-          <CallPayloadBox
-            item={shown}
-            {...context.payload}
-            header={calls.length > 1 && <CallStepper calls={calls} shown={shown} onShow={(item) => context.showCall(place, item.id)} />}
-          />
-        </div>
-      )}
     </Railed>
   );
 }
+
+// On a phone a call's card hangs from the rail, so its left edge is the rail, in the call's colour.
+const VERDICT_EDGE: Record<string, string> = {
+  success: "max-sm:border-l-emerald-500/50",
+  error: "max-sm:border-l-destructive/50",
+};
 
 function CallStepper({ calls, shown, onShow }: { calls: ConsoleItem[]; shown: ConsoleItem; onShow: (item: ConsoleItem) => void }) {
   const at = calls.indexOf(shown);
@@ -849,7 +870,14 @@ function Drawn({ item, context, verb }: { item: ConsoleItem; context: Context; v
   );
   if (block.kind === "text") return drawn;
   const waiting = context.ran?.group.awaiting?.id === item.id;
-  return <Railed node={<Node icon={(verb && VERB_ICONS[verb]) || KIND_ICONS[block.kind] || Braces} tone={waiting ? "waiting" : "idle"} low />}>{drawn}</Railed>;
+  return (
+    <Railed
+      node={<Node icon={(verb && VERB_ICONS[verb]) || KIND_ICONS[block.kind] || Braces} tone={waiting ? "waiting" : "idle"} low="desktop" />}
+      under={drawn}
+    >
+      <span className="text-[13px] leading-7 text-muted-foreground sm:hidden">{KIND_NAMES[block.kind] ?? block.kind}</span>
+    </Railed>
+  );
 }
 
 const TEXT = "max-w-[72ch] whitespace-pre-wrap break-words font-sans text-sm leading-[21px] text-foreground/70 max-sm:text-[15px] max-sm:leading-[22px]";
@@ -886,6 +914,9 @@ function DrawnStep({ step, blocks, context, dim }: { step: Step; blocks: Console
     </>
   );
 }
+
+// What a block is called on the phone's line beside its mark, the block itself hanging under it.
+const KIND_NAMES: Record<string, string> = { code: "Code", table: "Table", ask: "Question", approve: "Approval", perf: "Load test", limit: "Rate limit" };
 
 const VERB_ICONS: Record<string, LucideIcon> = {
   table: Table2,

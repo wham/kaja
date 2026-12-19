@@ -14,9 +14,12 @@ const TONES = {
 export type Tone = keyof typeof TONES;
 
 /** A step's mark on the rail, in the colour of how it went. One with no icon is a dot. */
-export function Node({ icon: Icon, tone = "idle", busy, low }: { icon?: LucideIcon; tone?: Tone; busy?: boolean; low?: boolean }) {
+export function Node({ icon: Icon, tone = "idle", busy, low }: { icon?: LucideIcon; tone?: Tone; busy?: boolean; low?: boolean | "desktop" }) {
   return (
-    <span aria-hidden className={cn("relative flex h-[22px] w-[21px] shrink-0 items-center justify-center max-sm:h-7", low && "mt-1.5")}>
+    <span
+      aria-hidden
+      className={cn("relative flex h-[22px] w-[21px] shrink-0 items-center justify-center max-sm:h-7", low && "mt-1.5", low === "desktop" && "max-sm:mt-0")}
+    >
       {busy || Icon ? (
         <span className={cn("flex size-[21px] items-center justify-center rounded-full border bg-background bg-linear-to-b", TONES[tone])}>
           {busy ? <Spinner className="size-3 shrink-0" /> : Icon && <Icon className="size-3 shrink-0" strokeWidth={1.75} />}
