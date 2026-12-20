@@ -1,7 +1,8 @@
 import { Plus } from "lucide-react";
 import { useMemo } from "react";
 
-import { appTypeLabel, getAppType } from "./appTypes";
+import { appTypeLabel, buildApp, getAppType } from "./appTypes";
+import { knownGrpcServers } from "./knownGrpcServers";
 import type { WorkspaceApp } from "./server/api";
 import { signInApps } from "./signInApps";
 
@@ -14,14 +15,26 @@ interface PhoneFirstAppProps {
 /**
  * The cold start on a phone. There is no agent on a phone to connect, so the map and
  * its two doors give way to the apps Kaja can add with nothing typed: a tile per
- * server and type, each opening the New app form filled in and on Sign in.
+ * server and type, each opening the New app form filled in.
  */
 export function PhoneFirstApp({ previewApps, onAddApp, onNewAppClick }: PhoneFirstAppProps) {
-  const entries = useMemo(() => signInApps(previewApps), [previewApps]);
+  const entries = useMemo(
+    () => [
+      ...knownGrpcServers.map((server) => ({
+        name: server.name,
+        type: "grpc",
+        mark: server.mark,
+        app: buildApp("", "grpc", { url: server.address }, {}),
+        caption: "No account",
+      })),
+      ...signInApps(previewApps).map((entry) => ({ ...entry, caption: "Sign in" })),
+    ],
+    [previewApps],
+  );
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-7 pb-6">
       <h2 className="m-0 text-center text-xl font-semibold tracking-[-0.01em] text-foreground">Add an app</h2>
-      <p className="mt-1.5 mb-5 text-center text-[15px] text-muted-foreground">Tap one to sign in.</p>
+      <p className="mt-1.5 mb-5 text-center text-[15px] text-muted-foreground">Pick an API to call.</p>
       <div className="grid grid-cols-3 gap-2">
         {entries.map((entry) => {
           const TypeIcon = getAppType(entry.type)?.icon;
@@ -41,7 +54,7 @@ export function PhoneFirstApp({ previewApps, onAddApp, onNewAppClick }: PhoneFir
                 <Mark size={26} />
               </span>
               {entry.name}
-              <span className="text-[13px] text-muted-foreground">Sign in</span>
+              <span className="text-[13px] text-muted-foreground">{entry.caption}</span>
             </button>
           );
         })}
