@@ -8,6 +8,8 @@ import { cn } from "./cn";
 import { Spinner } from "./components/spinner";
 import { FileName } from "./FileName";
 import { FirstAppBlankslate } from "./FirstAppBlankslate";
+import { PhoneFirstApp } from "./PhoneFirstApp";
+import type { WorkspaceApp } from "./server/api";
 import { BlankslateActions, NoFileBlankslate } from "./NoFileBlankslate";
 import { readScriptFile } from "./scriptFiles";
 import { ScriptKind, ScriptShape, scriptShape, topScripts } from "./scriptShape";
@@ -24,6 +26,8 @@ interface StartProps {
   // each time Start comes back on screen.
   active: boolean;
   onNewAppClick: () => void;
+  onAddApp: (app: WorkspaceApp) => void;
+  previewApps: boolean;
   // Absent where this build has no MCP server to point an agent at.
   onConnectAgentClick?: () => void;
   canUpdateWorkspace: boolean;
@@ -47,7 +51,8 @@ const KINDS: { [kind in ScriptKind]: { icon: LucideIcon; label: string } } = {
  *
  * It is two screens, and which one is right is a question about the workspace rather
  * than about the window: with no apps it is the cold start, which names the two doors
- * into Kaja and draws the map between them; with apps it is the sentence that says
+ * into Kaja and draws the map between them (on a phone, which has no agent, the apps
+ * Kaja can sign in to instead); with apps it is the sentence that says
  * picking a call in the tree writes you a script, over the workspace's scripts, the
  * ones run last first.
  */
@@ -58,6 +63,8 @@ export function Start({
   runningFiles,
   active,
   onNewAppClick,
+  onAddApp,
+  previewApps,
   onConnectAgentClick,
   canUpdateWorkspace,
   onOpenFinder,
@@ -71,6 +78,7 @@ export function Start({
   if (!workspaceLoaded) return <div className="flex-1" />;
 
   if (apps.length === 0) {
+    if (phone && canUpdateWorkspace) return <PhoneFirstApp previewApps={previewApps} onAddApp={onAddApp} onNewAppClick={onNewAppClick} />;
     return <FirstAppBlankslate onNewAppClick={onNewAppClick} onConnectAgentClick={onConnectAgentClick} canUpdateWorkspace={canUpdateWorkspace} />;
   }
 

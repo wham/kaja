@@ -2364,6 +2364,13 @@ export function App() {
     if (!runtimeRef.current.canUpdateWorkspace) return;
     applyViews((views) => showAppForm(views, "create"));
   }, [applyViews]);
+  const onAddApp = useCallback(
+    (app: WorkspaceApp) => {
+      if (!runtimeRef.current.canUpdateWorkspace) return;
+      applyViews((views) => showAppForm(views, "create", app));
+    },
+    [applyViews],
+  );
   const onNewAppClickRef = useRef(onNewAppClick);
   onNewAppClickRef.current = onNewAppClick;
 
@@ -2908,6 +2915,8 @@ export function App() {
         <Start
           workspaceLoaded={workspaceLoaded}
           onNewAppClick={onNewAppClick}
+          onAddApp={onAddApp}
+          previewApps={previewApps}
           onConnectAgentClick={mcpControl ? onMcpClick : undefined}
           canUpdateWorkspace={runtime.canUpdateWorkspace}
           onOpenFinder={() => setFinder("first")}
