@@ -1,6 +1,6 @@
 #!/bin/bash
 # Walk Kaja through its paces on an iPhone simulator and photograph each screen,
-# at the size App Store Connect takes for the 6.9" iPhone.
+# at the size App Store Connect takes for an iPhone.
 #
 #   scripts/demo-ios [--out DIR] [--app PATH] [--keep] [--slow N] [--light]
 #
@@ -34,10 +34,11 @@ KEEP_DEVICE=false
 SLOW=1
 APPEARANCE=dark
 
-# The 6.9" display is the one size App Store Connect requires, and it scales the
-# shots down for every smaller iPhone. 1320×2868 is this device at 3x.
-DEVICE_TYPE="com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max"
-SHOT_SIZE="1320x2868"
+# App Store Connect's one required iPhone slot is the medium Dynamic Island
+# display (6.1" and 6.3"), which refuses the 6.9" sizes outright. 1206×2622 is
+# this device at 3x.
+DEVICE_TYPE="com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro"
+SHOT_SIZE="1206x2622"
 
 # The repository repo-pulse.ts is asked about: this one, which is public.
 PULSE_REPO="wham/kaja"
