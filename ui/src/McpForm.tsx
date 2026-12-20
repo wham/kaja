@@ -521,6 +521,16 @@ interface AuthenticationSectionProps {
   ownClientOnly?: boolean;
 }
 
+// A phone has no width for a caption beside its label, so it goes under it.
+function ChoiceText({ phone, label, selected, caption }: { phone: boolean; label: string; selected: boolean; caption: string }) {
+  return (
+    <span className={cn("flex min-w-0", phone ? "flex-col" : "items-center gap-3")}>
+      <span className={cn("shrink-0", choiceLabel(selected))}>{label}</span>
+      <span className="truncate text-xs text-muted-foreground">{caption}</span>
+    </span>
+  );
+}
+
 // A fixed list: there is no document declaring what a server accepts, so every shape a
 // credential comes in is offered outright. Signing in comes first, because it is the
 // one MCP's own authorization framework defines and the one a hosted server wants.
@@ -558,13 +568,8 @@ export function AuthenticationSection({
       <ChoiceList label="Authentication">
         <ChoiceCard selected={oauth}>
           <ChoiceRow selected={oauth} disabled={readOnly} onSelect={() => onSelect(AUTH_OAUTH)} icon={ShieldCheck}>
-            <span className={cn("shrink-0", choiceLabel(oauth))}>Sign in</span>
-            <span className="truncate text-xs text-muted-foreground">Kaja gets the token and keeps it renewed</span>
-            {signedIn && !waiting ? (
-              <SignedInPill />
-            ) : (
-              known && !ownClientOnly && <span className="ml-auto shrink-0 text-xs text-muted-foreground">nothing to paste</span>
-            )}
+            <ChoiceText phone={phone} label="Sign in" selected={oauth} caption="Kaja gets the token and keeps it renewed" />
+            {signedIn && !waiting && <SignedInPill />}
           </ChoiceRow>
           {oauth && (
             <ChoiceBody>
@@ -619,8 +624,7 @@ export function AuthenticationSection({
           return (
             <ChoiceCard key={scheme.key} selected={active}>
               <ChoiceRow selected={active} disabled={readOnly} onSelect={() => onSelect(scheme.key)} icon={scheme.key === AUTH_APIKEY ? Key : Blocks}>
-                <span className={cn("shrink-0", choiceLabel(active))}>{scheme.label}</span>
-                <span className="truncate text-xs text-muted-foreground">{scheme.summary}</span>
+                <ChoiceText phone={phone} label={scheme.label} selected={active} caption={scheme.summary} />
               </ChoiceRow>
               {active && (
                 <ChoiceBody>
