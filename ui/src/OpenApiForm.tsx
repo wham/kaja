@@ -1053,7 +1053,6 @@ function RelativeTime({ at }: { at: number }) {
 // schemeAside is what a scheme's row says at its far end, if anything: why it can't be
 // picked, or how much of the API it covers where that differs per operation.
 function schemeAside(scheme: OpenApiSecurityScheme, document: OpenApiDocument): string {
-  if (scheme.signIn) return "nothing to paste";
   if (scheme.type === "mutualTLS") return "Not yet supported";
   if (scheme.requiresOthers) return "Needs another too";
   if (document.perOperationSecurity) return `${scheme.operationCount} of ${document.operationCount} ops`;
