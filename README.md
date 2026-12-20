@@ -46,7 +46,7 @@
 
 <p align="center">
   <a href="https://demo.kaja.tools">
-    <img src="docs/screenshot-1.png" alt="Kaja with a script open, the calls it made and the response below it" width="820" />
+    <img src="docs/screenshot-1.png" alt="Kaja with a script open beside the response of the call it made" width="820" />
   </a>
 </p>
 
