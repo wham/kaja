@@ -6,16 +6,12 @@
   <sub><b>macOS · Docker</b></sub>
 </p>
 
-<h3 align="center">Explore any API.</h3>
+<h3 align="center">Explore APIs.</h3>
 
 <p align="center">
   Connect OpenAPI, MCP or gRPC, then explore it on your own or with an agent.
   <br/>
   Every request stays visible and inspectable.
-</p>
-
-<p align="center">
-  <i>“Use Kaja to teach me how the Linear MCP works.”</i>
 </p>
 
 <p align="center">
@@ -29,9 +25,7 @@
 </p>
 
 <p align="center">
-  <a href="https://kaja.tools/docs"><strong>Documentation</strong></a> ·
-  <a href="https://demo.kaja.tools"><strong>Live Demo</strong></a> ·
-  <a href="https://kaja.tools"><strong>Website</strong></a>
+  <a href="https://kaja.tools"><strong>kaja.tools</strong></a>
 </p>
 
 <p align="center">
@@ -45,27 +39,10 @@
 </p>
 
 <p align="center">
-  <a href="https://demo.kaja.tools">
+  <a href="https://kaja.tools">
     <img src="docs/screenshot-1.png" alt="Kaja with a script open beside the response of the call it made" width="820" />
   </a>
 </p>
-
-## Documentation
-
-Installing Kaja, connecting apps, keeping credentials in variables, writing scripts
-and pointing an agent at it are all documented on the website.
-
-<h3 align="center">
-  <a href="https://kaja.tools/docs">Read the docs at kaja.tools/docs →</a>
-</h3>
-
-|  |  |
-| --- | --- |
-| **[Installation](https://kaja.tools/docs#installation)** | The Mac App Store build, or one `docker run` with your protos and `kaja.json` mounted |
-| **[Apps](https://kaja.tools/docs#apps)** | Connect OpenAPI, MCP, gRPC and Twirp apps, and what each type's block takes |
-| **[Variables](https://kaja.tools/docs#variables)** | Named values your scripts and your app configuration both read, with secrets kept out of the file |
-| **[Scripts](https://kaja.tools/docs#scripts)** | TypeScript with a typed import for every app you connected, drawing on the canvas |
-| **[Agents](https://kaja.tools/docs#agents)** | Point your agent at Kaja's MCP server, and watch every run it makes |
 
 ## Development
 

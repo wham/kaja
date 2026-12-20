@@ -31,7 +31,7 @@ grpc,openapi,mcp,twirp,rest,protobuf,swagger,http,json,typescript,script,ai,load
 ## Description (4000)
 
 ```
-Explore any API, on your own or with an agent.
+Explore APIs, on your own or with an agent.
 
 Connect OpenAPI, MCP, or gRPC. Click through it yourself, or ask your agent to teach you how it works: "Use Kaja to teach me how the Linear MCP works." Every request stays visible and inspectable.
 
@@ -121,7 +121,7 @@ rest,grpc,openapi,mcp,swagger,protobuf,http,json,typescript,script,siri,shortcut
 ### Description (4000)
 
 ```
-Explore any API, now in your pocket.
+Explore APIs, now in your pocket.
 
 Connect OpenAPI, MCP, or gRPC. Tap a method, run the call, and see exactly what went over the wire.
 
