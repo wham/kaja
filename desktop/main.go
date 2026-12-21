@@ -152,6 +152,7 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 	a.app.Event.On("link:ready", func(*application.CustomEvent) { a.flushLinks() })
 	a.app.Event.On("window:front", func(*application.CustomEvent) { a.bringToFront() })
 	a.app.Event.On("signin:settled", func(*application.CustomEvent) { a.closeSignIn() })
+	a.app.Event.On("signin:ask", func(*application.CustomEvent) { a.askSignIn() })
 
 	// On their own goroutines because both end in a dialog or a reload, which wait on
 	// the main thread.

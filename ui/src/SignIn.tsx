@@ -6,7 +6,7 @@ import { Spinner } from "./components/spinner";
 import { copyText } from "./clipboard";
 import { cn } from "./cn";
 import { rpcErrorMessage } from "./rpcMessage";
-import { emitWailsEvent, isWailsEnvironment, openInBrowser } from "./wails";
+import { emitWailsEvent, isIOSApp, isWailsEnvironment, onWailsEvent, openInBrowser } from "./wails";
 
 export interface SignInProblem {
   message: string;
@@ -60,6 +60,7 @@ export async function followSignIn(
         return true;
       }
     }
+    if (isIOSApp() && !abort.signal.aborted) return readOnceTheSheetCloses(setState);
     setState({ status: "idle" });
     return false;
   } catch (error) {
@@ -67,11 +68,27 @@ export async function followSignIn(
       setState({ status: "idle" });
       return false;
     }
+    if (isIOSApp()) return readOnceTheSheetCloses(setState);
     return failed({ message: "The sign-in failed.", detail: rpcErrorMessage(error) });
   } finally {
     // On a phone the page is a sheet over Kaja, which only the window knows to close.
     if (isWailsEnvironment()) emitWailsEvent("signin:settled");
   }
+}
+
+// iOS drops the window's request while the sign-in sheet covers it, and the
+// person may still be signing in there; kaja goes on listening for the redirect,
+// so what came of it is read once the sheet is gone.
+async function readOnceTheSheetCloses(setState: (state: SignInState) => void): Promise<boolean> {
+  await new Promise<void>((resolve) => {
+    const off = onWailsEvent("signin:closed", () => {
+      off();
+      resolve();
+    });
+    emitWailsEvent("signin:ask");
+  });
+  setState({ status: "idle" });
+  return true;
 }
 
 function openSignInPage(url: string) {

@@ -7,3 +7,5 @@ func (a *App) openInBrowser(url string) error {
 }
 
 func (a *App) closeSignIn() {}
+
+func (a *App) askSignIn() {}

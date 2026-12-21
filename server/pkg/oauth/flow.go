@@ -629,13 +629,19 @@ func (a *Authorizer) settle(state string, err error) {
 	}
 }
 
-// Wait reports how a sign-in went, giving up on it when the caller does.
+// Wait reports how a sign-in went. Where the caller gives up, an installed kaja
+// leaves the flow waiting for its redirect anyway: iOS drops the window's request
+// while the sign-in sheet covers it, and the person is still signing in there. The
+// grant lands in the machine's own store, so the window reads it afterwards. A
+// browser's sign-in is kept in the request that began it, so it goes with it.
 func (a *Authorizer) Wait(ctx context.Context, done <-chan error) error {
 	select {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
-		a.Cancel(done)
+		if !a.installed {
+			a.Cancel(done)
+		}
 		return ctx.Err()
 	}
 }
