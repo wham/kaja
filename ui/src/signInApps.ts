@@ -41,10 +41,14 @@ export function signInApps(previewApps: boolean): SignInApp[] {
   return entries.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-// One per company: the first type a company is reached through, MCP ahead of the rest.
+// A document is the whole API where an MCP server is a handful of coarse tools.
+const popularTypes = ["openapi", "mcp", "graphql"];
+
+// One per company, through the first of `popularTypes` it is reached by.
 export function popularSignInApps(previewApps: boolean, count: number): SignInApp[] {
   const seen = new Set<string>();
   return signInApps(previewApps)
+    .sort((a, b) => a.name.localeCompare(b.name) || popularTypes.indexOf(a.type) - popularTypes.indexOf(b.type))
     .filter((entry) => !seen.has(entry.name) && seen.add(entry.name))
     .slice(0, count);
 }
