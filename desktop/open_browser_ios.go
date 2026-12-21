@@ -12,6 +12,7 @@ import "C"
 
 import (
 	"net/url"
+	"sync"
 	"unsafe"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -29,6 +30,10 @@ func (a *App) openInBrowser(link string) error {
 		application.IOS.OpenURL(link)
 		return nil
 	}
+	signInMu.Lock()
+	signInOpen = true
+	signInApp = a
+	signInMu.Unlock()
 	target := C.CString(link)
 	defer C.free(unsafe.Pointer(target))
 	C.kajaBeginSignIn(target)
@@ -37,6 +42,44 @@ func (a *App) openInBrowser(link string) error {
 
 func (a *App) closeSignIn() {
 	C.kajaEndSignIn()
+	signInMu.Lock()
+	signInOpen = false
+	signInMu.Unlock()
+}
+
+var (
+	signInMu   sync.Mutex
+	signInOpen bool
+	signInApp  *App
+)
+
+// askSignIn answers whether the sign-in sheet is still up, now if it is not and
+// when it closes if it is. iOS drops the window's request for the sign-in while
+// the sheet covers it, and the window is frozen with it, so it asks once it is
+// back rather than counting on an event sent while it could not hear it.
+func (a *App) askSignIn() {
+	signInMu.Lock()
+	open := signInOpen
+	signInMu.Unlock()
+	if !open {
+		a.app.Event.Emit("signin:closed")
+	}
+}
+
+//export kajaSignInClosed
+func kajaSignInClosed() {
+	go signInClosed()
+}
+
+func signInClosed() {
+	signInMu.Lock()
+	app := signInApp
+	wasOpen := signInOpen
+	signInOpen = false
+	signInMu.Unlock()
+	if wasOpen && app != nil {
+		app.app.Event.Emit("signin:closed")
+	}
 }
 
 func returnsToLoopback(link string) bool {

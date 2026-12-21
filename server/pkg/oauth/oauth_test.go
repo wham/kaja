@@ -3,6 +3,7 @@ package oauth
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -817,6 +818,52 @@ func sendBack(t *testing.T, authorizer *Authorizer, redirect string, query url.V
 		t.Fatalf("the redirect back: %v", err)
 	}
 	defer response.Body.Close()
+}
+
+// iOS drops the window's request while the sign-in sheet covers it, so an
+// installed kaja goes on listening for the redirect; a browser's sign-in is kept
+// in the request it began on and is given up with it.
+func TestASignInOutlivesTheRequestOnlyWhereKajaKeepsIt(t *testing.T) {
+	for _, installed := range []bool{true, false} {
+		fake := newFakeAuthorization(t)
+		authorizer := testAuthorizer(t)
+		if installed {
+			authorizer.Installed()
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		prompt, done, err := authorizer.Begin(ctx, AppAuthorization{Endpoint: fake.endpoint()})
+		if err != nil {
+			t.Fatalf("Begin: %v", err)
+		}
+		cancel()
+		if err := authorizer.Wait(ctx, done); !errors.Is(err, context.Canceled) {
+			t.Fatalf("Wait = %v, want the caller's own end", err)
+		}
+
+		query := mustQuery(t, prompt.URL)
+		response, err := http.Get(query.Get("redirect_uri") + "?" + url.Values{
+			"code":  {"the-code"},
+			"state": {query.Get("state")},
+			"iss":   {fake.as.URL},
+		}.Encode())
+		if !installed {
+			if err == nil {
+				response.Body.Close()
+				t.Error("expected nothing to be listening once the browser's request ended")
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("the redirect back: %v", err)
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			t.Errorf("the redirect was answered %d, want the sign-in finished", response.StatusCode)
+		}
+		if err := <-done; err != nil {
+			t.Errorf("the sign-in: %v", err)
+		}
+	}
 }
 
 // An app signed in sends the token kaja holds, read as the call is made rather

@@ -18,6 +18,8 @@
 }
 @end
 
+extern void kajaSignInClosed(void);
+
 static ASWebAuthenticationSession *signInSession;
 static KajaSignInAnchor *signInAnchor;
 
@@ -28,11 +30,19 @@ void kajaBeginSignIn(const char *url) {
     NSURL *target = [NSURL URLWithString:[NSString stringWithUTF8String:url]];
     dispatch_async(dispatch_get_main_queue(), ^{
         [signInSession cancel];
-        signInSession = [[ASWebAuthenticationSession alloc] initWithURL:target
-                                                      callbackURLScheme:@"kaja"
-                                                      completionHandler:^(NSURL *callback, NSError *error) {
-            signInSession = nil;
+        // Only the session on screen says the sheet closed: one replaced or ended by
+        // the window is not news to anybody.
+        __block ASWebAuthenticationSession *session = nil;
+        session = [[ASWebAuthenticationSession alloc] initWithURL:target
+                                                callbackURLScheme:@"kaja"
+                                                completionHandler:^(NSURL *callback, NSError *error) {
+            if (signInSession == session) {
+                signInSession = nil;
+                kajaSignInClosed();
+            }
+            session = nil;
         }];
+        signInSession = session;
         if (signInAnchor == nil) signInAnchor = [KajaSignInAnchor new];
         signInSession.presentationContextProvider = signInAnchor;
         [signInSession start];
