@@ -59,8 +59,6 @@ export interface RunLogProps {
   // The strings carrying a document that are drawn as they were sent.
   closedStrings: ReadonlySet<string>;
   selectedItem?: ConsoleItem;
-  // The run's only call, which the console header names instead of a row.
-  sole: boolean;
   // Wider than it is tall, so the payload is read beside the list rather than under it.
   wide: boolean;
   waiting: boolean;
@@ -100,7 +98,6 @@ export const RunLog = memo(function RunLog({
   activeTab,
   closedStrings,
   selectedItem,
-  sole,
   wide,
   waiting,
   logFloor,
@@ -152,7 +149,7 @@ export const RunLog = memo(function RunLog({
   onTailingRef.current = onTailingChange;
 
   const total = rows.length;
-  const beside = wide && !sole && total > 0;
+  const beside = wide && total > 0;
   const slowest = group.stats.slowest;
   const scriptFailed = group.scriptFailed;
   // Said here as the canvas says it rather than as a way over there: the log may be the
@@ -161,8 +158,8 @@ export const RunLog = memo(function RunLog({
   const crashMessage = crash?.logs?.map((log) => log.message.trim()).join("\n") ?? "";
   const showingCrash = crash !== undefined && (selectedItemId === crash.id || selectedItem === undefined);
   // A run that made no calls has nothing to list, so its error has the screen.
-  const listOnly = phone && !sole && !opened && !(crash && rows.length === 0);
-  const callOnly = phone && !sole && opened;
+  const listOnly = phone && !opened && !(crash && rows.length === 0);
+  const callOnly = phone && opened;
   const onShowError = useCallback(() => {
     if (!crash) return;
     onSelectRow(crash.id);
@@ -215,7 +212,7 @@ export const RunLog = memo(function RunLog({
   const visible = rows.slice(first, first + count);
   // The log is never collapsed or summarised away, so this says what is out of sight
   // rather than standing in for it.
-  const rowsBelow = sole ? 0 : Math.max(0, total - Math.round((window.top + window.height) / rowHeight));
+  const rowsBelow = Math.max(0, total - Math.round((window.top + window.height) / rowHeight));
 
   return (
     <div className={cn("flex min-h-0 flex-1", !beside && "flex-col")}>
@@ -223,7 +220,7 @@ export const RunLog = memo(function RunLog({
         <div
           ref={scrollRef}
           data-testid="console-log"
-          className={cn("@container shrink overflow-y-auto", (sole || callOnly) && "hidden", (listOnly || beside) && "flex-1")}
+          className={cn("@container shrink overflow-y-auto", callOnly && "hidden", (listOnly || beside) && "flex-1")}
           style={{ maxHeight: phone || beside ? undefined : MAX_LOG_HEIGHT }}
         >
           {total === 0 && crash ? null : total === 0 ? (

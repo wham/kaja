@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { hasSteps, opensOnCanvas, readSteps, Step, stepHint } from "./scriptSteps";
+import { hasSteps, readSteps, Step, stepHint } from "./scriptSteps";
 
 const HEAD = `import { kaja } from "kaja";\nimport { Things, Others } from "example";\n`;
 
@@ -55,7 +55,7 @@ describe("readSteps", () => {
   });
 
   it("does not count a caption as a step", () => {
-    expect(opensOnCanvas(readSteps(`${HEAD}// Fetch it.\nawait Things.Get({});\n`))).toBe(false);
+    expect(hasSteps(readSteps(`${HEAD}// Fetch it.\nconst a = 1;\n`))).toBe(false);
   });
 
   it("merges an input with the ask that stands in for it", () => {
@@ -124,17 +124,6 @@ describe("hasSteps", () => {
 
   it("is true once the script calls or draws", () => {
     expect(hasSteps(readSteps(`${HEAD}kaja.code("hi");\n`))).toBe(true);
-  });
-});
-
-describe("opensOnCanvas", () => {
-  it("is false for a lone call, which is what clicking a method writes", () => {
-    expect(opensOnCanvas(readSteps(`${HEAD}const response = await Things.Get({ id: "" });\n`))).toBe(false);
-  });
-
-  it("is true from the second step, wherever it is written", () => {
-    expect(opensOnCanvas(readSteps(`${HEAD}const [a, b] = await Promise.all([Things.Get({}), Others.List({})]);\n`))).toBe(true);
-    expect(opensOnCanvas(readSteps(`${HEAD}kaja.table(await Things.List({}), ["name"]);\n`))).toBe(true);
   });
 });
 
