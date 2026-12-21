@@ -2,7 +2,7 @@ import { Bot, ChevronsUpDown, Maximize2, Minimize2, PanelBottom, PanelRight, Tra
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ApproveGesture, CellRun } from "./blocks";
 import { Calls } from "./Calls";
-import { callErrorCode, dotClass, formatDuration } from "./callFormat";
+import { dotClass, formatDuration } from "./callFormat";
 import { formatClockTime, formatDayLabel, formatElapsed, isSameDay } from "./callTime";
 import { Canvas, CanvasScript, useScriptReading } from "./Canvas";
 import { cn } from "./cn";
@@ -10,7 +10,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { IconButton } from "./components/icon-button";
 import { Spinner } from "./components/spinner";
 import { consoles } from "./consoles";
-import { callLabel } from "./kaja";
 import { logHasPlace, PaneToggles } from "./Panes";
 import { LogPlace } from "./paneShares";
 import { lastRunInput, runInputLabel } from "./runInput";
@@ -276,11 +275,7 @@ export function Console({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [streamed, streamed?.items.length, logFloor],
   );
-  // A log of one call has nothing to choose between, so the run names the call and the
-  // log draws no row. It comes back the moment a second row lands.
-  const soleCall = onLog && rows.length === 1 && rows[0].call ? rows[0] : undefined;
-  const selectedItem = (selection?.itemId !== undefined ? rows.find((item) => item.id === selection.itemId) : undefined) ?? soleCall;
-  const runCall = soleCall?.call ? { name: callLabel(soleCall.call), errorCode: callErrorCode(soleCall.call) } : undefined;
+  const selectedItem = selection?.itemId !== undefined ? rows.find((item) => item.id === selection.itemId) : undefined;
   const waiting = selectedGroup?.awaiting;
   const onLogFloorChange = useCallback((floor: LogFloor) => consoles.setLogFloor(fileId, floor, Date.now()), [fileId]);
   const onShowLogs = useCallback(() => onLogFloorChange("all"), [onLogFloorChange]);
@@ -425,7 +420,7 @@ export function Console({
     [selectedGroup, onSelect, onCanvas, phone, hasStep, fileId],
   );
 
-  const called = onCode && onLog && !phone && !soleCall && sameScript ? selectedItem?.at?.mark : undefined;
+  const called = onCode && onLog && !phone && sameScript ? selectedItem?.at?.mark : undefined;
   const { at: from, end: to } = (called !== undefined && marks?.list[called]) || {};
   useEffect(() => {
     onMarkCode?.(from !== undefined && to !== undefined ? { from, to } : undefined, picked.current === selectedItem?.id);
@@ -553,7 +548,6 @@ export function Console({
             activeTab={activeTab}
             closedStrings={closedStrings}
             selectedItem={selectedItem}
-            sole={soleCall !== undefined}
             waiting={waiting !== undefined}
             logFloor={logFloor}
             printed={printed}
@@ -598,7 +592,6 @@ export function Console({
       onSelect={selectRun}
       onClear={onClear}
       now={now}
-      call={runCall}
       compact={phone}
       asking={Boolean(question)}
     />
@@ -683,8 +676,6 @@ interface RunSelectProps {
   onSelect: (group: RunGroup) => void;
   onClear?: () => void;
   now: number;
-  // The run's only call, said here because the log draws no row for it.
-  call?: { name: string; errorCode?: string };
   // Bare text in a row of its own rather than a pill, on the phone's strip.
   compact?: boolean;
   // The question it is waiting on is said beside it, so the pill only says when it ran.
@@ -693,7 +684,7 @@ interface RunSelectProps {
 
 // The pill inherits the status of the run it names, so a waiting or failed run is
 // legible without opening the menu.
-Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, call, compact, asking }: RunSelectProps) {
+Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, compact, asking }: RunSelectProps) {
   const [open, setOpen] = useState(false);
   const summary = selectedGroup ? runSummary(selectedGroup, groups, now) : undefined;
   const failed = summary?.failed;
@@ -726,8 +717,6 @@ Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, c
             <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", summary?.dotClass)} />
           )}
           <span className="shrink-0 font-mono text-xs text-foreground">{summary?.name}</span>
-          {call && <span className="min-w-0 truncate font-mono text-xs text-foreground">{call.name}</span>}
-          {call?.errorCode && <span className="shrink-0 font-mono text-xs text-destructive">{call.errorCode}</span>}
           {/* What the run carried, because Run repeats it: the values the next press
               will send have to be readable without opening the sheet that sets them. */}
           {summary?.input && (

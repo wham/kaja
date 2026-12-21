@@ -178,6 +178,9 @@ export function Canvas({ script, reading, onRead, group, fullScreen, note, block
   // What went wrong is what the run is read for, so it is open until somebody closes it.
   const firstFailed = ran && ran.group.run.perf === undefined ? ran.group.calls.find((item) => itemStatus(item) === "error")?.id : undefined;
 
+  // A lone call is all its script does, so what came back is opened without asking.
+  const lone = marks?.list.length === 1 && marks.list[0].kind === "call";
+
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const following = useRef<string | undefined>(undefined);
@@ -262,7 +265,7 @@ export function Canvas({ script, reading, onRead, group, fullScreen, note, block
     lit,
     marked,
     look,
-    isOpen: (item, stepped) => look.open.get(item.id) ?? (item.id === firstFailed || (stepped === true && itemStatus(item) === "error")),
+    isOpen: (item, stepped) => look.open.get(item.id) ?? (lone || item.id === firstFailed || (stepped === true && itemStatus(item) === "error")),
     setOpen: (itemId, open) => update((now) => ({ open: new Map(now.open).set(itemId, open) })),
     showCall: (place, itemId) => update((now) => ({ calls: new Map(now.calls).set(place, itemId), open: new Map(now.open).set(itemId, true) })),
     pick: (loop, pass) => update((now) => ({ passes: new Map(now.passes).set(loop, pass) })),

@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { drawsBlocks, opensOnCanvas, readSteps } from "./scriptSteps";
+import { hasSteps, readSteps } from "./scriptSteps";
 import { TextBuffer } from "./textBuffer";
 
 /**
@@ -7,9 +7,9 @@ import { TextBuffer } from "./textBuffer";
  * them on at once and a phone has room for one, its `page`. Held by the text rather than
  * by a view, since the window's layout turns on it as much as the panes do.
  */
-export type Pane = "code" | "canvas" | "log";
+export type Pane = "canvas" | "code" | "log";
 
-export const PANES: readonly Pane[] = ["code", "canvas", "log"];
+export const PANES: readonly Pane[] = ["canvas", "code", "log"];
 
 /** What a write made on the canvas hands the buffer, so it is not read as typing in the code. */
 export const CANVAS_ORIGIN = {};
@@ -28,14 +28,13 @@ interface ScriptView {
 const views = new WeakMap<TextBuffer, ScriptView>();
 
 function panesFor(buffer: TextBuffer): Pick<ScriptView, "panes" | "page"> {
-  const ran = runPane(buffer);
-  return opensOnCanvas(readSteps(buffer.getValue())) ? { panes: ["canvas"], page: ["canvas"] } : { panes: ["code", ran], page: ["code"] };
+  const pane: Pane = hasSteps(readSteps(buffer.getValue())) ? "canvas" : "code";
+  return { panes: [pane], page: [pane] };
 }
 
-/** Where a run of the script is read: a lone call that draws nothing is all in its log. */
+/** Where a run of the script is read: one with no steps has only its log. */
 export function runPane(buffer: TextBuffer): Pane {
-  const steps = readSteps(buffer.getValue());
-  return opensOnCanvas(steps) || drawsBlocks(steps) ? "canvas" : "log";
+  return hasSteps(readSteps(buffer.getValue())) ? "canvas" : "log";
 }
 
 function viewOf(buffer: TextBuffer): ScriptView {

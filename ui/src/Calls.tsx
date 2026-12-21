@@ -15,14 +15,14 @@ interface CallsProps extends Omit<RunLogProps, "opened" | "onOpenedChange"> {
 
 /** Every call a run made: what they add up to, the log of them, and the one picked in it. */
 export function Calls({ statsOpen, onStats, onLogFloorChange, ...log }: CallsProps) {
-  const { group, printed, logFloor, sole } = log;
+  const { group, printed, logFloor } = log;
   const [opened, setOpened] = useState(false);
   const several = group.calls.length > 1;
 
   return (
     <div data-testid="console-calls" className="flex min-h-0 flex-1 flex-col bg-background">
       {(several || printed.lines > 0) && (
-        <div className={cn("flex shrink-0 items-center gap-2 border-b border-border pr-2", opened && !sole && "max-sm:hidden")}>
+        <div className={cn("flex shrink-0 items-center gap-2 border-b border-border pr-2", opened && "max-sm:hidden")}>
           {several && <StatsToggle group={group} open={statsOpen} onToggle={() => onStats(!statsOpen)} />}
           {printed.lines > 0 && (
             <div className="ml-auto flex h-9 shrink-0 items-center">
@@ -35,7 +35,7 @@ export function Calls({ statsOpen, onStats, onLogFloorChange, ...log }: CallsPro
         <div
           data-testid="console-stats"
           // A perf test is run for its numbers; any other run keeps most of the room for its calls.
-          className={cn("flex shrink-0 flex-col border-b border-border", group.run.perf ? "max-h-[70%]" : "max-h-[40%]", opened && !sole && "max-sm:hidden")}
+          className={cn("flex shrink-0 flex-col border-b border-border", group.run.perf ? "max-h-[70%]" : "max-h-[40%]", opened && "max-sm:hidden")}
         >
           <Stats group={group} />
         </div>

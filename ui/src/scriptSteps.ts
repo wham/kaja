@@ -107,18 +107,6 @@ export function hasSteps(steps: Step[] | undefined): boolean {
   return countSteps(steps ?? []) > 0;
 }
 
-/** A lone call is read faster as the code it is, so a script opens on its canvas from the second. */
-export function opensOnCanvas(steps: Step[] | undefined): boolean {
-  return countSteps(steps ?? []) > 1;
-}
-
-const CALLS = new Set<StepKind>(["call", "fetch", "code", "group"]);
-
-/** Whether a run of it leaves anything to see beyond its calls. */
-export function drawsBlocks(steps: Step[] | undefined): boolean {
-  return (steps ?? []).some((step) => (!CALLS.has(step.kind) && !step.caption) || drawsBlocks(step.children));
-}
-
 function countSteps(steps: Step[]): number {
   return steps.reduce((count, step) => count + (step.kind === "code" || step.kind === "group" || step.caption ? 0 : 1) + countSteps(step.children ?? []), 0);
 }
