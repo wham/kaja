@@ -23,7 +23,7 @@ primary_region = "sjc"
 # Overriding the default process group is what makes this one writable, so the
 # flag stays the single answer and the image stays the one both deployments run.
 [processes]
-  app = "sleep 1000"
+  app = "./server --editable"
 
 [http_service]
   internal_port = 41520
