@@ -62,7 +62,6 @@ jobs:
             --build-arg GIT_REF="${{ github.event.pull_request.head.sha }}" \
             --ha=false \
             --smoke-checks=false \
-            --compression zstd \
             --remote-only \
             --yes
 
