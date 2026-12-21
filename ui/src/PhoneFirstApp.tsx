@@ -1,7 +1,7 @@
 import { ChevronRight, Plus } from "lucide-react";
 import { useMemo } from "react";
 
-import { buildApp } from "./appTypes";
+import { appTypeLabel, buildApp, getAppType } from "./appTypes";
 import { Button } from "./components/button";
 import { knownGrpcServers } from "./knownGrpcServers";
 import type { WorkspaceApp } from "./server/api";
@@ -44,6 +44,7 @@ export function PhoneFirstApp({ previewApps, onAddApp, onNewAppClick }: PhoneFir
       <div className="grid grid-cols-5 gap-0.5">
         {popular.map((entry) => {
           const Mark = entry.mark;
+          const TypeIcon = getAppType(entry.type)?.icon;
           return (
             <button
               key={entry.name}
@@ -55,6 +56,10 @@ export function PhoneFirstApp({ previewApps, onAddApp, onNewAppClick }: PhoneFir
                 <Mark size={22} />
               </span>
               {entry.name}
+              <span className="-mt-0.5 flex items-center gap-1 rounded-[5px] bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
+                {TypeIcon && <TypeIcon size={11} />}
+                {appTypeLabel(entry.type)}
+              </span>
             </button>
           );
         })}
