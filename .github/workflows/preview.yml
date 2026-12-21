@@ -61,7 +61,7 @@ jobs:
             --app "$APP_NAME" \
             --build-arg GIT_REF="${{ github.event.pull_request.head.sha }}" \
             --ha=false \
-            --smoke-checks=false \
+            --smoke-checks=false --wait-timeout 60s \
             --remote-only \
             --yes
 
