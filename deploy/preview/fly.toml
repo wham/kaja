@@ -41,9 +41,9 @@ primary_region = "sjc"
   # rather than hand out a URL that doesn't load.
   [[http_service.checks]]
     path = "/status"
-    interval = "30s"
-    timeout = "5s"
-    grace_period = "10s"
+    interval = "5s"
+    timeout = "2s"
+    grace_period = "1s"
 
 [[vm]]
   size = "shared-cpu-1x"

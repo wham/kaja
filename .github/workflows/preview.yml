@@ -52,7 +52,8 @@ jobs:
       # The Dockerfile is at the repository root, so the build context is "."
       # and the config is passed separately. GIT_REF is what the running Kaja
       # reports as its version, so the preview names the commit it was built
-      # from.
+      # from. The smoke check is ten seconds of watching for a crash, which the
+      # config's /status check answers as soon as the server is up.
       - name: Deploy
         run: |
           flyctl deploy . \
@@ -60,6 +61,8 @@ jobs:
             --app "$APP_NAME" \
             --build-arg GIT_REF="${{ github.event.pull_request.head.sha }}" \
             --ha=false \
+            --smoke-checks=false \
+            --compression zstd \
             --remote-only \
             --yes
 

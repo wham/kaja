@@ -612,5 +612,3 @@ func walkScripts(root string, onFile func(relative string), onFolder func(relati
 		return nil
 	})
 }
-
-// timing
