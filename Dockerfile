@@ -1,31 +1,36 @@
-FROM alpine:latest AS builder
+# The Go caches are mounts rather than layers: Fly's builder keeps them between
+# deploys of every app, so a commit compiles only the packages it changed.
+FROM golang:1.27-alpine AS builder
 ARG RUN_TESTS=false
-ARG GIT_REF=""
 RUN apk add --no-cache libgcc libstdc++
 COPY --from=oven/bun:alpine /usr/local/bin/bun /usr/local/bin/bun
-COPY --from=golang:1.27-alpine /usr/local/go/ /usr/local/go/
-ENV PATH="/usr/local/go/bin:${PATH}"
 
-COPY ui /ui
 WORKDIR /ui
-RUN bun i
+COPY ui/package.json ui/bun.lock ./
+RUN bun install --frozen-lockfile
+COPY ui /ui
 RUN if [ "$RUN_TESTS" = "true" ] ; then \
-  bun run tsc; \
+  bun run tsc && \
   bun test; \
   fi
 
 COPY protoc-gen-kaja /protoc-gen-kaja
 COPY server /server
 WORKDIR /server
-RUN go run cmd/build-ui/main.go
-RUN if [ "$RUN_TESTS" = "true" ] ; then \
+RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/go/pkg/mod \
+  go run cmd/build-ui/main.go
+RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/go/pkg/mod \
+  if [ "$RUN_TESTS" = "true" ] ; then \
   go test ./... -v; \
   fi
-RUN go build -ldflags "-X main.GitRef=$GIT_REF" -o /build/server ./cmd/server
+# Declared here because an ARG is part of the cache key of every RUN below it,
+# and this one is different on every commit.
+ARG GIT_REF=""
+RUN --mount=type=cache,target=/root/.cache/go-build --mount=type=cache,target=/go/pkg/mod \
+  go build -ldflags "-s -w -X main.GitRef=$GIT_REF" -o /build/server ./cmd/server
 
 FROM alpine:latest AS server
 COPY --from=builder /build/server /server/
-RUN apk update && apk add --no-cache make
 WORKDIR /server
 EXPOSE 41520
 #CMD ["sh", "-c", "sleep 10000000 && ./server"]

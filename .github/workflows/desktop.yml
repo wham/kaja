@@ -16,9 +16,17 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: "1.27"
-          cache-dependency-path: |
-            server/go.sum
-            desktop/go.sum
+          cache: false
+
+      # The Mac and the iPhone compile different packages, and setup-go's own
+      # cache is one key for both, so whichever saved first was no use to the other.
+      - name: Cache Go
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/Library/Caches/go-build
+          key: go-macos-${{ hashFiles('server/go.sum', 'desktop/go.sum') }}
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
