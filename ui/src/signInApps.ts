@@ -40,3 +40,11 @@ export function signInApps(previewApps: boolean): SignInApp[] {
   }
   return entries.sort((a, b) => a.name.localeCompare(b.name));
 }
+
+// One per company: the first type a company is reached through, MCP ahead of the rest.
+export function popularSignInApps(previewApps: boolean, count: number): SignInApp[] {
+  const seen = new Set<string>();
+  return signInApps(previewApps)
+    .filter((entry) => !seen.has(entry.name) && seen.add(entry.name))
+    .slice(0, count);
+}
