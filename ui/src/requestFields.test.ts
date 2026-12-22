@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { IMessageType, ScalarType } from "@protobuf-ts/runtime";
 import { App } from "./apps";
-import { addField, callsListingFields, fieldRows, removeField } from "./requestFields";
+import { addableFields, addField, callsLackingFields, removeField } from "./requestFields";
 
 function messageType(typeName: string, fields: any[]): IMessageType<any> {
   return {
@@ -44,47 +44,41 @@ const apps = [
 
 const head = `import { Issues } from "issues";\n\n`;
 const call = head.length;
-const rows = (code: string, path: string[] = []) =>
-  fieldRows(code, apps, call, path).map((row) => `${row.property === undefined ? " " : "x"} ${row.name}${row.walks ? " >" : ""}`);
+const addable = (code: string, path: string[] = []) => addableFields(code, apps, call, path).map((field) => field.localName);
 const added = (code: string, path: string[]) => {
   const result = addField(code, apps, call, path)!;
   return [result.code, result.code.slice(result.at, result.at + 2)];
 };
 
-describe("fieldRows", () => {
-  it("lists every field, ticked where it is written, and the messages as the way in", () => {
+describe("addableFields", () => {
+  it("lists what is not written yet, a level at a time", () => {
     const code = `${head}Issues.List({ owner: "wham", filter: { milestone: "v1" } });\n`;
-    expect(rows(code)).toEqual(["x owner", "  perPage", "  state", "  labels", "  sort", "x filter >"]);
-    expect(rows(code, ["filter"])).toEqual(["x milestone", "  name >"]);
-    expect(rows(code, ["filter", "name"])).toEqual(["  eq"]);
+    expect(addable(code)).toEqual(["perPage", "state", "labels", "sort", "filter"]);
+    expect(addable(code, ["filter"])).toEqual(["name"]);
+    expect(addable(code, ["filter", "name"])).toEqual(["eq"]);
   });
 
-  it("ticks a message whose value is computed rather than walking into it", () => {
-    expect(rows(`${head}Issues.List({ filter: saved });\n`).at(-1)).toBe("x filter");
+  it("leaves out a message that is written whole, or whose value is computed", () => {
+    expect(addable(`${head}Issues.List({ filter: { milestone: "", name: { eq: "" } } });\n`)).not.toContain("filter");
+    expect(addable(`${head}Issues.List({ filter: saved });\n`)).not.toContain("filter");
   });
 
-  it("lists a property no field names, so it can still be taken out", () => {
-    expect(rows(`${head}Issues.List({ owner: "wham", ownr: "x" });\n`).at(-1)).toBe("x ownr");
-    const unresolved = `${head}Issues.Gone({ owner: "wham" });\n`;
-    expect(callsListingFields(unresolved, apps)).toEqual(new Map([[call, false]]));
-    expect(fieldRows(unresolved, apps, call, []).map((row) => row.name)).toEqual(["owner"]);
-  });
-
-  it("lists nothing for a request that is computed", () => {
-    const code = `${head}Issues.List(request);\n`;
-    expect(callsListingFields(code, apps).size).toBe(0);
-    expect(callsListingFields(`${head}Issues.List();\n`, apps)).toEqual(new Map([[call, true]]));
-    expect(rows(code)).toEqual([]);
+  it("lists nothing for a request that is computed, or a method that did not resolve", () => {
+    expect(addable(`${head}Issues.List(request);\n`)).toEqual([]);
+    expect(addable(`${head}Issues.Gone({ owner: "wham" });\n`)).toEqual([]);
   });
 });
 
-describe("callsListingFields", () => {
-  it("says whether a field is still to be written, inside a written message too", () => {
-    const written = (filter: string) => `${head}Issues.List({ owner: "", perPage: 0, state: 0, labels: [], sort: "", filter: ${filter} });\n`;
-    const lacking = (filter: string) => callsListingFields(written(filter), apps).get(call);
-    expect(lacking(`{ milestone: "", name: { eq: "" } }`)).toBe(false);
-    expect(lacking(`{ milestone: "" }`)).toBe(true);
-    expect(lacking("saved")).toBe(false);
+describe("callsLackingFields", () => {
+  it("finds the calls with a field still to be written, inside a written message too", () => {
+    const lacking = (code: string) => callsLackingFields(`${head}${code}\n`, apps).has(call);
+    const written = (filter: string) => `Issues.List({ owner: "", perPage: 0, state: 0, labels: [], sort: "", filter: ${filter} });`;
+    expect(lacking(written(`{ milestone: "", name: { eq: "" } }`))).toBe(false);
+    expect(lacking(written(`{ milestone: "" }`))).toBe(true);
+    expect(lacking(written("saved"))).toBe(false);
+    expect(lacking("Issues.List();")).toBe(true);
+    expect(lacking("Issues.List(request);")).toBe(false);
+    expect(lacking(`Issues.Gone({ owner: "wham" });`)).toBe(false);
   });
 });
 
