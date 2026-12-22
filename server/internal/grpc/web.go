@@ -23,6 +23,10 @@ import (
 // the thing that has to get through.
 const maxTrailerBytes = 64 << 10
 
+// maxOpeningBytes bounds the report sent as a response header. A reverse proxy refuses
+// the whole response when its headers outgrow a buffer, which is often 4 KB.
+const maxOpeningBytes = 3 << 10
+
 // grpcWebResponse writes a gRPC-Web response: zero or more data frames, then the one
 // trailer frame carrying grpc-status, grpc-message and whatever else this hop has to
 // say. A stream is the general case and a unary call the one that stops after a
@@ -48,6 +52,23 @@ func newGRPCWebResponse(w http.ResponseWriter) *grpcWebResponse {
 	w.Header().Set("X-Accel-Buffering", "no")
 	flusher, _ := w.(http.Flusher)
 	return &grpcWebResponse{w: w, flusher: flusher}
+}
+
+// open sends the response's headers ahead of its first message, carrying what is known
+// of the exchange. The trailer says it again in full if the call gets that far.
+func (r *grpcWebResponse) open(upstream *apps.Upstream) {
+	withoutNotices := *upstream
+	withoutNotices.Notices = nil
+	for _, candidate := range []*apps.Upstream{upstream, &withoutNotices, upstream.WithoutHeaders()} {
+		if value := escapeTrailerValue(candidate.JSON()); len(value) <= maxOpeningBytes {
+			r.w.Header().Set(UpstreamTrailer, value)
+			break
+		}
+	}
+	r.w.WriteHeader(http.StatusOK)
+	if r.flusher != nil {
+		r.flusher.Flush()
+	}
 }
 
 // message writes one response message and pushes it out, because a message held back

@@ -5,12 +5,13 @@ import { loadApp } from "./appLoader";
 import { Kaja, KajaHost, MethodCall } from "./kaja";
 import { MessageFeed } from "./messageFeed";
 import { callStatus } from "./runs";
+import { UPSTREAM_TRAILER } from "./upstream";
 
 (globalThis as any).window = { location: { href: "http://localhost/" } };
 const { createClient } = await import("./client");
 
 // A stream that sends `count` messages and then, unless it `ends`, waits to be let go of.
-function transportSending(count: number, ends: boolean) {
+function transportSending(count: number, ends: boolean, headers: Record<string, string>) {
   const seen: { abort?: AbortSignal } = {};
   const transport = {
     mergeOptions: (options?: Partial<RpcOptions>) => ({ ...options }) as RpcOptions,
@@ -20,13 +21,13 @@ function transportSending(count: number, ends: boolean) {
         for (let n = 1; n <= count; n++) yield { n };
         if (!ends) await new Promise((_, reject) => options.abort!.addEventListener("abort", () => reject(new Error("aborted"))));
       }
-      return { responses: responses(), headers: Promise.resolve({}), trailers: Promise.resolve({}) };
+      return { responses: responses(), headers: Promise.resolve(headers), trailers: Promise.resolve({}) };
     },
   } as unknown as RpcTransport;
   return { transport, seen };
 }
 
-async function ticks(count: number, ends: boolean, stop?: AbortSignal) {
+async function ticks(count: number, ends: boolean, stop?: AbortSignal, headers: Record<string, string> = {}) {
   const configuration = { name: "demo", app: { oneofKind: "graphql", graphql: {} } } as any;
   const message = (name: string) => ({ name, typeName: `demo.${name}`, fields: [{ no: 1, name: "n", kind: "scalar", T: 5 }] });
   const modules = [
@@ -47,7 +48,7 @@ async function ticks(count: number, ends: boolean, stop?: AbortSignal) {
   ] as any;
   const app = await loadApp({ version: 2, modules }, configuration);
   const { buildReflection } = await import("./protoReflection");
-  const { transport, seen } = transportSending(count, ends);
+  const { transport, seen } = transportSending(count, ends, headers);
   const calls: MethodCall[] = [];
   const kaja: Kaja = new KajaHost().run({
     onMethodCallUpdate: (call) => void (calls.includes(call) || calls.push(call)),
@@ -101,4 +102,27 @@ test("a feed lets go of nothing once the stream is over", () => {
   feed.end();
   feed.cancel();
   expect(feed.cancelled).toBe(false);
+});
+
+test("a stream that is let go of keeps the exchange it opened with", async () => {
+  const opening = {
+    request: "GET wss://example.com/graphql",
+    status: 101,
+    statusText: "Switching Protocols",
+    requestHeaders: { Authorization: "Bearer ${TOKEN}" },
+    responseHeaders: { Upgrade: "websocket" },
+  };
+  const { tick, calls } = await ticks(1, false, undefined, { [UPSTREAM_TRAILER]: encodeURIComponent(JSON.stringify(opening)) });
+  for await (const _ of tick()) {
+    expect(calls[0].requestLine).toBe(opening.request);
+    await new Promise((resolve) => setTimeout(resolve));
+    break;
+  }
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(callStatus(calls[0])).toBe("success");
+  expect(calls[0].responseStatus).toBe(101);
+  expect(calls[0].upstreamRequestHeaders).toEqual(opening.requestHeaders);
+  expect(calls[0].upstreamResponseHeaders).toEqual(opening.responseHeaders);
+  expect(calls[0].upstreamDurationMs).toBeUndefined();
+  expect(calls[0].durationMs).toBeDefined();
 });

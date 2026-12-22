@@ -15,7 +15,8 @@ import { unsupportedReason, UNSUPPORTED_CODE } from "./streaming";
 import { uuidV4 } from "./uuid";
 import { defaultSelection, graphqlFailure, resultType, SELECT_HEADER, wireSelection } from "./graphqlSelect";
 
-// absorbReserved routes the one kaja-upstream trailer onto the call. It is Kaja's own
+// absorbReserved routes kaja-upstream onto the call, from the header a stream opens
+// with or from the trailer a call ends with. It is Kaja's own
 // out-of-band channel — what Kaja measured or exchanged upstream, never a header the
 // server sent — so it is consumed rather than shown as a response header. The failure
 // it may carry is left where it is: it is already the call's error. kaja-values is the
@@ -190,6 +191,14 @@ export function createClient(
             const call = stackIntercept<any, any>("serverStreaming", transport, info, options, message);
             methodCall.streamOutputs = [];
             let failure: MethodCall["error"];
+            // Read as the stream opens: one that is let go of never gets a trailer.
+            call.headers.then(
+              (headers) => {
+                collectResponseHeaders(methodCall, headers);
+                kaja._internal.methodCallUpdate(methodCall);
+              },
+              () => {},
+            );
 
             for await (const message of call.responses) {
               // Appended, not copied: the console holds this object rather than a snapshot, so

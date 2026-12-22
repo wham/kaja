@@ -30,9 +30,9 @@ type Upstream struct {
 	// view - where they sit in the exchange is where they happened.
 	Notices []string `json:"notices,omitempty"`
 	// DurationMs is the exchange as this process measured it, which the client shows
-	// in place of its own round-trip timing. Never omitted: a call that took no
-	// measurable time is not a call nobody measured.
-	DurationMs int64 `json:"durationMs"`
+	// in place of its own round-trip timing. Nil only on a call that has just opened:
+	// one that took no measurable time is not a call nobody measured.
+	DurationMs *int64 `json:"durationMs,omitempty"`
 	// Error is the structured HTTP failure (UpstreamError.JSON), which the client
 	// shows *instead of* the gRPC error the call was tunnelled through, so the tunnel
 	// doesn't show through.
@@ -52,8 +52,18 @@ func UpstreamOf(report *Report) *Upstream {
 		StatusText:      report.StatusText,
 		GRPCStatus:      report.GRPCStatus,
 		Notices:         report.Notices,
-		DurationMs:      report.DurationMs,
+		DurationMs:      &report.DurationMs,
 	}
+}
+
+// UpstreamOfOpening is what a call that has only opened has: the exchange, and no
+// duration yet.
+func UpstreamOfOpening(report *Report) *Upstream {
+	upstream := UpstreamOf(report)
+	if upstream != nil {
+		upstream.DurationMs = nil
+	}
+	return upstream
 }
 
 // UpstreamOfError is what a failed one has. The exchanged headers come along: a 401
@@ -66,7 +76,7 @@ func UpstreamOfError(err *UpstreamError) *Upstream {
 		Status:          err.Status,
 		StatusText:      err.StatusText,
 		Notices:         err.Notices,
-		DurationMs:      err.DurationMs,
+		DurationMs:      &err.DurationMs,
 		Error:           err.JSON(),
 	}
 }

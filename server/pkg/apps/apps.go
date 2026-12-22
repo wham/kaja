@@ -150,6 +150,13 @@ type Stream interface {
 	Report() *Report
 }
 
+// Opener is a Stream that knows its exchange before its first message. A stream let go
+// of never reaches the trailer its Report is carried in, and letting go is how most end.
+type Opener interface {
+	// Opening is called once, before Recv.
+	Opening() *Report
+}
+
 // Report is what a call says about itself beside its response messages: the hop kaja
 // made on its behalf, and what a forwarded call's server answered with.
 type Report struct {

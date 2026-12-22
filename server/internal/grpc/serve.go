@@ -68,6 +68,11 @@ func Serve(w http.ResponseWriter, r *http.Request, method string, headers map[st
 
 	response := newGRPCWebResponse(w)
 	response.own = trailerOf(r.Context())
+	if opener, ok := stream.(apps.Opener); ok {
+		if opening := opener.Opening(); opening != nil {
+			response.open(apps.UpstreamOfOpening(opening))
+		}
+	}
 	for {
 		received, err := stream.Recv()
 		if errors.Is(err, io.EOF) {

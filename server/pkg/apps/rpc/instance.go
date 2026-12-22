@@ -66,6 +66,16 @@ func (f *forwarded) Recv() ([]byte, error) {
 	return message, err
 }
 
+// Opening waits for the server's own headers, which a server usually sends with its
+// first message, so the wait is one Recv was about to make.
+func (f *forwarded) Opening() *apps.Report {
+	return &apps.Report{
+		Request:         f.request,
+		RequestHeaders:  f.sent,
+		ResponseHeaders: f.stream.Header(),
+	}
+}
+
 func (f *forwarded) Report() *apps.Report {
 	metadata := f.stream.Metadata()
 	report := &apps.Report{

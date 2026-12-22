@@ -306,6 +306,20 @@ func (s *timedStream) Recv() ([]byte, error) {
 	return message, err
 }
 
+func (s *timedStream) Opening() *apps.Report {
+	opener, ok := s.stream.(apps.Opener)
+	if !ok {
+		return nil
+	}
+	opening := opener.Opening()
+	if opening == nil {
+		return nil
+	}
+	report := *opening
+	report.RequestHeaders = s.service.redact(s.resolver, report.RequestHeaders, s.sent)
+	return &report
+}
+
 func (s *timedStream) Report() *apps.Report {
 	report := s.stream.Report()
 	if report == nil {

@@ -237,6 +237,8 @@ func (s *subscription) Recv() ([]byte, error) {
 	}
 }
 
+func (s *subscription) Opening() *apps.Report { return s.report }
+
 func (s *subscription) Report() *apps.Report { return s.report }
 
 // closed reads why the connection ended. A server refuses a credential by closing with

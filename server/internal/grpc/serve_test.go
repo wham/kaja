@@ -437,3 +437,78 @@ func TestServeWritesTheTrailerTheRequestAskedFor(t *testing.T) {
 		t.Errorf("trailers = %q, want no kaja-values", trailers)
 	}
 }
+
+type openedStream struct {
+	apps.Stream
+	opening *apps.Report
+}
+
+func (s *openedStream) Opening() *apps.Report { return s.opening }
+
+// recvFunc is a stream that answers once and ends, telling when it was first read.
+type recvFunc struct {
+	apps.Stream
+	before func()
+}
+
+func (s *recvFunc) Recv() ([]byte, error) {
+	s.before()
+	return s.Stream.Recv()
+}
+
+func TestServeReportsTheExchangeAsTheStreamOpens(t *testing.T) {
+	long := strings.Repeat("x", maxOpeningBytes)
+	for _, tc := range []struct {
+		name    string
+		report  apps.Report
+		headers bool
+		notices bool
+	}{
+		{"whole", apps.Report{Notices: []string{"subscription { a }"}}, true, true},
+		{"notices too long", apps.Report{Notices: []string{long}}, true, false},
+		{"headers too long", apps.Report{RequestHeaders: map[string]string{"X-Long": long}}, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			report := tc.report
+			report.Request = "GET ws://example.com/graphql"
+			report.ResponseHeaders = map[string]string{"Server": "café"}
+
+			w := httptest.NewRecorder()
+			flushedFirst := false
+			r := httptest.NewRequest(http.MethodPost, "/app/svc/Method", bytes.NewReader(requestFrame(nil)))
+			Serve(w, r, "svc/Method", nil, func(context.Context, string, []byte, map[string]string) (apps.Stream, error) {
+				answer := &recvFunc{Stream: apps.OneMessage([]byte{1}, &report), before: func() {
+					flushedFirst = w.Flushed
+				}}
+				return &openedStream{Stream: answer, opening: &report}, nil
+			})
+
+			if !flushedFirst {
+				t.Error("the headers were not sent before the first message was waited for")
+			}
+			decoded, err := url.PathUnescape(w.Result().Header.Get(UpstreamTrailer))
+			if err != nil {
+				t.Fatal(err)
+			}
+			opening := map[string]any{}
+			if err := json.Unmarshal([]byte(decoded), &opening); err != nil {
+				t.Fatalf("opening report %q: %v", decoded, err)
+			}
+			if opening["request"] != report.Request {
+				t.Errorf("request = %v", opening["request"])
+			}
+			if _, ok := opening["durationMs"]; ok {
+				t.Error("a call that has just opened stated a duration")
+			}
+			if _, ok := opening["responseHeaders"]; ok != tc.headers {
+				t.Errorf("headers carried = %v, want %v", ok, tc.headers)
+			}
+			if _, ok := opening["notices"]; ok != tc.notices {
+				t.Errorf("notices carried = %v, want %v", ok, tc.notices)
+			}
+			if _, trailers := parseGRPCWebResponse(t, w.Body.Bytes()); upstreamTrailer(t, trailers)["durationMs"] == nil {
+				t.Error("the trailer lost its duration")
+			}
+		})
+	}
+}

@@ -205,8 +205,7 @@ export function newItemId(): string {
 
 export function callStatus(call: MethodCall): RunStatus {
   if (call.error) return "error";
-  const isStreaming = call.streamOutputs !== undefined;
-  if (isStreaming && !call.streamComplete) return "streaming";
+  if (call.streamOutputs !== undefined) return call.streamComplete ? "success" : "streaming";
   return call.output !== undefined ? "success" : "pending";
 }
 
