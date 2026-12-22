@@ -141,7 +141,7 @@ export function Finder({ recent, elsewhere, open, onOpenChange, highlightPreviou
           style={{ maxWidth: TRIGGER_MAX_WIDTH }}
         >
           <TriggerContent destination={current} />
-          <ChevronsUpDown size={15} className="shrink-0 text-muted-foreground" />
+          <ChevronsUpDown size={15} className="shrink-0 text-muted-foreground @max-[480px]:group-has-[[role=group]]/row:hidden" />
         </button>
       </PopoverTrigger>
       <PopoverContent
@@ -278,7 +278,11 @@ function TriggerContent({ destination }: { destination: Destination }) {
       </span>
       <Icon size={15} className={cn("shrink-0 text-muted-foreground", destination.provisional && "opacity-60")} />
       <span
-        className={cn("min-w-0 truncate text-sm font-medium", destination.provisional ? "text-muted-foreground" : "text-foreground")}
+        className={cn(
+          // Beside a script's views a narrow row leaves the name two letters, so it is the icon alone.
+          "min-w-0 truncate text-sm font-medium @max-[480px]:group-has-[[role=group]]/row:hidden",
+          destination.provisional ? "text-muted-foreground" : "text-foreground",
+        )}
         // Truncating from the left keeps the call name, which is the end of a qualified one.
         style={{ direction: "rtl", textAlign: "left" }}
       >
@@ -289,7 +293,7 @@ function TriggerContent({ destination }: { destination: Destination }) {
           wide in the first place, which the probe measures nothing about. Either
           way the qualifier goes before the name truncates — a name cut to its
           last letter says less than no qualifier does. */}
-      {qualifier && !dropLabel && <span className="shrink-0 text-xs text-muted-foreground @max-[340px]:hidden">{qualifier}</span>}
+      {qualifier && !dropLabel && <span className="shrink-0 text-xs text-muted-foreground @max-[680px]:hidden">{qualifier}</span>}
     </>
   );
 }

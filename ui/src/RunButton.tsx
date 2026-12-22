@@ -80,11 +80,11 @@ export function RunButton({
         {running ? <Spinner className={cn("text-muted-foreground", large ? "size-[15px]" : "size-[13px]")} /> : <Play size={large ? 15 : 13} />}
         <span className={cn("font-medium", large ? "text-sm" : "text-xs")}>{running ? "Stop" : "Run"}</span>
         {running ? (
-          <span className="font-mono text-xs tabular-nums text-muted-foreground">{(elapsedMs / 1000).toFixed(1)}s</span>
+          <span className="font-mono text-xs tabular-nums text-muted-foreground @max-[480px]:hidden">{(elapsedMs / 1000).toFixed(1)}s</span>
         ) : (
           // The hint is the first thing to go as the command row narrows: the screens that
           // narrow it that far have no keyboard to press.
-          !large && runLabel !== "" && <span className="font-mono text-xs opacity-70 @max-[380px]:hidden">{runLabel}</span>
+          !large && runLabel !== "" && <span className="font-mono text-xs opacity-70 @max-[760px]:hidden">{runLabel}</span>
         )}
       </button>
       {split && (

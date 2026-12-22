@@ -1,5 +1,6 @@
-import { Bot, ChevronsUpDown, Minimize2, PanelBottom, PanelRight, Trash2 } from "lucide-react";
+import { Bot, ChevronsUpDown, Minimize2, Trash2 } from "lucide-react";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { ApproveGesture, CellRun } from "./blocks";
 import { Calls } from "./Calls";
 import { dotClass, formatDuration } from "./callFormat";
@@ -14,7 +15,6 @@ import { logHasPlace, PaneToggles } from "./Panes";
 import { LogPlace } from "./paneShares";
 import { lastRunInput, runInputLabel } from "./runInput";
 import { TRAFFIC_LIGHTS_INSET } from "./SidebarToggle";
-import { scheduleNote } from "./Stats";
 import {
   callRows,
   drewAndCalled,
@@ -42,9 +42,6 @@ export type { ConsoleItem } from "./runs";
 // never turns the console header into a full-height surface.
 const RUN_ROW_HEIGHT = 32;
 const MAX_VISIBLE_RUN_ROWS = 8;
-// Utilities carry no resting chrome: they are worth no more weight than the tabs
-// beside them.
-const utilityButtonClass = "h-6 w-6 rounded-md hover:bg-accent hover:text-foreground";
 
 /**
  * Why a run nobody pressed Run for is on screen, which is the one thing the two doors
@@ -99,6 +96,9 @@ interface ConsoleProps {
   onLogPlace?: (place: LogPlace) => void;
   // Lights a call's lines in the code, scrolling to them for one somebody picked.
   onMarkCode?: (range: { from: number; to: number } | undefined, scroll: boolean) => void;
+  // The frame's own row, where the views and the run they read are drawn.
+  viewsSlot?: HTMLElement | null;
+  runSlot?: HTMLElement | null;
   phone?: boolean;
   script: CanvasScript;
 }
@@ -133,6 +133,8 @@ export function Console({
   logPlace = "right",
   onLogPlace,
   onMarkCode,
+  viewsSlot,
+  runSlot,
   phone = false,
   script,
 }: ConsoleProps) {
@@ -584,11 +586,14 @@ export function Console({
     <button
       type="button"
       data-testid="console-waiting"
+      aria-label="Waiting for you"
       onClick={() => selectedGroup.awaiting && showOnCanvas(selectedGroup.awaiting)}
       className="flex h-[26px] shrink-0 items-center gap-1.5 rounded-md bg-amber-500/[0.12] px-2.5 text-xs text-amber-600 outline-none hover:bg-amber-500/20 focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400 max-sm:h-8"
     >
       <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-      Waiting for you
+      <span className="@max-[400px]:hidden">
+        Waiting<span className="@max-[480px]:hidden"> for you</span>
+      </span>
     </button>
   );
   const runSelect = namesRun && (
@@ -606,65 +611,63 @@ export function Console({
   if (phone) {
     return (
       <div className="flex min-h-0 flex-1 flex-col bg-background">
-        {runSelect && (
-          <div className="flex h-10 shrink-0 items-center justify-between gap-3 border-y border-border px-3">
-            {runSelect}
-            {question}
-          </div>
-        )}
+        {/* A phone has room for one of them, and the question is the one to act on. */}
+        {runSlot && createPortal(question || runSelect, runSlot)}
         {cells}
       </div>
     );
   }
 
-  const title = fullScreen && (selectedGroup?.run.title ?? name);
+  if (!fullScreen) {
+    return (
+      <>
+        {viewsSlot &&
+          createPortal(
+            <PaneToggles
+              panes={panes}
+              asking={selectedGroup?.awaiting !== undefined}
+              onToggle={(pane) => togglePane(buffer, pane)}
+              onFullScreen={enterFullScreen}
+              logPlace={logPlace}
+              onLogPlace={onLogPlace}
+            />,
+            viewsSlot,
+          )}
+        {runSlot &&
+          createPortal(
+            <>
+              {question}
+              {runSelect}
+            </>,
+            runSlot,
+          )}
+        {cells}
+      </>
+    );
+  }
+
+  const title = selectedGroup?.run.title ?? name;
 
   return (
     <>
-      {/* What every view on screen shares: which of them are on, and the run two of them read. */}
       <div
-        className={cn("@container flex min-w-0 items-center gap-3 overflow-hidden border-b border-border px-3", fullScreen ? "h-[40px]" : "h-[35px]")}
-        style={{ gridArea: "header", paddingLeft: fullScreen && reserveTrafficLights ? TRAFFIC_LIGHTS_INSET : undefined }}
+        className="@container flex h-[40px] min-w-0 items-center gap-3 overflow-hidden border-b border-border px-3"
+        style={{ gridArea: "header", paddingLeft: reserveTrafficLights ? TRAFFIC_LIGHTS_INSET : undefined }}
       >
         {title && <span className="min-w-0 max-w-[30%] truncate font-mono text-xs text-foreground">{title}</span>}
-        {!fullScreen && (
-          <PaneToggles
-            panes={panes}
-            asking={selectedGroup?.awaiting !== undefined}
-            onToggle={(pane) => togglePane(buffer, pane)}
-            onFullScreen={enterFullScreen}
-          />
-        )}
         <div className="ml-auto flex min-w-0 items-center gap-3">
-          {/* What the run was told to do, beside the numbers it shaped. */}
-          {onLog && statsOpen && selectedGroup?.run.perf !== undefined && (
-            <span className="min-w-0 truncate font-mono text-xs text-muted-foreground @max-[620px]:hidden">{scheduleNote(selectedGroup.run.perf)}</span>
-          )}
           {question}
           {runSelect}
-          {fullScreen && runControl}
-          {logHasPlace(panes) && (
-            <IconButton
-              icon={logPlace === "bottom" ? PanelBottom : PanelRight}
-              aria-label={logPlace === "bottom" ? "Move the log to the right" : "Move the log to the bottom"}
-              variant="ghost"
-              size="sm"
-              className={cn(utilityButtonClass, "shrink-0")}
-              data-testid="console-log-place"
-              onClick={() => onLogPlace?.(logPlace === "bottom" ? "right" : "bottom")}
-            />
-          )}
-          {fullScreen && (
-            <IconButton
-              icon={Minimize2}
-              aria-label="Leave full screen"
-              variant="ghost"
-              size="sm"
-              className={cn(utilityButtonClass, "shrink-0")}
-              data-testid="console-fullscreen-leave"
-              onClick={leaveFullScreen}
-            />
-          )}
+          {runControl}
+          <IconButton
+            icon={Minimize2}
+            aria-label="Leave full screen"
+            variant="ghost"
+            size="sm"
+            className="h-6 w-6 shrink-0 rounded-md hover:bg-accent hover:text-foreground"
+            data-testid="console-fullscreen-leave"
+            onClick={leaveFullScreen}
+          />
         </div>
       </div>
       {cells}
@@ -682,9 +685,9 @@ interface RunSelectProps {
   onSelect: (group: RunGroup) => void;
   onClear?: () => void;
   now: number;
-  // Bare text in a row of its own rather than a pill, on the phone's strip.
+  // The number without its word, beside the phone's switch.
   compact?: boolean;
-  // The question it is waiting on is said beside it, so the pill only says when it ran.
+  // The question it is waiting on is said beside it.
   asking?: boolean;
 }
 
@@ -694,11 +697,9 @@ Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, c
   const [open, setOpen] = useState(false);
   const summary = selectedGroup ? runSummary(selectedGroup, groups, now) : undefined;
   const failed = summary?.failed;
-  // A strip has no room for the clock, which the menu says.
-  const time = compact && !selectedGroup?.run.stale ? undefined : summary?.time;
-  const outcome = asking ? undefined : summary?.outcome;
-  const said = [time, outcome].filter(Boolean).join(" · ");
-  const detail = said && failed ? `${said} ·` : said;
+  // When it ran is the menu's to say.
+  const outcome = asking || compact ? undefined : summary?.outcome;
+  const [word, number] = summary?.name.split(" ") ?? [];
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -707,11 +708,15 @@ Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, c
           type="button"
           data-testid="console-call-select"
           className={cn(
-            "flex min-w-0 items-center gap-2",
-            compact ? "h-[28px] shrink" : "h-[26px] rounded-md border bg-muted px-2.5 hover:bg-accent",
-            !compact && (summary?.waiting ? "border-amber-500/60" : "border-transparent"),
+            "flex shrink-0 items-center gap-2 border bg-muted px-2.5 hover:bg-accent",
+            // A narrow row has room for one of them, and the question is the one to act on.
+            asking ? "@max-[760px]:hidden" : "@max-[380px]:hidden",
+            compact ? "h-[32px] rounded-[10px]" : "h-7 rounded-[7px]",
+            summary?.waiting ? "border-amber-500/60" : "border-transparent",
+            selectedGroup?.run.stale && "opacity-75",
           )}
-          title={summary?.name}
+          aria-label={summary && [summary.name, summary.detail, failed].filter(Boolean).join(" ")}
+          title={summary && `${summary.name} · ${summary.time}`}
         >
           {/* The mark is not here: it is three times the width of the dot it
               would swap back to, and the pill's whole label steps left as the
@@ -722,21 +727,32 @@ Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, c
           ) : (
             <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", summary?.dotClass)} />
           )}
-          <span className="shrink-0 font-mono text-xs text-foreground">{summary?.name}</span>
+          <span className="shrink-0 font-mono text-xs text-foreground">
+            {!compact && <span className="@max-[640px]:hidden">{word} </span>}
+            {number}
+          </span>
           {/* What the run carried, because Run repeats it: the values the next press
               will send have to be readable without opening the sheet that sets them. */}
           {summary?.input && (
-            <span className="min-w-0 truncate font-mono text-xs text-muted-foreground" title={summary.input}>
+            <span
+              className={cn("min-w-0 truncate font-mono text-xs text-muted-foreground", compact ? "max-w-[72px]" : "max-w-[160px] @max-[760px]:max-w-[80px]")}
+              title={summary.input}
+            >
               {summary.input}
             </span>
           )}
           {summary?.agent && <Bot size={14} className="shrink-0 text-muted-foreground" aria-label="Run by an agent" />}
-          {detail && (
-            <span className={cn("truncate font-mono text-xs", summary?.waiting ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
-              {detail}
+          {outcome && (
+            <span
+              className={cn(
+                "shrink-0 font-mono text-xs tabular-nums @max-[760px]:hidden",
+                summary?.waiting ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground",
+              )}
+            >
+              {outcome}
             </span>
           )}
-          {failed && <span className="shrink-0 font-mono text-xs text-destructive">{failed}</span>}
+          {failed && <span className="shrink-0 font-mono text-xs text-destructive @max-[760px]:hidden">{failed}</span>}
           {/* Until there is an earlier run, the menu has nothing to pick. */}
           {groups.length > 1 && <ChevronsUpDown size={15} className="shrink-0 text-muted-foreground" />}
         </button>

@@ -1,4 +1,4 @@
-import { Maximize2 } from "lucide-react";
+import { Maximize2, PanelBottom, PanelRight } from "lucide-react";
 import { useCallback, useRef } from "react";
 import { cn } from "./cn";
 import { IconButton } from "./components/icon-button";
@@ -46,7 +46,7 @@ export function PaneGrid({ panes, logPlace, fullScreen, children }: PaneGridProp
   const onResizeLog = useCallback(
     (delta: number) => {
       if (!ref.current) return;
-      const [, above, , log] = getComputedStyle(ref.current).gridTemplateRows.split(" ").map(parseFloat);
+      const [above, , log] = getComputedStyle(ref.current).gridTemplateRows.split(" ").map(parseFloat);
       setLogHeight((current) => movedHeight(current, delta, above + log));
     },
     [setLogHeight],
@@ -62,10 +62,10 @@ export function PaneGrid({ panes, logPlace, fullScreen, children }: PaneGridProp
       data-testid={fullScreen ? "console-fullscreen-view" : undefined}
       className={cn("grid min-h-0 flex-1 bg-background", fullScreen && "fixed inset-0 z-50")}
       style={{
-        gridTemplateAreas: [...(panes ? [across("header")] : []), row, ...(under ? [across("seam"), across("log")] : [])]
+        gridTemplateAreas: [...(fullScreen ? [across("header")] : []), row, ...(under ? [across("seam"), across("log")] : [])]
           .map((areas) => `"${areas.join(" ")}"`)
           .join(" "),
-        gridTemplateRows: under ? `auto minmax(0, ${fr(1 - logHeight)}) 1px minmax(0, ${fr(logHeight)})` : panes ? "auto minmax(0, 1fr)" : "minmax(0, 1fr)",
+        gridTemplateRows: under ? `minmax(0, ${fr(1 - logHeight)}) 1px minmax(0, ${fr(logHeight)})` : fullScreen ? "auto minmax(0, 1fr)" : "minmax(0, 1fr)",
         gridTemplateColumns: on.map((pane) => `minmax(0, ${fr(shares[pane])})`).join(" 1px "),
       }}
     >
@@ -90,9 +90,15 @@ interface PaneTogglesProps {
   asking: boolean;
   onToggle: (pane: Pane) => void;
   onFullScreen: () => void;
+  logPlace: LogPlace;
+  onLogPlace?: (place: LogPlace) => void;
 }
 
-export function PaneToggles({ panes, asking, onToggle, onFullScreen }: PaneTogglesProps) {
+const HALF =
+  "@max-[540px]:hidden h-auto w-6 rounded-l-none rounded-r-[5px] border-0 border-l text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3";
+
+export function PaneToggles({ panes, asking, onToggle, onFullScreen, logPlace, onLogPlace }: PaneTogglesProps) {
+  const placed = logHasPlace(panes);
   return (
     <div role="group" aria-label="Views of the script" className="flex shrink-0 items-center gap-1">
       {PANES.map((pane) => {
@@ -105,8 +111,8 @@ export function PaneToggles({ panes, asking, onToggle, onFullScreen }: PaneToggl
               aria-pressed={on}
               onClick={() => onToggle(pane)}
               className={cn(
-                "flex items-center gap-1.5 rounded-[5px] px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                pane === "canvas" && "rounded-r-none",
+                "flex items-center gap-1.5 rounded-[5px] px-2.5 text-xs outline-none @max-[380px]:px-1.5 focus-visible:ring-2 focus-visible:ring-ring",
+                (pane === "canvas" || (pane === "log" && placed)) && "rounded-r-none",
                 on ? "text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
               )}
             >
@@ -120,15 +126,25 @@ export function PaneToggles({ panes, asking, onToggle, onFullScreen }: PaneToggl
                 size="sm"
                 data-testid="console-fullscreen"
                 onClick={onFullScreen}
-                className={cn(
-                  "h-auto w-6 rounded-l-none rounded-r-[5px] border-0 border-l text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3",
-                  on ? "border-border" : "border-transparent",
-                )}
+                className={cn(HALF, on ? "border-border" : "border-transparent")}
+              />
+            )}
+            {pane === "log" && placed && (
+              <IconButton
+                icon={logPlace === "bottom" ? PanelBottom : PanelRight}
+                aria-label={logPlace === "bottom" ? "Move the log to the right" : "Move the log to the bottom"}
+                variant="ghost"
+                size="sm"
+                data-testid="console-log-place"
+                onClick={() => onLogPlace?.(logPlace === "bottom" ? "right" : "bottom")}
+                className={cn(HALF, "border-border")}
               />
             )}
           </div>
         );
       })}
+      {/* The room the log's half takes, so a view going on or off moves no button. */}
+      {!placed && <span className="w-5 @max-[540px]:hidden" />}
     </div>
   );
 }

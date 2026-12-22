@@ -274,6 +274,8 @@ export function App() {
   };
   // The canvas given the whole window, for as long as its file is the one being read.
   const [fullScreen, setFullScreen] = useState(false);
+  const [viewsSlot, setViewsSlot] = useState<HTMLElement | null>(null);
+  const [runSlot, setRunSlot] = useState<HTMLElement | null>(null);
   const [logPlace, setLogPlace] = usePersistedState<LogPlace>("logPlace", "right");
   const [colorMode, setColorMode] = usePersistedState<ColorMode>("colorMode", "night");
   const [zoom, setZoom] = usePersistedState<number>("zoom", DEFAULT_ZOOM);
@@ -2722,17 +2724,17 @@ export function App() {
   const savableDraft = currentDraft;
   const fileActions =
     currentDraft && canWriteFiles ? (
-      <div className="flex shrink-0 items-center gap-1">
+      // Run's menu has both, for the width that has no room for them here.
+      <div className="flex shrink-0 items-center gap-0.5 @max-[540px]:hidden">
         {savableDraft && (
-          <button
-            type="button"
+          <IconButton
+            icon={SaveIcon}
+            aria-label={saveAsFileLabel === "" ? "Save as file" : `Save as file (${saveAsFileLabel})`}
+            variant="ghost"
+            size="sm"
+            className="size-7 text-foreground [&_svg]:size-[14px]"
             onClick={onRequestSave}
-            className="flex h-7 items-center gap-1.5 rounded-[7px] bg-muted px-2.5 text-xs text-foreground hover:bg-accent"
-          >
-            <SaveIcon size={14} />
-            Save as file
-            {saveAsFileLabel !== "" && <span className="font-mono text-muted-foreground">{saveAsFileLabel}</span>}
-          </button>
+          />
         )}
         <IconButton
           icon={X}
@@ -3141,6 +3143,7 @@ export function App() {
             onDrawerOpenChange={setPhoneSidebarOpen}
             action={action}
             script={phoneScript}
+            runRef={setRunSlot}
             notice={agentNotice}
             onScript={phoneScriptView !== undefined && phoneScriptView.id === currentView?.id}
             editor={<div className="flex min-h-0 flex-1 flex-col">{editorBodies.map((view) => bodyOf(view, phoneScriptView?.id))}</div>}
@@ -3161,6 +3164,7 @@ export function App() {
                   present={present}
                   onPresented={() => setPresent(undefined)}
                   phone
+                  runSlot={runSlot}
                   panes={panes}
                   script={canvasScript}
                 />
@@ -3215,6 +3219,8 @@ export function App() {
                   />
                 }
                 fileActions={fileActions}
+                viewsRef={setViewsSlot}
+                runRef={setRunSlot}
                 action={action}
               />
               {agentNotice}
@@ -3251,6 +3257,8 @@ export function App() {
                     logPlace={logPlace}
                     onLogPlace={setLogPlace}
                     onMarkCode={onMarkCode}
+                    viewsSlot={viewsSlot}
+                    runSlot={runSlot}
                   />
                 )}
               </PaneGrid>
