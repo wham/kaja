@@ -421,6 +421,26 @@ describe("the fetch a script sees", () => {
       globalThis.fetch = real;
     }
   });
+
+  it("goes out with the signal a captured run is given", async () => {
+    const kaja = makeKaja();
+    const controller = new AbortController();
+    const real = globalThis.fetch;
+    let sent: AbortSignal | null | undefined;
+    globalThis.fetch = ((_input: unknown, init?: RequestInit) => {
+      sent = init?.signal;
+      return Promise.resolve(new Response("{}"));
+    }) as unknown as typeof fetch;
+    try {
+      await runScriptCaptured(`await fetch("https://api.example.com/status");`, kaja, [], controller.signal);
+
+      expect(sent?.aborted).toBe(false);
+      controller.abort();
+      expect(sent?.aborted).toBe(true);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
 });
 
 describe("the globals a script cannot use", () => {

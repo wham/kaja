@@ -188,7 +188,7 @@ function applyAppRename(app: AppModel, newConfig: WorkspaceApp): AppModel {
 interface LiveRun {
   run: Run;
   kaja: Kaja;
-  controller?: AbortController;
+  controller: AbortController;
   // The script itself has returned. Its calls may still be landing.
   settled: boolean;
 }
@@ -559,8 +559,8 @@ export function App() {
   const beginRun = useCallback(
     (
       title: string,
-      fileId?: string,
-      controller?: AbortController,
+      fileId: string | undefined,
+      controller: AbortController,
       options?: { origin?: Run["origin"]; input?: { [key: string]: string }; collect?: RunCollector },
     ): LiveRun => {
       const input = options?.input !== undefined && Object.keys(options.input).length > 0 ? options.input : undefined;
@@ -1441,9 +1441,10 @@ export function App() {
         // never a frame of the window it was carried from.
         if (options.open) applyViews((views) => showScript(views, file.script, file.content));
         rememberRunInput(file.script.path, input);
-        const { run, kaja } = beginRun(file.script.name, file.script.path, undefined, { input });
+        const controller = new AbortController();
+        const { run, kaja } = beginRun(file.script.name, file.script.path, controller, { input });
         if (options.screen) setPresent({ runId: run.id, screen: options.screen, fullScreen: options.fullScreen });
-        runScript(file.content, kaja, apps, reportScriptError(run))
+        runScript(file.content, kaja, apps, reportScriptError(run), controller.signal)
           .then(() => kaja.settleTables())
           .finally(() => markSettled(run.id));
       } catch (err) {
@@ -1713,7 +1714,7 @@ export function App() {
     const stop = () => stopRunRef.current(run.id);
     controller.signal.addEventListener("abort", stop);
     try {
-      const captured = await runScriptCaptured(code, kaja, appsRef.current);
+      const captured = await runScriptCaptured(code, kaja, appsRef.current, controller.signal);
       await kaja.settleTables();
       result = { ...captured, ...report() };
     } catch (err) {
@@ -2262,7 +2263,7 @@ export function App() {
       for (const [blockId, pending] of [...pendingPromptsRef.current.entries()]) {
         if (ids.has(pending.runId)) onCancelAsk(blockId);
       }
-      for (const live of stopping) live.controller?.abort();
+      for (const live of stopping) live.controller.abort();
       endRuns(stopping, Date.now());
     },
     [onCancelAsk, endRuns],
