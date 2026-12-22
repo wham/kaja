@@ -913,17 +913,17 @@ BlockView.Approve = function ({ id, block, onDecide, onFullScreen }: ApproveProp
                   <ChevronDown size={14} />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" side="bottom" className="w-[290px]">
+              <DropdownMenuContent align="start" side="bottom" className="min-w-[290px] max-w-[min(30rem,90vw)] max-sm:max-w-none">
                 <DropdownMenuItem className="gap-2 font-mono text-xs" onSelect={() => onDecide(id, "approved")}>
-                  <span className="min-w-0 flex-1 truncate">This call</span>
+                  <span className="min-w-0 flex-1 break-words">This call</span>
                   <span className="text-muted-foreground">⏎</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem className="gap-2 font-mono text-xs" data-testid="canvas-approve-all" onSelect={() => onDecide(id, "all")}>
-                  <span className="min-w-0 flex-1 truncate">Every {block.method} this run</span>
+                  <span className="min-w-0 flex-1 break-words">Every {block.method} this run</span>
                 </DropdownMenuItem>
                 {block.step && (
                   <DropdownMenuItem className="gap-2 font-mono text-xs" data-testid="canvas-approve-writes" onSelect={() => onDecide(id, "writes")}>
-                    <span className="min-w-0 flex-1 truncate">This call, then stop only at writes</span>
+                    <span className="min-w-0 flex-1 break-words">This call, then stop only at writes</span>
                   </DropdownMenuItem>
                 )}
               </DropdownMenuContent>
