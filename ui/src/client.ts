@@ -10,6 +10,7 @@ import { APP_OF } from "./rateLimit";
 import type { Reflection } from "./protoReflection";
 import { browserValuesInterceptor, VALUES_TRAILER } from "./browserValues";
 import { MessageFeed } from "./messageFeed";
+import { readsOnly } from "./phone";
 import { getBaseUrlForApp, GRPC_WEB_FORMAT } from "./server/connection";
 import { unsupportedReason, UNSUPPORTED_CODE } from "./streaming";
 import { uuidV4 } from "./uuid";
@@ -137,6 +138,7 @@ export function createClient(
         hold: (methodCall: MethodCall) => void,
         at: StepRef | undefined,
         feed: MessageFeed | undefined,
+        cleared: boolean,
       ) => {
         // The app's headers with the call's own laid over them, shown as written — with
         // their ${NAME} references intact, since the Headers view reads better that way and
@@ -157,6 +159,15 @@ export function createClient(
         // nothing and the percentiles nothing: no row is written and no clock is started
         // until the budget lets it through. Resolves immediately unless this run asked
         // for a limiter on this app.
+        if (!cleared) {
+          try {
+            await kaja._hold(`${service.name}.${method.name}`, input, at, !readsOnly(method));
+          } catch (error) {
+            // Or a loop reading the stream waits for a message that is never coming.
+            feed?.end();
+            throw error;
+          }
+        }
         await kaja._internal.acquireRateLimit(appRef.configuration.name);
 
         const methodCall = newMethodCall(input, requestHeaders, at);
@@ -258,7 +269,7 @@ export function createClient(
         let methodCall: MethodCall | undefined;
         const label = `${service.name}.${method.name}`;
         const feed = isServerStreaming ? new MessageFeed() : undefined;
-        const start = (at: StepRef | undefined) => send(input, selection, callOptions, (made) => (methodCall = made), at, feed);
+        const start = (at: StepRef | undefined, cleared: boolean) => send(input, selection, callOptions, (made) => (methodCall = made), at, feed, cleared);
         const readHeaders = () => callResponseHeaders(methodCall);
         return feed ? new StreamCall(label, input, start, readHeaders, feed) : new Call(label, input, start, readHeaders);
       };

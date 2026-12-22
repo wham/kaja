@@ -1,3 +1,4 @@
+import { isStepHold } from "./blocks";
 import { callDurationMs } from "./kaja";
 import { ConsoleItem, itemStatus, RunGroup } from "./runs";
 import { Marks } from "./scriptSteps";
@@ -45,7 +46,7 @@ function indexOf(group: RunGroup): Index {
   for (; index.seen < group.items.length; index.seen++) {
     const item = group.items[index.seen];
     if (item.at === undefined) continue;
-    if (item.block) index.drawn.add(item.at.mark);
+    if (item.block && !isStepHold(item.block)) index.drawn.add(item.at.mark);
     const held = index.byMark.get(item.at.mark);
     if (held) held.push(item);
     else index.byMark.set(item.at.mark, [item]);

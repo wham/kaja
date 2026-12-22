@@ -41,6 +41,7 @@ import { CallPayloadBox, CallPayloadProps } from "./RunLog";
 import { ConsoleItem, isScriptError, itemStatus, RunGroup, worstStatus } from "./runs";
 import { hasSteps, Marks, placedMarks, readMarks, readSteps, Step, stepHint, StepPart } from "./scriptSteps";
 import { CANVAS_ORIGIN } from "./scriptView";
+import { isStepHold } from "./blocks";
 import { leadItem, loopDrew, LoopPass, loopRun, nextFailedPass, openPass, Picks, readsOnto, sentValue, stepItems, tickPasses } from "./stepRuns";
 import { TextBuffer } from "./textBuffer";
 import { useAnswerFollow } from "./useAnswerFollow";
@@ -468,6 +469,8 @@ function reached(step: Step, ran: Ran): boolean | undefined {
 interface Made {
   calls: ConsoleItem[];
   blocks: ConsoleItem[];
+  // The call a stepped run is stopped in front of here, or was stopped at.
+  hold?: ConsoleItem;
   // The script's own error, where this is the step it stopped at.
   stopped?: ConsoleItem;
 }
@@ -479,7 +482,16 @@ function madeBy(step: Step, ran: Ran | undefined): Made {
   if (!ran || mark === undefined) return NOTHING;
   const items = stepItems(ran.group, ran.marks, mark, ran.picks);
   if (items.length === 0) return NOTHING;
-  return { calls: items.filter((item) => item.call), blocks: items.filter((item) => item.block), stopped: items.find(isScriptError) };
+  return {
+    calls: items.filter((item) => item.call),
+    blocks: items.filter((item) => item.block && !isStepHold(item.block)),
+    hold: items.findLast(isUnsentHold),
+    stopped: items.find(isScriptError),
+  };
+}
+
+function isUnsentHold(item: ConsoleItem): boolean {
+  return isStepHold(item.block) && item.block.decision !== "approved";
 }
 
 function StepRow({ step, context, inline }: { step: Step; context: Context; inline?: boolean }) {
@@ -496,7 +508,7 @@ function StepRow({ step, context, inline }: { step: Step; context: Context; inli
         return <GroupRow step={step} context={context} came={came} />;
       case "call":
       case "fetch":
-        return <CallRow step={step} calls={made.calls} context={context} dim={came === false} />;
+        return <CallRow step={step} calls={made.calls} hold={made.hold} context={context} dim={came === false} />;
       case "pages":
         return step.children?.length ? <StepList steps={step.children} context={context} inline /> : <VerbLine verb="pages" name="Pages" />;
       case "run":
@@ -727,7 +739,7 @@ function LoopRow({ step, loop, context }: { step: Step; loop: number; context: C
 const LINK =
   "self-start text-xs text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5 max-sm:text-[13px]";
 
-function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem[]; context: Context; dim: boolean }) {
+function CallRow({ step, calls, hold, context, dim }: { step: Step; calls: ConsoleItem[]; hold?: ConsoleItem; context: Context; dim: boolean }) {
   const resolved = step.kind === "call" ? findMethod(context.apps, step) : undefined;
   const method = resolved?.method;
   const verb = step.kind === "fetch" ? step.method : method?.http?.split(" ")[0]?.toUpperCase();
@@ -737,24 +749,31 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
   const picked = context.look.calls.get(place);
   const shown = (picked !== undefined ? calls.find((item) => item.id === picked) : undefined) ?? leadItem(calls);
   const open = shown !== undefined && context.isOpen(shown, context.stepped);
-  const sent = shown?.call && !shown.call.http ? shown.call.input : undefined;
+  const waiting = hold !== undefined && context.ran?.group.awaiting?.id === hold.id;
+  const sent = waiting ? heldInput(hold) : shown?.call && !shown.call.http ? shown.call.input : undefined;
   const adds = resolved !== undefined && step.at !== undefined && context.lacksFields.has(step.at);
   const status = shown === undefined ? undefined : calls.length === 1 ? itemStatus(shown) : worstStatus(calls);
   const busy = status === "pending" || status === "streaming";
 
   return (
     <Railed
-      node={<Node icon={Globe} tone={status === "success" || status === "error" ? status : "idle"} busy={busy} />}
+      node={<Node icon={Globe} tone={waiting ? "waiting" : status === "success" || status === "error" ? status : "idle"} busy={busy && !waiting} />}
       under={
-        shown &&
-        open && (
-          <div className={cn("@container overflow-hidden rounded-lg border border-border bg-background", VERDICT_EDGE[status ?? ""])}>
-            <CallPayloadBox
-              item={shown}
-              {...context.payload}
-              header={calls.length > 1 && <CallStepper calls={calls} shown={shown} onShow={(item) => context.showCall(place, item.id)} />}
-            />
+        hold ? (
+          <div data-item={hold.id} className="@container min-w-0 font-mono text-xs">
+            <BlockView id={hold.id} block={hold.block!} {...context.blocks} />
           </div>
+        ) : (
+          shown &&
+          open && (
+            <div className={cn("@container overflow-hidden rounded-lg border border-border bg-background", VERDICT_EDGE[status ?? ""])}>
+              <CallPayloadBox
+                item={shown}
+                {...context.payload}
+                header={calls.length > 1 && <CallStepper calls={calls} shown={shown} onShow={(item) => context.showCall(place, item.id)} />}
+              />
+            </div>
+          )
         )
       }
     >
@@ -800,6 +819,16 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
       </div>
     </Railed>
   );
+}
+
+// The request a held call is about to send, so its values read on the row before it goes.
+function heldInput(hold: ConsoleItem): unknown {
+  if (hold.block?.kind !== "approve" || hold.block.method.includes(" ")) return undefined;
+  try {
+    return JSON.parse(hold.block.request);
+  } catch {
+    return undefined;
+  }
 }
 
 // On a phone a call's card hangs from the rail, so its left edge is the rail, in the call's colour.
@@ -1037,7 +1066,7 @@ function Unplaced({
   const { group } = ran;
   const isPlaced = (item: ConsoleItem) => item.at !== undefined && placed.has(item.at.mark);
   const calls = group.calls.filter((item) => !isPlaced(item));
-  const blocks = group.drawn.filter((item) => item.block && !isPlaced(item));
+  const blocks = [...group.drawn.filter((item) => item.block && !isPlaced(item)), ...group.items.filter((item) => isUnsentHold(item) && !isPlaced(item))];
   const stopped = group.scriptFailed ? group.drawn.filter((item) => isScriptError(item) && !isPlaced(item)) : [];
   const printed = group.printed.length;
   if (calls.length + blocks.length + stopped.length + printed === 0) return null;

@@ -836,7 +836,8 @@ BlockView.Approve = function ({ id, block, onDecide, onFullScreen }: ApproveProp
   useEffect(() => {
     if (!waiting || scopeOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      // A held key must not send the call after this one too.
+      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
       // A table's search box is still typeable while a call is held, and ⏎ in it means
       // "search now" — it must not be the thing that sends the request.
       if (isTyping(event.target)) return;
@@ -896,15 +897,20 @@ BlockView.Approve = function ({ id, block, onDecide, onFullScreen }: ApproveProp
               method it would cover. */}
           <div className="flex items-stretch overflow-hidden rounded-md">
             <Button size="sm" className="h-8 rounded-none px-3" data-testid="canvas-approve-send" onClick={() => onDecide(id, "approved")}>
-              Approve
+              {block.step ? "Send" : "Approve"}
             </Button>
             <DropdownMenu open={scopeOpen} onOpenChange={setScopeOpen}>
               <DropdownMenuTrigger asChild>
-                <Button size="sm" className="h-8 rounded-none border-l border-black/20 px-1.5" aria-label="Approval scope" data-testid="canvas-approve-scope">
+                <Button
+                  size="sm"
+                  className="h-8 rounded-none border-l border-black/20 px-1.5"
+                  aria-label={block.step ? "What to send" : "Approval scope"}
+                  data-testid="canvas-approve-scope"
+                >
                   <ChevronDown size={14} />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" side="bottom" className="w-[270px]">
+              <DropdownMenuContent align="start" side="bottom" className="w-[290px]">
                 <DropdownMenuItem className="gap-2 font-mono text-xs" onSelect={() => onDecide(id, "approved")}>
                   <span className="min-w-0 flex-1 truncate">This call</span>
                   <span className="text-muted-foreground">⏎</span>
@@ -912,22 +918,36 @@ BlockView.Approve = function ({ id, block, onDecide, onFullScreen }: ApproveProp
                 <DropdownMenuItem className="gap-2 font-mono text-xs" data-testid="canvas-approve-all" onSelect={() => onDecide(id, "all")}>
                   <span className="min-w-0 flex-1 truncate">Every {block.method} this run</span>
                 </DropdownMenuItem>
+                {block.step && (
+                  <DropdownMenuItem className="gap-2 font-mono text-xs" data-testid="canvas-approve-writes" onSelect={() => onDecide(id, "writes")}>
+                    <span className="min-w-0 flex-1 truncate">This call, then stop only at writes</span>
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+          {block.step && (
+            <Button size="sm" variant="secondary" className="h-8" data-testid="canvas-approve-rest" onClick={() => onDecide(id, "rest")}>
+              Send the rest
+            </Button>
+          )}
           {/* A refusal, not a catastrophe: it must not out-weigh Approve. */}
           <Button size="sm" variant="secondary" className="h-8" data-testid="canvas-approve-stop" onClick={() => onDecide(id, "rejected")}>
             Stop
           </Button>
-          <span className="ml-auto shrink-0 text-muted-foreground">⏎ · Esc</span>
+          <span className="ml-auto shrink-0 text-muted-foreground max-sm:hidden">⏎ · Esc</span>
         </div>
       ) : (
         <div className={cn(block.decision === "rejected" ? "italic text-muted-foreground" : "text-foreground")}>
           {block.decision === "rejected"
-            ? "Not approved. The script stopped here"
+            ? block.step
+              ? "Not sent. The script stopped here"
+              : "Not approved. The script stopped here"
             : block.standing
               ? `Approved, and every ${block.method} after it`
-              : "Approved"}
+              : block.step
+                ? "Sent"
+                : "Approved"}
         </div>
       )}
     </div>

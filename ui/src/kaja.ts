@@ -76,12 +76,19 @@ export class Call<T> implements PromiseLike<T> {
   readonly input: unknown;
   // Written by the runner in the tick the call was made in, which is before it starts.
   at?: StepRef;
-  #send: (at: StepRef | undefined) => Promise<T>;
+  #send: (at: StepRef | undefined, cleared: boolean) => Promise<T>;
+  // Already asked about by kaja.approve, so a run stepping through does not ask again.
+  cleared = false;
   #readHeaders: () => MethodCallHeaders;
   #sent?: Promise<T>;
   #claimed = false;
 
-  constructor(label: string, input: unknown, send: (at: StepRef | undefined) => Promise<T>, readHeaders: () => MethodCallHeaders = () => ({})) {
+  constructor(
+    label: string,
+    input: unknown,
+    send: (at: StepRef | undefined, cleared: boolean) => Promise<T>,
+    readHeaders: () => MethodCallHeaders = () => ({}),
+  ) {
     this.label = label;
     this.input = input;
     this.#send = send;
@@ -124,7 +131,12 @@ export class Call<T> implements PromiseLike<T> {
 
   /** Send the request, or hand back the one already in flight. */
   start(): Promise<T> {
-    if (!this.#sent) this.#sent = this.#send(this.at);
+    if (!this.#sent) {
+      this.#sent = this.#send(this.at, this.cleared);
+      // A call nobody awaited has nobody to throw to: what went wrong is on its row, and
+      // one a stepped run was stopped at was stopped on purpose.
+      this.#sent.catch(() => {});
+    }
     return this.#sent;
   }
 
@@ -154,7 +166,13 @@ export interface StreamFeed<T> {
 export class StreamCall<T> extends Call<T> implements AsyncIterable<T> {
   #feed: StreamFeed<T>;
 
-  constructor(label: string, input: unknown, send: (at: StepRef | undefined) => Promise<T>, readHeaders: () => MethodCallHeaders, feed: StreamFeed<T>) {
+  constructor(
+    label: string,
+    input: unknown,
+    send: (at: StepRef | undefined, cleared: boolean) => Promise<T>,
+    readHeaders: () => MethodCallHeaders,
+    feed: StreamFeed<T>,
+  ) {
     super(label, input, send, readHeaders);
     this.#feed = feed;
   }
@@ -599,6 +617,8 @@ export class Kaja {
   // The step a verb is being run for, for as long as its synchronous part takes.
   #drawing?: StepRef;
   readonly #blockSteps = new Map<string, StepRef>();
+  #stepping: "off" | "every" | "writes" = "off";
+  #holding: Promise<void> = Promise.resolve();
 
   constructor(context: RunContext, host: KajaHost = new KajaHost()) {
     this._internal = new KajaInternal(context.onMethodCallUpdate, context.onLog, (app) => host.missingVariables.get(app));
@@ -737,6 +757,7 @@ export class Kaja {
 
     // A standing approval, so this goes out without asking — and draws nothing, since a
     // canvas of decisions nobody made is what it was pressed to be rid of.
+    call.cleared = true;
     if (this._internal.approvedMethods.has(call.label)) return call.start();
 
     const blockId = this.#newBlock();
@@ -756,6 +777,51 @@ export class Kaja {
       this.#onBlockUpdate(blockId, { ...block, decision: "approved" });
     }
     return call.start();
+  }
+
+  /** Hold every call this run makes until it is sent from the canvas. */
+  _stepThrough(): void {
+    this.#stepping = "every";
+  }
+
+  // A table paged after the run is over is somebody's own click.
+  _endStepping(): void {
+    this.#stepping = "off";
+  }
+
+  /**
+   * Where a stepped run holds a call, which is before the call exists: no row and no
+   * clock until it is sent. Calls made at once are held one at a time, in the order
+   * they were made, so the answer to one can settle the ones behind it.
+   */
+  _hold(label: string, input: unknown, at: StepRef | undefined, writes: boolean): Promise<void> | void {
+    if (this.#stepping === "off" || this._internal.inPerfTest) return;
+    const turn = this.#holding.then(() => this.#holdOne(label, input, at, writes));
+    this.#holding = turn.catch(() => {});
+    return turn;
+  }
+
+  async #holdOne(label: string, input: unknown, at: StepRef | undefined, writes: boolean): Promise<void> {
+    if (this._internal.abortSignal?.aborted) throw new ApprovalRejectedError();
+    if (this.#stepping === "off" || (this.#stepping === "writes" && !writes)) return;
+    if (this._internal.approvedMethods.has(label)) return;
+
+    const blockId = newBlockId();
+    if (at) this.#blockSteps.set(blockId, at);
+    const block: ApproveBlock = { kind: "approve", method: label, request: formatRequest(input), step: true };
+    this.#onBlockUpdate(blockId, block);
+    let decision: ApproveDecision;
+    try {
+      decision = await this.#onApprove(block, blockId);
+    } catch (error) {
+      this.#stepping = "off";
+      this.#onBlockUpdate(blockId, { ...block, decision: "rejected" });
+      throw error;
+    }
+    if (decision === "all") this._internal.approvedMethods.add(label);
+    else if (decision === "rest") this.#stepping = "off";
+    else if (decision === "writes") this.#stepping = "writes";
+    this.#onBlockUpdate(blockId, { ...block, decision: "approved" });
   }
 
   /**
@@ -1350,7 +1416,8 @@ export function runFetch(kaja: Kaja, input: RequestInfo | URL, init?: RequestIni
   const host = fetchHost(request.url);
   let methodCall: MethodCall | undefined;
 
-  const send = async (at?: StepRef): Promise<Response> => {
+  const send = async (at?: StepRef, cleared?: boolean): Promise<Response> => {
+    if (!cleared) await kaja._hold(fetchLabel(request.method, request.url), request, at, request.method !== "GET" && request.method !== "HEAD");
     // Before the call exists, on the same rule a service method is held under: a call
     // waiting for a budget writes no row and starts no clock.
     await kaja._internal.acquireRateLimit(host);

@@ -11,6 +11,8 @@ interface RunButtonProps {
   running: boolean;
   // Wall-clock start of the run in flight, for the elapsed counter.
   startedAt?: number;
+  // The same run, held in front of every call it makes.
+  onStepThrough?: () => void;
   // Omitted rather than disabled on a script that reads nothing — a greyed item makes
   // people hunt for the way to enable it.
   onRunWithParameters?: () => void;
@@ -44,6 +46,7 @@ export function RunButton({
   onStop,
   running,
   startedAt,
+  onStepThrough,
   onRunWithParameters,
   onCopyDeeplink,
   onRevealInFinder,
@@ -55,6 +58,7 @@ export function RunButton({
   const large = size === "lg";
   const elapsedMs = useElapsed(running, startedAt);
   const runLabel = useShortcutLabel("run");
+  const stepThroughLabel = useShortcutLabel("stepThrough");
   const runWithParametersLabel = useShortcutLabel("runWithParameters");
   const copyDeeplinkLabel = useShortcutLabel("copyDeeplink");
   const saveAsFileLabel = useShortcutLabel("saveAsFile");
@@ -62,7 +66,7 @@ export function RunButton({
   const aboutTheScript = [onCopyDeeplink, onRevealInFinder, onSaveAsFile, onDiscardDraft, onDuplicateAsDraft].some(Boolean);
   // Mid-run the button is Stop, which is one thing to press and nothing to choose
   // between.
-  const split = !running && (aboutTheScript || onRunWithParameters !== undefined);
+  const split = !running && (aboutTheScript || onStepThrough !== undefined || onRunWithParameters !== undefined);
 
   return (
     <div
@@ -105,6 +109,12 @@ export function RunButton({
                 <span className="flex-1">Run</span>
                 <Shortcut label={runLabel} />
               </DropdownMenuItem>
+              {onStepThrough && (
+                <DropdownMenuItem onSelect={() => onStepThrough()}>
+                  <span className="flex-1">Step through</span>
+                  <Shortcut label={stepThroughLabel} />
+                </DropdownMenuItem>
+              )}
               {onRunWithParameters && (
                 <DropdownMenuItem onSelect={() => onRunWithParameters()}>
                   <span className="flex-1">Run with parameters…</span>

@@ -172,3 +172,104 @@ describe("kaja.approve — approve all", () => {
     expect(stubbed.sends).toBe(1);
   });
 });
+
+// A call as the client makes one: held by the run before it is sent.
+function made(kaja: Kaja, method: string, writes = true): { call: Call<string>; sends: number } {
+  const state = { sends: 0 };
+  const call = new Call(method, { title: "Vera Lune" }, async (at, cleared) => {
+    if (!cleared) await kaja._hold(method, { title: "Vera Lune" }, at, writes);
+    state.sends++;
+    return "show-1";
+  });
+  return {
+    call,
+    get sends() {
+      return state.sends;
+    },
+  };
+}
+
+describe("a run stepping through", () => {
+  it("leaves a call alone unless the run is stepping", async () => {
+    const { kaja, asked } = held(async () => "approved");
+    expect(await made(kaja, "Shows.CreateShow").call).toBe("show-1");
+    expect(asked).toEqual([]);
+  });
+
+  it("holds a call the script only made, as a step and not as something drawn", async () => {
+    const { kaja, only, asked } = held(async () => "approved");
+    kaja._stepThrough();
+
+    const stubbed = made(kaja, "Shows.CreateShow");
+    expect(await stubbed.call).toBe("show-1");
+
+    expect(asked).toEqual(["Shows.CreateShow"]);
+    expect(stubbed.sends).toBe(1);
+    expect(only()).toEqual({ kind: "approve", method: "Shows.CreateShow", request: '{\n  "title": "Vera Lune"\n}', step: true, decision: "approved" });
+  });
+
+  it("holds calls made at once one at a time", async () => {
+    const waiting: (() => void)[] = [];
+    const { kaja, asked } = held(() => new Promise((resolve) => waiting.push(() => resolve("approved"))));
+    kaja._stepThrough();
+
+    const both = Promise.all([made(kaja, "Shows.Get").call, made(kaja, "Shows.List").call]);
+    await tick();
+    expect(asked).toEqual(["Shows.Get"]);
+    waiting[0]();
+    await tick();
+    expect(asked).toEqual(["Shows.Get", "Shows.List"]);
+    waiting[1]();
+    await both;
+  });
+
+  it("sends the rest without asking once told to", async () => {
+    const { kaja, asked } = held(async () => "rest");
+    kaja._stepThrough();
+
+    await made(kaja, "Shows.Get").call;
+    await made(kaja, "Shows.CreateShow").call;
+    expect(asked).toEqual(["Shows.Get"]);
+  });
+
+  it("stops only at writes once told to", async () => {
+    const { kaja, asked } = held(async () => "writes");
+    kaja._stepThrough();
+
+    await made(kaja, "Shows.Get", false).call;
+    await made(kaja, "Shows.List", false).call;
+    await made(kaja, "Shows.CreateShow").call;
+    expect(asked).toEqual(["Shows.Get", "Shows.CreateShow"]);
+  });
+
+  it("does not ask twice about a call the script holds for approval itself", async () => {
+    const { kaja, asked } = held(async () => "approved");
+    kaja._stepThrough();
+
+    const stubbed = made(kaja, "Shows.CreateShow");
+    await kaja.approve(stubbed.call);
+    expect(asked).toEqual(["Shows.CreateShow"]);
+    expect(stubbed.sends).toBe(1);
+  });
+
+  it("never sends a call it was stopped at, awaited or not", async () => {
+    const { kaja, only } = held(async () => {
+      throw new ApprovalRejectedError();
+    });
+    kaja._stepThrough();
+
+    const bare = made(kaja, "Shows.CreateShow");
+    await tick();
+    expect(bare.sends).toBe(0);
+    expect(only().decision).toBe("rejected");
+  });
+
+  it("stops holding when the run is over", async () => {
+    const { kaja, asked } = held(async () => "approved");
+    kaja._stepThrough();
+    kaja._endStepping();
+
+    await made(kaja, "Shows.List").call;
+    expect(asked).toEqual([]);
+  });
+});

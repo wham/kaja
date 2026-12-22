@@ -22,6 +22,7 @@ export type ShortcutAction =
   | "saveAsFile"
   | "copyDeeplink"
   | "run"
+  | "stepThrough"
   | "runWithParameters"
   | "previousRun"
   | "nextRun";
@@ -70,6 +71,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: "saveAsFile", label: "Save as file", group: "Scripts", defaults: ["Mod+S"], scope: "On a draft", writesFiles: true },
   { action: "copyDeeplink", label: "Copy deeplink", group: "Scripts", defaults: ["Mod+Shift+C"], scope: "On a file" },
   { action: "run", label: "Run", group: "Running", defaults: ["Mod+Enter", "F5"], scope: "Anywhere" },
+  { action: "stepThrough", label: "Step through", group: "Running", defaults: ["Mod+Alt+Enter"], scope: "Anywhere" },
   { action: "runWithParameters", label: "Run with parameters", group: "Running", defaults: ["Mod+Shift+Enter"], scope: "Anywhere" },
   { action: "previousRun", label: "Previous run", group: "Running", defaults: ["Ctrl+ArrowUp"], scope: "Anywhere" },
   { action: "nextRun", label: "Next run", group: "Running", defaults: ["Ctrl+ArrowDown"], scope: "Anywhere" },
