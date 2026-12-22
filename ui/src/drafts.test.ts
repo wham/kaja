@@ -3,7 +3,6 @@ import {
   appendCall,
   createDraft,
   draftsOnlyUsing,
-  isHandEdited,
   agentLabel,
   agentOverflow,
   findAgentDraft,
@@ -214,13 +213,5 @@ describe("deleting an app", () => {
   it("goes by the code rather than by the app the draft was started from", () => {
     const moved = { ...createDraft(call, "zoo", 1), code: 'import { Cows } from "farm";\n' };
     expect(draftsOnlyUsing([moved], "zoo", NONE)).toEqual([]);
-  });
-
-  it("counts a draft as edited for its code alone, and never an agent's", () => {
-    const draft = createDraft(call, "zoo", 1);
-    const edited = { ...draft, code: call.replace("{}", "{ limit: 5 }") };
-    expect(isHandEdited(markRun(draft, call, 2))).toBe(false);
-    expect(isHandEdited(edited)).toBe(true);
-    expect(isHandEdited({ ...edited, agentName: "claude" })).toBe(false);
   });
 });

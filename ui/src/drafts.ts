@@ -112,12 +112,6 @@ export function draftsOnlyUsing(drafts: Draft[], appName: string, running: Reado
   return drafts.filter((draft) => !running.has(draft.id) && usesOnlyApp(draft.code, appName));
 }
 
-// An agent rewrites the code of its own draft, so differing from what was generated says
-// something about a person only where there is no agent.
-export function isHandEdited(draft: Draft): boolean {
-  return !isAgentDraft(draft) && draft.code !== draft.generatedCode;
-}
-
 export function isAgentDraft(draft: Draft): boolean {
   return draft.agentName !== undefined;
 }

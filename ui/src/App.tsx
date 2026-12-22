@@ -9,7 +9,6 @@ import { LogPlace } from "./paneShares";
 import { CanvasScript } from "./Canvas";
 import { PhoneSidebar } from "./PhoneSidebar";
 import { Dialog } from "./components/dialog";
-import { DeleteAppDialog } from "./DeleteAppDialog";
 import { Button } from "./components/button";
 import { FormControl } from "./components/form-control";
 import { IconButton } from "./components/icon-button";
@@ -54,7 +53,6 @@ import {
   takeOver,
   withCode,
   draftsOnlyUsing,
-  isHandEdited,
 } from "./drafts";
 import { deriveDraftTitle, draftTitleText, proposeFileName } from "./draftTitle";
 import { hasMultiplePackages, methodUse, recordUse } from "./treeExpansion";
@@ -436,7 +434,6 @@ export function App() {
   const [appsMoved, setAppsMoved] = useState<Map<string, string>>();
   // A `kaja://run/…` deeplink that arrived and is waiting to be let through.
   const [linkPrompt, setLinkPrompt] = useState<{ script: Script; input: { [key: string]: string } } | null>(null);
-  const [deletingApp, setDeletingApp] = useState<{ name: string; edited: number }>();
   // The deeplink a script is being copied from, and the parameters it takes.
   const [linkSheet, setLinkSheet] = useState<{ script: Script; parameters: string[] } | null>(null);
   const [present, setPresent] = useState<RunPresentation>();
@@ -2569,15 +2566,8 @@ export function App() {
     [kajaMcpReachable, mcpToken, mcpConnection?.url, onConnectKajaMcp],
   );
 
-  const draftsOrphanedBy = useCallback((appName: string) => {
-    // A draft on screen is written back on a debounce, so its buffer is what it says now.
-    const typed = new Map(viewsRef.current.flatMap((view) => (view.type === "draft" ? [[view.draftId, view.buffer.getValue()]] : [])));
-    const current = draftsRef.current.map((draft) => ({ ...draft, code: typed.get(draft.id) ?? draft.code }));
-    return draftsOnlyUsing(current, appName, consoles.flagSets().running);
-  }, []);
-
-  const deleteApp = useCallback(
-    async (appName: string, discardEdited: boolean) => {
+  const onDeleteApp = useCallback(
+    async (appName: string) => {
       const workspace = workspaceRef.current;
       if (!workspace) {
         return;
@@ -2594,18 +2584,12 @@ export function App() {
       applyWorkspace(response.workspace);
       // Here rather than where an app is seen to leave the file: a branch switched or a
       // file edited by hand takes an app away too, and neither is a word about drafts.
-      discardDrafts(draftsOrphanedBy(appName).filter((draft) => discardEdited || !isHandEdited(draft)));
+      // A draft on screen is written back on a debounce, so its buffer is what it says now.
+      const typed = new Map(viewsRef.current.flatMap((view) => (view.type === "draft" ? [[view.draftId, view.buffer.getValue()]] : [])));
+      const current = draftsRef.current.map((draft) => ({ ...draft, code: typed.get(draft.id) ?? draft.code }));
+      discardDrafts(draftsOnlyUsing(current, appName, consoles.flagSets().running));
     },
-    [applyWorkspace, discardDrafts, draftsOrphanedBy],
-  );
-
-  const onDeleteApp = useCallback(
-    (appName: string) => {
-      const edited = draftsOrphanedBy(appName).filter(isHandEdited).length;
-      if (edited > 0) setDeletingApp({ name: appName, edited });
-      else void deleteApp(appName, false);
-    },
-    [deleteApp, draftsOrphanedBy],
+    [applyWorkspace, discardDrafts],
   );
 
   const commandRowInset = sidebarCollapsed ? afterSidebarToggle(isDesktopMac) : 12;
@@ -3473,16 +3457,6 @@ export function App() {
             </pre>
           </div>
         </Dialog>
-      )}
-      {deletingApp && (
-        <DeleteAppDialog
-          appName={deletingApp.name}
-          edited={deletingApp.edited}
-          onClose={(confirmed, discardEdited) => {
-            setDeletingApp(undefined);
-            if (confirmed) void deleteApp(deletingApp.name, discardEdited);
-          }}
-        />
       )}
       {linkPrompt && (
         <ParameterSheet
