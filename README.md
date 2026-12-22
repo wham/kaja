@@ -9,7 +9,7 @@
 <h3 align="center">Explore APIs.</h3>
 
 <p align="center">
-  Connect OpenAPI, MCP or gRPC, then explore it on your own or with an agent.
+  Connect OpenAPI, MCP, GraphQL or gRPC, then explore it on your own or with an agent.
   <br/>
   Every request stays visible and inspectable.
 </p>
@@ -35,7 +35,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/how-it-works.svg" alt="An agent writes and runs a script over MCP; every call it makes lands on Kaja's canvas, and Kaja speaks OpenAPI, MCP and gRPC to your apps" width="840" />
+  <img src="docs/how-it-works.svg" alt="An agent writes and runs a script over MCP; every call it makes lands on Kaja's canvas, and Kaja speaks OpenAPI, MCP, GraphQL and gRPC to your apps" width="840" />
 </p>
 
 <p align="center">

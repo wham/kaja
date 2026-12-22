@@ -1,6 +1,6 @@
 # Kaja for agents
 
-Kaja is a client for APIs — gRPC, Twirp, OpenAPI and MCP services the user has
+Kaja is a client for APIs — OpenAPI, MCP, GraphQL, gRPC and Twirp services the user has
 configured as **apps**, or that you add for them. Every app exposes **services** with **methods**, and a
 **script** is a TypeScript file that calls them. This MCP server lets you read
 and run those scripts, and — where Kaja owns the workspace it opened — write
@@ -28,7 +28,8 @@ there is nothing else to go and read.
 An API that is not an app yet can become one from here, where Kaja owns the
 workspace. `inspect_api` probes it and says what adding it would need, writing
 nothing; `add_app` adds it. **The one thing to find is where the API publishes
-itself** — an OpenAPI document's URL, a gRPC server's address, an MCP endpoint.
+itself** — an OpenAPI document's URL, an MCP or GraphQL endpoint, a gRPC
+server's address.
 **When the user gave you that address, or you know it is what it says it is,
 hand it straight to `add_app`**, which probes it before writing anything. Reach
 for `inspect_api` first only when you found the address yourself and aren't sure
