@@ -1099,15 +1099,14 @@ const HeadersContent = function ({ methodCall }: HeadersContentProps) {
   // What the server said while it was working, which reached us between the request
   // and the response and is stated where it happened.
   const notices = methodCall.notices ?? [];
-  // A phone has no width for a key column: the longest name would take most of it.
-  const stacked = useMediaQuery(PHONE_QUERY);
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto px-4 py-3 font-mono text-xs">
-      <div className="grid" style={{ gridTemplateColumns: stacked ? "minmax(0,1fr)" : "max-content minmax(0,1fr)", columnGap: 28, rowGap: 3 }}>
+    <div className="@container min-h-0 flex-1 overflow-auto px-4 py-3 font-mono text-xs">
+      {/* A narrow pane has no width for a key column: the longest name would take most of it. */}
+      <div className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-7 gap-y-[3px] @max-[520px]:grid-cols-[minmax(0,1fr)]">
         <HeaderGroupBar label="Request" headers={requestHeaders} size={payloadBytes(methodCall.input)} />
         {requestLine && <RequestLine line={requestLine} />}
-        <HeaderRows headers={requestHeaders} stacked={stacked} />
+        <HeaderRows headers={requestHeaders} />
         {notices.length > 0 && (
           <>
             <HeaderGroupBar label="Notices" headers={{}} className="mt-4" />
@@ -1129,7 +1128,7 @@ const HeadersContent = function ({ methodCall }: HeadersContentProps) {
         />
         {/* A call with no response yet keeps its bar and nothing under it: the half
             exists, and a placeholder would be stating something nobody sent. */}
-        {answered && <HeaderRows headers={responseHeaders} stacked={stacked} />}
+        {answered && <HeaderRows headers={responseHeaders} />}
       </div>
     </div>
   );
@@ -1170,15 +1169,17 @@ const HeaderGroupBar = function ({ label, headers, status, durationMs, size, pen
     <div className={cn("mb-1.5 flex items-center gap-2.5", className)} style={{ gridColumn: "1/-1" }}>
       <span className="shrink-0 text-[11px] uppercase tracking-[0.07em] text-muted-foreground">{label}</span>
       {status && (
-        <span className={cn("flex h-5 shrink-0 items-center gap-1.5 rounded-md border px-1.5 text-[11px]", statusToneClass[status.tone])}>
+        <span className={cn("flex h-5 min-w-0 items-center gap-1.5 rounded-md border px-1.5 text-[11px]", statusToneClass[status.tone])}>
           <span className="font-medium">{status.code}</span>
-          {status.reason && <span>{status.reason}</span>}
+          {status.reason && <span className="truncate">{status.reason}</span>}
         </span>
       )}
       {pending && <span role="img" aria-label="Waiting for a response" className={cn("size-1.5 shrink-0 rounded-full", dotClass("pending"))} />}
       <span className="h-px min-w-4 flex-1 bg-border" />
-      {durationMs !== undefined && <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">{formatDuration(durationMs)}</span>}
-      {size !== undefined && <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground">{formatBytes(size)}</span>}
+      {durationMs !== undefined && (
+        <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground @max-[340px]:hidden">{formatDuration(durationMs)}</span>
+      )}
+      {size !== undefined && <span className="shrink-0 tabular-nums text-[11px] text-muted-foreground @max-[340px]:hidden">{formatBytes(size)}</span>}
       {names.length > 0 && (
         <IconButton
           icon={copied ? Check : Copy}
@@ -1216,17 +1217,17 @@ const RequestLine = function ({ line }: { line: string }) {
  * the log's job is to be complete, and reordering is editorialising. Both halves are
  * cells of the one grid, so a value starts at the same x wherever it is read.
  */
-const HeaderRows = function ({ headers, stacked }: { headers: { [key: string]: string }; stacked: boolean }) {
+const HeaderRows = function ({ headers }: { headers: { [key: string]: string } }) {
   return (
     <>
       {Object.keys(headers).map((name) => (
-        <HeaderRow key={name} name={name} value={headers[name]} stacked={stacked} />
+        <HeaderRow key={name} name={name} value={headers[name]} />
       ))}
     </>
   );
 };
 
-const HeaderRow = function ({ name, value, stacked }: { name: string; value: string; stacked: boolean }) {
+const HeaderRow = function ({ name, value }: { name: string; value: string }) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -1240,7 +1241,7 @@ const HeaderRow = function ({ name, value, stacked }: { name: string; value: str
   return (
     <div className="group contents">
       <span className="text-muted-foreground">{name}</span>
-      <span className={cn("relative wrap-anywhere text-foreground", stacked && "mb-1.5 pl-3")}>
+      <span className="relative wrap-anywhere text-foreground @max-[520px]:mb-1.5 @max-[520px]:pl-3">
         {value}
         <IconButton
           icon={copied ? Check : Copy}
