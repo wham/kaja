@@ -32,6 +32,11 @@ test("an app that cannot stream at all says so, for every kind", () => {
   expect(unsupportedReason({ clientStreaming: true }, "grpc")).toBe("Client streaming is not supported by Kaja yet.");
 });
 
+test("a GraphQL subscription is Kaja's limit, not GraphQL's", () => {
+  expect(unsupportedReason({}, "graphql")).toBeUndefined();
+  expect(unsupportedReason({ serverStreaming: true }, "graphql")).toBe("GraphQL subscriptions are not supported by Kaja yet.");
+});
+
 // A service with one method of each kind Kaja can meet.
 const empty = (name: string) => ({ name, typeName: `demo.${name}`, fields: [] });
 

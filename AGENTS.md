@@ -551,7 +551,7 @@ The one error surface in the chrome (`appErrors.ts`, `ErrorStatus.tsx`), floatin
 
 Server streaming works; client and bidirectional streaming don't, and the sentence for that is **"Client streaming is not supported by Kaja yet."** — naming the kind and nothing else, because everyone who reads it is somewhere different. `ui/src/streaming.ts` is the whole decision: `streamingKind`, `unsupportedReason` (the sentence, or `undefined`), and the code the refusal is labelled by.
 
-**A gRPC app is the only one a stream can come back through**, because it is the only one whose calls are forwarded; every other app answers with one message. So `unsupportedReason` takes the app type too, and a streaming method on any other app is refused with the **app's own limit** rather than Kaja's, said without a "yet".
+**A gRPC app is the only one a stream can come back through**, because it is the only one whose calls are forwarded; every other app answers with one message. So `unsupportedReason` takes the app type too, and a streaming method on any other app is refused with the **app's own limit** rather than Kaja's, said without a "yet". GraphQL is the exception, having subscriptions Kaja doesn't carry, so there the sentence is Kaja's.
 
 - **Listed, dimmed, marked.** Dropping the method would make the tree say the app has less than it does, so the row keeps its place with the sentence on it and the verbs that would call it omitted rather than disabled.
 - **Clicking still writes the draft, with the sentence over the call.** The request is what the method takes, and reading it is why you clicked. The editor's own complaint — the method is not on the synthesized service — reads as kaja having lost it, so the comment says what is actually going on.
@@ -616,7 +616,7 @@ Header parameters are ordinary request fields whose `json_name` is the header na
 - **The document Kaja wrote rides back as a notice**, so the Headers view states it between the request and the response.
 - **A GraphQL endpoint publishes nothing to discover an authorization server from**, so signing in works where Kaja knows the issuer (`signIns`, mirrored by `knownGraphqlServers`). Linear registers no client on request, so its client id is one Kaja ships (`clients.go`), **for an installed Kaja alone**: Linear has no device grant, so the redirect has to land on the machine the person is at, and a Kaja in a browser asks for a client ID of the person's own instead.
 - **A generated call writes only the arguments the field insists on**, whoever is reading it. An argument left out takes the server's default and one written out is sent, so `first: 0` asks for nothing; and a filter type reaches every other filter type many ways, so writing the whole shape was a literal of millions of properties and a window that stopped answering. `defaultMessage` carries a budget for the same reason, whatever the app.
-- Subscriptions are listed and refused as the app's own limit. Introspection is the only way a schema is read; a server that refuses it has no way in yet.
+- Subscriptions are listed and refused as Kaja's limit, since GraphQL has them. Introspection is the only way a schema is read; a server that refuses it has no way in yet.
 
 ### Chat app
 
