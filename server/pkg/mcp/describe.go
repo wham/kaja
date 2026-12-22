@@ -44,7 +44,7 @@ func (c Catalog) describeMethod(resolved resolvedMethod) string {
 	if method.Doc != "" {
 		fmt.Fprintf(&b, "%s\n", method.Doc)
 	}
-	if note := streamingNote(method.Streaming); note != "" {
+	if note := streamingNote(resolved.app.Type, method.Streaming); note != "" {
 		fmt.Fprintf(&b, "streaming: %s\n", note)
 	}
 	if method.Deprecated {
@@ -75,7 +75,10 @@ func (c Catalog) describeMethod(resolved resolvedMethod) string {
 // yet, so the note is why the method is listed rather than a description of the wire:
 // a script that calls one is refused, and no request fixes that. The UI says the same
 // sentence in the tree and over the generated call.
-func streamingNote(streaming string) string {
+func streamingNote(appType, streaming string) string {
+	if streaming != "" && appType == "graphql" {
+		return "GraphQL subscriptions are not supported by Kaja yet - calling this method is refused, whatever the request"
+	}
 	switch streaming {
 	case "client":
 		return "client streaming is not supported by Kaja yet - calling this method is refused, whatever the request"

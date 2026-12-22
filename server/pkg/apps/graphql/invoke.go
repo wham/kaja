@@ -32,7 +32,7 @@ func (in *instance) Invoke(ctx context.Context, call *apps.Call) (apps.Stream, e
 		return nil, fmt.Errorf("unknown method %q (the app may need to be recompiled)", call.Method)
 	}
 	if method.binding.keyword == "subscription" {
-		return nil, fmt.Errorf("a GraphQL app does not carry subscriptions")
+		return nil, fmt.Errorf("GraphQL subscriptions are not supported by Kaja yet")
 	}
 
 	headers, selected := takeSelection(call.Headers)

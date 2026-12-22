@@ -929,6 +929,26 @@ func TestStreamingIsMarkedByWhatItCosts(t *testing.T) {
 		"streaming: server streaming; the call hands back the last message, and all of them are in the run's log")
 }
 
+func TestGraphqlSubscriptionIsMarkedUnsupported(t *testing.T) {
+	bridge := newFakeBridge()
+	bridge.catalog = Catalog{Apps: []CatalogApp{{
+		Name: "tracker",
+		Type: "graphql",
+		Services: []CatalogService{{
+			Name:       "Subscription",
+			ImportPath: "tracker",
+			Methods: []CatalogMethod{
+				{Name: "ItemCreated", Signature: "ItemCreated(input: Input<ItemCreatedRequest>): Call<Item>", Input: "ItemCreatedRequest", Output: "Item", Streaming: "server"},
+			},
+		}},
+	}}}
+	srv := NewServer(bridge, token, version)
+
+	contains(t, tool(t, srv, "list_services", nil), "[not supported yet]")
+	contains(t, tool(t, srv, "describe_method", map[string]string{"method": "Subscription.ItemCreated"}),
+		"streaming: GraphQL subscriptions are not supported by Kaja yet - calling this method is refused, whatever the request")
+}
+
 // A deprecated method is listed and described like any other - Kaja still calls it -
 // with the API's own note on it, so an agent about to write a script sees it before
 // the call rather than after.
