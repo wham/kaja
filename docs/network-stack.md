@@ -136,6 +136,11 @@ The last frame is the trailer block:
 | `kaja-upstream` | one JSON object: `durationMs`, the exchange (`request`, `status`, `statusText`, or `grpcStatus` for a forwarded call), `requestHeaders` and `responseHeaders` (`${NAME}` values redacted back out), and on a failure the whole `error` |
 | *the server's own metadata* | a forwarded call only: what the gRPC server answered with, under its own names |
 
+- **A stream says it twice.** A subscription or a forwarded call also sends
+  `kaja-upstream` as a response header when it opens, without a duration: a
+  stream the script leaves or Stop ends never reaches its trailer. It is held to
+  3 KB, since a proxy refuses a response whose headers outgrow its buffer, and
+  drops the notices first and then the headers to fit.
 - **One carrier, one name.** There is one framing, so a Twirp failure is
   answered in gRPC-Web trailers like everything else rather than in a header
   of its own; and a trailer block is escaped, budgeted and parsed per name, so

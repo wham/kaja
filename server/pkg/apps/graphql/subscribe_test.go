@@ -97,6 +97,9 @@ func TestSubscriptionDeliversEventsUntilComplete(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if opening := stream.(apps.Opener).Opening(); opening.Status != http.StatusSwitchingProtocols || len(opening.ResponseHeaders) == 0 || len(opening.Notices) != 1 {
+		t.Errorf("opening %+v", opening)
+	}
 	for _, want := range []string{"One", "Two"} {
 		body, err := stream.Recv()
 		if err != nil {

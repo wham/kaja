@@ -309,6 +309,13 @@ func (s *ServerStream) Recv() ([]byte, error) {
 	return response, nil
 }
 
+// Header is what the server opened its answer with, waited for until it arrives or the
+// call ends.
+func (s *ServerStream) Header() map[string]string {
+	header, _ := s.stream.Header()
+	return ResponseMetadata(header, nil)
+}
+
 // Metadata is what the server answered with, header and trailer read as one the way a
 // unary call's is. A trailer exists only once the stream has ended, so this is read
 // after Recv has reported io.EOF or a failure.

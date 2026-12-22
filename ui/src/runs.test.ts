@@ -183,6 +183,10 @@ describe("callStatus", () => {
     expect(callStatus(methodCall({ streamOutputs: [] }))).toBe("streaming");
     expect(callStatus(methodCall({ streamOutputs: [], streamComplete: true, output: {} }))).toBe("success");
   });
+
+  it("has ended when a stream ends without a message", () => {
+    expect(callStatus(methodCall({ streamOutputs: [], streamComplete: true }))).toBe("success");
+  });
 });
 
 function printed(id: string, at: number, level: LogLevel, message = "hello"): ConsoleItem {

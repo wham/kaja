@@ -93,6 +93,8 @@ type exchange struct {
 	body     []byte
 	messages [][]byte
 	trailers string
+	// opening is the kaja-upstream header a stream opens with, still escaped.
+	opening string
 }
 
 // call makes the request the client makes: gRPC-Web at /app, every header the call
@@ -119,7 +121,7 @@ func callApp(t *testing.T, mux *http.ServeMux, app string, method string, messag
 
 	body := recorder.Body.Bytes()
 	messages, trailers := parseFrames(t, body)
-	return exchange{body: body, messages: messages, trailers: trailers}
+	return exchange{body: body, messages: messages, trailers: trailers, opening: recorder.Result().Header.Get(internalgrpc.UpstreamTrailer)}
 }
 
 func (e exchange) upstreamOf(t *testing.T) map[string]any {
@@ -358,6 +360,12 @@ func TestAForwardedCallReportsItsExchange(t *testing.T) {
 			}
 			if headersOf(t, envelope, "responseHeaders")["x-served-by"] != "upstream" {
 				t.Errorf("responseHeaders = %#v, want what the server answered with", envelope["responseHeaders"])
+			}
+			if strings.Contains(e.opening, tokenValue) || !strings.Contains(e.opening, "Bearer ${TOKEN}") {
+				t.Errorf("opening = %q, want the reference and never the value", e.opening)
+			}
+			if tc.status == 0 && !strings.Contains(e.opening, "x-served-by") {
+				t.Errorf("opening = %q, want the headers the server answered with", e.opening)
 			}
 			if envelope["grpcStatus"] != tc.status {
 				t.Errorf("grpcStatus = %#v, want %v", envelope["grpcStatus"], tc.status)

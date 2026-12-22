@@ -1127,8 +1127,9 @@ const HeadersContent = function ({ methodCall }: HeadersContentProps) {
           className="mt-4"
         />
         {/* A call with no response yet keeps its bar and nothing under it: the half
-            exists, and a placeholder would be stating something nobody sent. */}
-        {answered && <HeaderRows headers={responseHeaders} />}
+            exists, and a placeholder would be stating something nobody sent. A stream
+            has its headers before its first message. */}
+        {(answered || hasUpstream) && <HeaderRows headers={responseHeaders} />}
       </div>
     </div>
   );
