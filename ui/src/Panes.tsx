@@ -1,5 +1,7 @@
+import { Maximize2 } from "lucide-react";
 import { useCallback, useRef } from "react";
 import { cn } from "./cn";
+import { IconButton } from "./components/icon-button";
 import { LogPlace, movedHeight, movedShares, PaneShares } from "./paneShares";
 import { Pane, PANES } from "./scriptView";
 import { Splitter } from "./Splitter";
@@ -87,27 +89,44 @@ interface PaneTogglesProps {
   // A question nobody can see while the canvas is off.
   asking: boolean;
   onToggle: (pane: Pane) => void;
+  onFullScreen: () => void;
 }
 
-export function PaneToggles({ panes, asking, onToggle }: PaneTogglesProps) {
+export function PaneToggles({ panes, asking, onToggle, onFullScreen }: PaneTogglesProps) {
   return (
     <div role="group" aria-label="Views of the script" className="flex shrink-0 items-center gap-1">
       {PANES.map((pane) => {
         const on = panes.includes(pane);
         return (
-          <button
-            key={pane}
-            type="button"
-            data-testid={`pane-${pane}`}
-            aria-pressed={on}
-            onClick={() => onToggle(pane)}
-            className={cn(
-              "flex h-[26px] items-center gap-1.5 rounded-md border px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              on ? "border-border bg-muted text-foreground" : "border-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
+          <div key={pane} className={cn("flex h-[26px] items-stretch rounded-md border", on ? "border-border bg-muted" : "border-transparent")}>
+            <button
+              type="button"
+              data-testid={`pane-${pane}`}
+              aria-pressed={on}
+              onClick={() => onToggle(pane)}
+              className={cn(
+                "flex items-center gap-1.5 rounded-[5px] px-2.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                pane === "canvas" && "rounded-r-none",
+                on ? "text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              )}
+            >
+              <PaneLabel pane={pane} asking={asking && !on} />
+            </button>
+            {pane === "canvas" && (
+              <IconButton
+                icon={Maximize2}
+                aria-label="Full screen canvas"
+                variant="ghost"
+                size="sm"
+                data-testid="console-fullscreen"
+                onClick={onFullScreen}
+                className={cn(
+                  "h-auto w-6 rounded-l-none rounded-r-[5px] border-0 border-l text-muted-foreground hover:bg-accent hover:text-foreground [&_svg]:size-3",
+                  on ? "border-border" : "border-transparent",
+                )}
+              />
             )}
-          >
-            <PaneLabel pane={pane} asking={asking && !on} />
-          </button>
+          </div>
         );
       })}
     </div>
