@@ -1,4 +1,4 @@
-import type { Call, CallOptions, Input } from "kaja";
+import type { Call, CallOptions, Input, Stream } from "kaja";
 import type { Metadata, Money, PageInfo } from "../common/types";
 import type { Timestamp } from "../google/protobuf/timestamp";
 
@@ -145,7 +145,7 @@ export declare const AnalyticsService: {
     /**
      * Server-streaming
      */
-    StreamEvents(input: Input<StreamEventsRequest>, options?: CallOptions): Call<Event>;
+    StreamEvents(input: Input<StreamEventsRequest>, options?: CallOptions): Stream<Event>;
 };
 
 /**

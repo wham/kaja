@@ -490,7 +490,8 @@ await Actions.CreateWorkflowDispatch({
 
 ## A GraphQL app takes a selection
 
-A method of a GraphQL app is a field of its `Query` or `Mutation` type. Its first
+A method of a GraphQL app is a field of its `Query`, `Mutation` or `Subscription`
+type. Its first
 argument is the field's arguments; its second is **what to read off the result**,
 and the response holds those fields and no others:
 
@@ -511,6 +512,28 @@ field takes, listed in that field's declaration. Kaja writes the document and
 sends every argument as a variable, so an enum is the string it is. The response
 is keyed by the field (`response.issues`), with `errors` beside it where the
 server reported any. `describe_method` hands back the selection to start from.
+
+## A stream is read with a loop
+
+A gRPC server stream and a GraphQL subscription answer with more than one message.
+Loop over the call to read each as it arrives, and leave the loop to end it:
+
+```ts
+import { Subscription } from "linear";
+import { kaja } from "kaja";
+
+const events = kaja.table();
+let seen = 0;
+for await (const event of Subscription.IssueCreated({}, { identifier: true, title: true })) {
+  events.row({ id: event.issueCreated?.identifier, title: event.issueCreated?.title });
+  if (++seen === 5) break;
+}
+```
+
+Awaiting the call instead waits for the end and hands back the last message. A
+subscription rarely ends by itself, so **always loop and `break`**, or the run
+waits until it is stopped. It also waits where no event arrives, so tell the user
+what has to happen for one to.
 
 ## An API that isn't an app
 

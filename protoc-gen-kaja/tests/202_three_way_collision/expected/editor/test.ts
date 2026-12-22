@@ -1,4 +1,4 @@
-import type { Call, CallOptions, Input } from "kaja";
+import type { Call, CallOptions, Input, Stream } from "kaja";
 
 /**
  * Message named after a call type
@@ -16,6 +16,6 @@ export interface Request {
  * AND also has a server streaming method (requiring the actual ServerStreamingCall type)
  */
 export declare const MyService: {
-    GetItems(input: Input<Request>, options?: CallOptions): Call<ServerStreamingCall>;
+    GetItems(input: Input<Request>, options?: CallOptions): Stream<ServerStreamingCall>;
     SetItem(input: Input<ServerStreamingCall>, options?: CallOptions): Call<ServerStreamingCall>;
 };

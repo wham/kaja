@@ -77,7 +77,7 @@ func (c Catalog) describeMethod(resolved resolvedMethod) string {
 // sentence in the tree and over the generated call.
 func streamingNote(appType, streaming string) string {
 	if streaming != "" && appType == "graphql" {
-		return "GraphQL subscriptions are not supported by Kaja yet - calling this method is refused, whatever the request"
+		return "a subscription, which sends events until it is let go of and rarely ends by itself; read it with `for await (const event of ...)` and `break` when you have enough, because awaiting it waits for an end that may never come"
 	}
 	switch streaming {
 	case "client":
@@ -85,7 +85,7 @@ func streamingNote(appType, streaming string) string {
 	case "bidirectional":
 		return "bidirectional streaming is not supported by Kaja yet - calling this method is refused, whatever the request"
 	case "server":
-		return "server streaming; the call hands back the last message, and all of them are in the run's log"
+		return "server streaming; the call hands back the last message, and all of them are in the run's log. `for await (const message of ...)` reads them as they arrive"
 	}
 	return ""
 }

@@ -297,6 +297,11 @@ func (s *timedStream) Recv() ([]byte, error) {
 	message, err := s.stream.Recv()
 	if err != nil && !errors.Is(err, io.EOF) {
 		s.failure = err
+		var upstream *apps.UpstreamError
+		if errors.As(err, &upstream) {
+			upstream.DurationMs = time.Since(s.started).Milliseconds()
+			upstream.RequestHeaders = s.service.redact(s.resolver, upstream.RequestHeaders, s.sent)
+		}
 	}
 	return message, err
 }

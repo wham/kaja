@@ -411,7 +411,6 @@ message InspectGraphqlResponse {
 message GraphqlServer {
   int32 query_count = 1;
   int32 mutation_count = 2;
-  // Listed and never called: a GraphQL app carries no subscriptions.
   int32 subscription_count = 3;
 }
 
@@ -1056,6 +1055,9 @@ message GraphqlApp {
   string client_id = 6;
   // The scopes to ask for, where kaja knows none for the server.
   string scope = 7;
+  // Where subscriptions are served, e.g. "wss://example.com/subscriptions". Empty
+  // means the endpoint itself, over a WebSocket.
+  string subscription_url = 8;
 }
 
 message UpdateWorkspaceRequest {

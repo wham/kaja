@@ -929,7 +929,7 @@ func TestStreamingIsMarkedByWhatItCosts(t *testing.T) {
 		"streaming: server streaming; the call hands back the last message, and all of them are in the run's log")
 }
 
-func TestGraphqlSubscriptionIsMarkedUnsupported(t *testing.T) {
+func TestGraphqlSubscriptionSaysHowToReadIt(t *testing.T) {
 	bridge := newFakeBridge()
 	bridge.catalog = Catalog{Apps: []CatalogApp{{
 		Name: "tracker",
@@ -944,9 +944,9 @@ func TestGraphqlSubscriptionIsMarkedUnsupported(t *testing.T) {
 	}}}
 	srv := NewServer(bridge, token, version)
 
-	contains(t, tool(t, srv, "list_services", nil), "[not supported yet]")
+	contains(t, tool(t, srv, "list_services", nil), "[server stream]")
 	contains(t, tool(t, srv, "describe_method", map[string]string{"method": "Subscription.ItemCreated"}),
-		"streaming: GraphQL subscriptions are not supported by Kaja yet - calling this method is refused, whatever the request")
+		"streaming: a subscription, which sends events until it is let go of", "`for await (const event of ...)`")
 }
 
 // A deprecated method is listed and described like any other - Kaja still calls it -

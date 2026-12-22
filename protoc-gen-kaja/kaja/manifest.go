@@ -218,6 +218,9 @@ func (m *module) editorText() string {
 		if m.selects() {
 			names = append(names, "Selected", "Selection")
 		}
+		if m.streams() {
+			names = append(names, "Stream")
+		}
 		kaja = m.scope(names...)
 		clause := make([]importName, len(names))
 		for i, name := range names {
@@ -255,12 +258,16 @@ func serviceConst(svc *service, kaja map[string]string) string {
 			continue
 		}
 		writeDoc(&b, "    ", full, withRequestLine(meth), meth.deprecated, nil)
+		call := kaja["Call"]
+		if meth.serverStreaming {
+			call = kaja["Stream"]
+		}
 		if takesSelection(meth) {
 			fmt.Fprintf(&b, "    %s<S extends %s<%s>>(input: %s<%s>, select: S, options?: %s): %s<%s<%s, S>>;\n",
-				meth.name, kaja["Selection"], meth.output, kaja["Input"], meth.input, kaja["CallOptions"], kaja["Call"], kaja["Selected"], meth.output)
+				meth.name, kaja["Selection"], meth.output, kaja["Input"], meth.input, kaja["CallOptions"], call, kaja["Selected"], meth.output)
 			continue
 		}
-		fmt.Fprintf(&b, "    %s(input: %s<%s>, options?: %s): %s<%s>;\n", meth.name, kaja["Input"], meth.input, kaja["CallOptions"], kaja["Call"], meth.output)
+		fmt.Fprintf(&b, "    %s(input: %s<%s>, options?: %s): %s<%s>;\n", meth.name, kaja["Input"], meth.input, kaja["CallOptions"], call, meth.output)
 	}
 	b.WriteString("};")
 	return b.String()
@@ -272,6 +279,17 @@ func takesSelection(meth *method) bool {
 	for _, option := range meth.options {
 		if selection, ok := option.value.(string); ok && option.key == graphqlSelectOption && selection != "" {
 			return true
+		}
+	}
+	return false
+}
+
+func (m *module) streams() bool {
+	for _, svc := range m.services {
+		for _, meth := range svc.methods {
+			if meth.serverStreaming && !meth.clientStreaming {
+				return true
+			}
 		}
 	}
 	return false

@@ -2263,11 +2263,10 @@ func (x *InspectGraphqlResponse) GetProblem() *GraphqlProblem {
 }
 
 type GraphqlServer struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	QueryCount    int32                  `protobuf:"varint,1,opt,name=query_count,json=queryCount,proto3" json:"query_count,omitempty"`
-	MutationCount int32                  `protobuf:"varint,2,opt,name=mutation_count,json=mutationCount,proto3" json:"mutation_count,omitempty"`
-	// Listed and never called: a GraphQL app carries no subscriptions.
-	SubscriptionCount int32 `protobuf:"varint,3,opt,name=subscription_count,json=subscriptionCount,proto3" json:"subscription_count,omitempty"`
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	QueryCount        int32                  `protobuf:"varint,1,opt,name=query_count,json=queryCount,proto3" json:"query_count,omitempty"`
+	MutationCount     int32                  `protobuf:"varint,2,opt,name=mutation_count,json=mutationCount,proto3" json:"mutation_count,omitempty"`
+	SubscriptionCount int32                  `protobuf:"varint,3,opt,name=subscription_count,json=subscriptionCount,proto3" json:"subscription_count,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -6099,9 +6098,12 @@ type GraphqlApp struct {
 	// uses the one kaja ships for the server, where it ships one. Never a secret.
 	ClientId string `protobuf:"bytes,6,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	// The scopes to ask for, where kaja knows none for the server.
-	Scope         string `protobuf:"bytes,7,opt,name=scope,proto3" json:"scope,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Scope string `protobuf:"bytes,7,opt,name=scope,proto3" json:"scope,omitempty"`
+	// Where subscriptions are served, e.g. "wss://example.com/subscriptions". Empty
+	// means the endpoint itself, over a WebSocket.
+	SubscriptionUrl string `protobuf:"bytes,8,opt,name=subscription_url,json=subscriptionUrl,proto3" json:"subscription_url,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *GraphqlApp) Reset() {
@@ -6179,6 +6181,13 @@ func (x *GraphqlApp) GetClientId() string {
 func (x *GraphqlApp) GetScope() string {
 	if x != nil {
 		return x.Scope
+	}
+	return ""
+}
+
+func (x *GraphqlApp) GetSubscriptionUrl() string {
+	if x != nil {
+		return x.SubscriptionUrl
 	}
 	return ""
 }
@@ -6663,7 +6672,7 @@ const file_proto_api_proto_rawDesc = "" +
 	"\x05scope\x18\a \x01(\tR\x05scope\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x8d\x02\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xb8\x02\n" +
 	"\n" +
 	"GraphqlApp\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x122\n" +
@@ -6673,7 +6682,8 @@ const file_proto_api_proto_rawDesc = "" +
 	"\fapi_key_name\x18\x05 \x01(\tR\n" +
 	"apiKeyName\x12\x1b\n" +
 	"\tclient_id\x18\x06 \x01(\tR\bclientId\x12\x14\n" +
-	"\x05scope\x18\a \x01(\tR\x05scope\x1a:\n" +
+	"\x05scope\x18\a \x01(\tR\x05scope\x12)\n" +
+	"\x10subscription_url\x18\b \x01(\tR\x0fsubscriptionUrl\x1a:\n" +
 	"\fHeadersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"B\n" +

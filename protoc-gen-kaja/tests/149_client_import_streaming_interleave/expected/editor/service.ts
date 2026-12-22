@@ -1,4 +1,4 @@
-import type { Call, CallOptions, Input } from "kaja";
+import type { Call, CallOptions, Input, Stream } from "kaja";
 import type { ItemRequest, ItemResponse } from "./item";
 import type { UserRequest, UserResponse } from "./user";
 
@@ -11,5 +11,5 @@ import type { UserRequest, UserResponse } from "./user";
 export declare const DataService: {
     GetUser(input: Input<UserRequest>, options?: CallOptions): Call<UserResponse>;
     GetItem(input: Input<ItemRequest>, options?: CallOptions): Call<ItemResponse>;
-    SearchUser(input: Input<UserRequest>, options?: CallOptions): Call<UserResponse>;
+    SearchUser(input: Input<UserRequest>, options?: CallOptions): Stream<UserResponse>;
 };

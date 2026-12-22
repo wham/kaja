@@ -1,4 +1,4 @@
-import type { Call, CallOptions, Input } from "kaja";
+import type { Call, CallOptions, Input, Stream } from "kaja";
 import type { Address, Metadata, AuditInfo, PageInfo } from "../common/types";
 
 /**
@@ -177,5 +177,5 @@ export declare const AuthService: {
     /**
      * Server-streaming RPC
      */
-    ListUsers(input: Input<ListUsersRequest>, options?: CallOptions): Call<ListUsersResponse>;
+    ListUsers(input: Input<ListUsersRequest>, options?: CallOptions): Stream<ListUsersResponse>;
 };

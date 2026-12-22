@@ -74,11 +74,19 @@ func Serve(w http.ResponseWriter, r *http.Request, method string, headers map[st
 			break
 		}
 		if err != nil {
-			slog.Error("Call failed", "method", method, "error", err)
+			// A stream the caller let go of ended the way it was meant to.
+			if r.Context().Err() == nil {
+				slog.Error("Call failed", "method", method, "error", err)
+			}
 			// A stream that fails partway through keeps the messages it already sent: the
 			// status says what stopped it, and the frames before it stand.
-			code, grpcMessage := grpcStatusOf(err)
 			report := stream.Report()
+			var upstream *apps.UpstreamError
+			if errors.As(err, &upstream) {
+				writeFailure(response, err)
+				return
+			}
+			code, grpcMessage := grpcStatusOf(err)
 			response.end(code, grpcMessage, apps.UpstreamOf(report), metadataOf(report))
 			return
 		}

@@ -125,6 +125,7 @@ export const appTypes: AppTypeDefinition[] = [
       { key: "apiKeyName", label: "Header name", type: "text", optional: true },
       { key: "clientId", label: "OAuth client ID", type: "text", optional: true },
       { key: "scope", label: "OAuth scopes", type: "text", optional: true },
+      { key: "subscriptionUrl", label: "Subscription endpoint", type: "url", optional: true },
     ],
   },
   {

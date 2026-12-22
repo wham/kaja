@@ -94,11 +94,12 @@ export function buildMcpCatalog(apps: App[], variableNames: string[] = []): McpC
 function describeMethod(app: App, service: Service, method: Method): McpMethod {
   const input = method.input ?? "unknown";
   const output = method.output ?? "unknown";
+  const call = streamingKind(method) === "server" ? "Stream" : "Call";
   const described: McpMethod = {
     name: method.name,
     signature: method.selects
-      ? `${method.name}(input: Input<${input}>, select: Selection<${output}>): Call<${output}>`
-      : `${method.name}(input: Input<${input}>): Call<${output}>`,
+      ? `${method.name}(input: Input<${input}>, select: Selection<${output}>): ${call}<${output}>`
+      : `${method.name}(input: Input<${input}>): ${call}<${output}>`,
     input,
     output,
     example: generateMethodEditorCode(app, service, method, "required"),

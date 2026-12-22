@@ -796,7 +796,7 @@ function readPayload(value: unknown, closed: ReadonlySet<string>, root: string):
 // list is what says a streaming call has answered.
 function hasResponse(methodCall: MethodCall): boolean {
   if (methodCall.output !== undefined || methodCall.error !== undefined) return true;
-  return methodCall.streamOutputs !== undefined && methodCall.streamOutputs.length > 0;
+  return methodCall.streamOutputs !== undefined && (methodCall.streamOutputs.length > 0 || methodCall.streamComplete === true);
 }
 
 /**
