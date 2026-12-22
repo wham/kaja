@@ -1,4 +1,3 @@
-import { CodeXml, LucideIcon, ScrollText, Shapes } from "lucide-react";
 import { useCallback, useRef } from "react";
 import { cn } from "./cn";
 import { LogPlace, movedHeight, movedShares, PaneShares } from "./paneShares";
@@ -6,11 +5,7 @@ import { Pane, PANES } from "./scriptView";
 import { Splitter } from "./Splitter";
 import { usePersistedState } from "./usePersistedState";
 
-const PANE_LABELS: { [pane in Pane]: { label: string; icon: LucideIcon } } = {
-  code: { label: "Code", icon: CodeXml },
-  canvas: { label: "Canvas", icon: Shapes },
-  log: { label: "Log", icon: ScrollText },
-};
+const PANE_LABELS: { [pane in Pane]: string } = { code: "Code", canvas: "Canvas", log: "Log" };
 
 const EVEN: PaneShares = { code: 1, canvas: 1, log: 1 };
 const LOG_HEIGHT = 0.4;
@@ -120,11 +115,9 @@ export function PaneToggles({ panes, asking, onToggle }: PaneTogglesProps) {
 }
 
 export function PaneLabel({ pane, asking }: { pane: Pane; asking: boolean }) {
-  const { label, icon: Icon } = PANE_LABELS[pane];
   return (
     <>
-      <Icon size={14} className="shrink-0" />
-      {label}
+      {PANE_LABELS[pane]}
       {pane === "canvas" && asking && <span data-testid="canvas-badge" className="h-1.5 w-1.5 rounded-full bg-amber-500" />}
     </>
   );

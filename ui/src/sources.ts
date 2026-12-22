@@ -12,6 +12,8 @@ export interface Source {
   text: string;
   serviceNames: string[];
   interfaces: string[];
+  // The name each message is declared under, by its type name.
+  messageNames?: { [typeName: string]: string };
   enums: { [key: string]: { object: any } };
   // The generated types this source declares, as a script reads them.
   declarations: { [name: string]: Declaration };
@@ -107,6 +109,7 @@ export function loadSources(manifest: Manifest, reflection: Reflection, appName:
       text: module.editorText,
       serviceNames: module.services.map((service) => service.name),
       interfaces: module.messages.map((message) => message.name),
+      messageNames: Object.fromEntries(module.messages.map((message) => [message.typeName, message.name])),
       enums,
       declarations: Object.fromEntries(module.declarations.map((declaration) => [declaration.name, declaration])),
     };

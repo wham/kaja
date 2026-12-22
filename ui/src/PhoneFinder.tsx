@@ -137,18 +137,19 @@ export function PhoneFinder({ recent, elsewhere, open, onOpenChange }: PhoneFind
 
 /** The header's label: where you are. */
 export function PhoneLocation({ current }: { current: Destination }) {
-  const Icon = current.icon;
   const qualifier = current.origin;
   return (
-    <div className="flex min-w-0 flex-1 items-center justify-center gap-2">
-      <Icon size={15} className={cn("shrink-0 text-muted-foreground", current.provisional && "opacity-60")} />
+    <div className="flex min-w-0 flex-1 flex-col items-center justify-center">
       <span
-        className={cn("min-w-0 truncate text-sm font-medium", current.file && "font-mono", current.provisional ? "text-muted-foreground" : "text-foreground")}
+        className={cn(
+          "max-w-full truncate text-sm font-medium",
+          current.file && "font-mono",
+          current.provisional ? "text-muted-foreground" : "text-foreground",
+        )}
       >
         {current.file ? <FileName name={current.name} /> : current.name}
       </span>
-      {/* The place gives way before the name does. */}
-      {qualifier && <span className="min-w-0 shrink-[3] truncate text-sm text-muted-foreground">{qualifier}</span>}
+      {qualifier && <span className="max-w-full truncate text-xs text-muted-foreground">{qualifier}</span>}
     </div>
   );
 }
