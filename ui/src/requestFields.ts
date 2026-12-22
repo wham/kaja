@@ -9,13 +9,11 @@ import { isCall, keyName, parseScript, walk } from "./scriptSyntax";
 import { resolveMethod } from "./valueCompletions";
 
 /**
- * The fields a call's request could send and which of them it does, and the two edits that change
- * which it does. Like a value, each is a splice of the source: a field is added as
+ * The fields a call's request could still send, and the two edits that change which it does. Like a value, each is a splice of the source: a field is added as
  * the property a generated call would have written, and removed as that property.
  */
 
 interface Request {
-  // Undefined where the call's method did not resolve, whose written fields are still listed.
   app?: App;
   message?: IMessageType<any>;
   call: CallExpression | OptionalCallExpression;
@@ -38,12 +36,9 @@ function requestAt(code: string, apps: App[], call: number): Request | undefined
   return found;
 }
 
-/**
- * Where each call is written whose fields the steps can list, which is what it could send
- * or what it writes, and whether any of them is still to be written.
- */
-export function callsListingFields(code: string, apps: App[]): Map<number, boolean> {
-  const calls = new Map<number, boolean>();
+/** Where each call is written that has a field still to be written. */
+export function callsLackingFields(code: string, apps: App[]): Set<number> {
+  const calls = new Set<number>();
   const file = parseScript(code);
   if (!file) return calls;
   walk(file.program, (node) => {
@@ -52,21 +47,22 @@ export function callsListingFields(code: string, apps: App[]): Map<number, boole
     const object = argument && unwrap(argument);
     if (object && object.type !== "ObjectExpression") return;
     const message = resolveMethod(file, node, apps)?.method.I;
-    const takes = message?.fields.some((field) => !field.oneof);
-    const writes = object?.type === "ObjectExpression" && object.properties.some((member) => member.type === "ObjectProperty" && !member.computed);
-    if (takes || writes) calls.set(node.start!, message !== undefined && lacksField(message, object as ObjectExpression | undefined));
+    if (message && lacksField(message, object as ObjectExpression | undefined)) calls.add(node.start!);
   });
   return calls;
 }
 
 function lacksField(message: IMessageType<any>, object: ObjectExpression | undefined): boolean {
-  return message.fields.some((field) => {
-    if (field.oneof) return false;
-    const written = object && propertyOf(object, field);
-    if (!written) return true;
-    const value = unwrap(written.value as Node);
-    return opens(field) && value.type === "ObjectExpression" && lacksField(field.T(), value);
-  });
+  return message.fields.some((field) => isAddable(field, object));
+}
+
+// A message partly written still holds fields to add, and one written whole holds none.
+function isAddable(field: FieldInfo, object: ObjectExpression | undefined): boolean {
+  if (field.oneof) return false;
+  const written = object && propertyOf(object, field);
+  if (!written) return true;
+  const value = unwrap(written.value as Node);
+  return opens(field) && value.type === "ObjectExpression" && lacksField(field.T(), value);
 }
 
 interface Level {
@@ -87,39 +83,11 @@ function levelAt(request: Request, path: string[]): Level | undefined {
   return level;
 }
 
-export interface FieldRow {
-  name: string;
-  // Undefined for a property the request writes that none of its message's fields is.
-  field?: FieldInfo;
-  // Where the property is written, undefined while it is not.
-  property?: number;
-  // A message written as a literal, or not at all, is walked into rather than ticked.
-  walks: boolean;
-}
-
-/**
- * Every field the request could write under `path`, each saying whether it does, then
- * the properties it writes that no field names, so each of those can still be taken out.
- */
-export function fieldRows(code: string, apps: App[], call: number, path: string[]): FieldRow[] {
+/** The fields under `path` the request does not write yet, a message among them while any of its own is left. */
+export function addableFields(code: string, apps: App[], call: number, path: string[]): FieldInfo[] {
   const request = requestAt(code, apps, call);
   const level = request && levelAt(request, path);
-  if (!level) return [];
-  const matched = new Set<ObjectProperty>();
-  const rows: FieldRow[] = (level.message?.fields ?? [])
-    .filter((field) => !field.oneof)
-    .map((field) => {
-      const written = level.object && propertyOf(level.object, field);
-      if (written) matched.add(written);
-      const walks = opens(field) && (!written || unwrap(written.value as Node).type === "ObjectExpression");
-      return { name: field.localName, field, property: written?.start ?? undefined, walks };
-    });
-  for (const member of level.object?.properties ?? []) {
-    if (member.type !== "ObjectProperty" || member.computed || matched.has(member)) continue;
-    const name = keyName(member.key);
-    if (name !== undefined) rows.push({ name, property: member.start!, walks: false });
-  }
-  return rows;
+  return (level?.message?.fields ?? []).filter((field) => isAddable(field, level?.object));
 }
 
 /** The message at `path` under one, or undefined where the path leads to none. */
