@@ -407,9 +407,6 @@ export interface InspectGraphqlResponse {
 export interface GraphqlServer {
     queryCount: number;
     mutationCount: number;
-    /**
-     * Listed and never called: a GraphQL app carries no subscriptions.
-     */
     subscriptionCount: number;
 }
 
@@ -1161,6 +1158,11 @@ export interface GraphqlApp {
      * The scopes to ask for, where kaja knows none for the server.
      */
     scope: string;
+    /**
+     * Where subscriptions are served, e.g. "wss://example.com/subscriptions". Empty
+     * means the endpoint itself, over a WebSocket.
+     */
+    subscriptionUrl: string;
 }
 
 export interface UpdateWorkspaceRequest {
@@ -1869,7 +1871,8 @@ export const GraphqlApp: MessageType<GraphqlApp> = new MessageType<GraphqlApp>("
     { no: 4, name: "token", kind: "scalar", T: 9 },
     { no: 5, name: "api_key_name", kind: "scalar", T: 9 },
     { no: 6, name: "client_id", kind: "scalar", T: 9 },
-    { no: 7, name: "scope", kind: "scalar", T: 9 }
+    { no: 7, name: "scope", kind: "scalar", T: 9 },
+    { no: 8, name: "subscription_url", kind: "scalar", T: 9 }
 ]);
 
 export const UpdateWorkspaceRequest: MessageType<UpdateWorkspaceRequest> = new MessageType<UpdateWorkspaceRequest>("UpdateWorkspaceRequest", [

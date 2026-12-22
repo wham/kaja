@@ -124,6 +124,20 @@ export interface Call<T> extends PromiseLike<T> {
 }
 
 /**
+ * A call that answers with more than one message: a server stream, or a GraphQL
+ * subscription. Loop over it to read each message as it arrives:
+ *
+ *   for await (const event of Subscription.IssueCreated({}, { id: true, title: true })) {
+ *     table.row({ issue: event.issueCreated?.title });
+ *     if (++seen === 5) break;
+ *   }
+ *
+ * Leaving the loop ends the call. Awaiting the call instead waits for the stream to
+ * end and hands back the last message, and a subscription rarely ends by itself.
+ */
+export interface Stream<T> extends Call<T>, AsyncIterable<T> {}
+
+/**
  * What a call is made with, beyond the request it sends. Optional on every
  * method: a call that says nothing about its headers sends the app's own.
  *

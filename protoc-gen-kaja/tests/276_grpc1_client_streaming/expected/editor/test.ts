@@ -1,4 +1,4 @@
-import type { Call, CallOptions, Input } from "kaja";
+import type { Call, CallOptions, Input, Stream } from "kaja";
 
 export interface Req {
     q: string;
@@ -9,5 +9,5 @@ export interface Resp {
 }
 
 export declare const MySvc: {
-    ServerStream(input: Input<Req>, options?: CallOptions): Call<Resp>;
+    ServerStream(input: Input<Req>, options?: CallOptions): Stream<Resp>;
 };

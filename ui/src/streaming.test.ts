@@ -20,8 +20,7 @@ test("only a stream from the client is refused, and the reason names its kind", 
   expect(unsupportedReason({ serverStreaming: true, clientStreaming: true })).toBe("Bidirectional streaming is not supported by Kaja yet.");
 });
 
-// A gRPC app is the only one whose calls are forwarded, so it is the only one a
-// stream can come back through. Everywhere else the limit is the app's own, which is
+// Only a gRPC app and a GraphQL subscription can stream. Everywhere else the limit is the app's own, which is
 // why it is said without a "yet" and covers the kind Kaja does support.
 test("an app that cannot stream at all says so, for every kind", () => {
   expect(unsupportedReason({}, "twirp")).toBeUndefined();
@@ -32,9 +31,9 @@ test("an app that cannot stream at all says so, for every kind", () => {
   expect(unsupportedReason({ clientStreaming: true }, "grpc")).toBe("Client streaming is not supported by Kaja yet.");
 });
 
-test("a GraphQL subscription is Kaja's limit, not GraphQL's", () => {
+test("a GraphQL subscription is called like a server stream", () => {
   expect(unsupportedReason({}, "graphql")).toBeUndefined();
-  expect(unsupportedReason({ serverStreaming: true }, "graphql")).toBe("GraphQL subscriptions are not supported by Kaja yet.");
+  expect(unsupportedReason({ serverStreaming: true }, "graphql")).toBeUndefined();
 });
 
 // A service with one method of each kind Kaja can meet.

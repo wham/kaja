@@ -1,4 +1,4 @@
-import type { Call, CallOptions, Input } from "kaja";
+import type { Call, CallOptions, Input, Stream } from "kaja";
 
 export interface A {
     v: string;
@@ -23,6 +23,6 @@ export interface D {
  */
 export declare const Svc: {
     Unary1(input: Input<A>, options?: CallOptions): Call<B>;
-    Stream1(input: Input<C>, options?: CallOptions): Call<D>;
-    Stream2(input: Input<A>, options?: CallOptions): Call<B>;
+    Stream1(input: Input<C>, options?: CallOptions): Stream<D>;
+    Stream2(input: Input<A>, options?: CallOptions): Stream<B>;
 };

@@ -17,8 +17,8 @@ export function methodEffect(method: Pick<Method, "name" | "http">): MethodEffec
   return { read: readingName(method.name), certain: false };
 }
 
-// QUERY is a GraphQL query, which reads by definition.
-const READING_VERBS = new Set(["GET", "HEAD", "OPTIONS", "TRACE", "QUERY"]);
+// QUERY and SUBSCRIPTION are GraphQL's, and read by definition.
+const READING_VERBS = new Set(["GET", "HEAD", "OPTIONS", "TRACE", "QUERY", "SUBSCRIPTION"]);
 
 const READING_PREFIXES = [
   "Get",

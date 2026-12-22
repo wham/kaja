@@ -1,4 +1,4 @@
-import type { Call, CallOptions, Input } from "kaja";
+import type { Call, CallOptions, Input, Stream } from "kaja";
 
 export interface Request {
     query: string;
@@ -9,7 +9,7 @@ export interface Response {
 }
 
 export declare const StreamService: {
-    Watch(input: Input<Request>, options?: CallOptions): Call<Response>;
+    Watch(input: Input<Request>, options?: CallOptions): Stream<Response>;
 };
 
 export declare const QueryService: {

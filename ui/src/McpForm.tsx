@@ -58,7 +58,8 @@ function inspectionKey(parameters: Record<string, string>): string {
 
 // The fields that make up the credential, which is the server's rather than the
 // form's: a token typed for one host may not be sent to the next one typed.
-const CREDENTIAL_KEYS = ["auth", "token", "apiKeyName", "clientId", "scope"];
+// The subscription endpoint is sent the credential too, so it goes with the host.
+const CREDENTIAL_KEYS = ["auth", "token", "apiKeyName", "clientId", "scope", "subscriptionUrl"];
 
 function hostOf(url: string): string {
   try {

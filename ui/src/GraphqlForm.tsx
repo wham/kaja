@@ -194,6 +194,7 @@ export function GraphqlForm({
   };
 
   const auth = (parameters.auth ?? "").trim() || ((parameters.token ?? "").trim() ? AUTH_BEARER : AUTH_NONE);
+  const showSubscriptions = Boolean(server && server.subscriptionCount > 0) || Boolean(parameters.subscriptionUrl);
   const showAuthentication = Boolean(server) || auth === AUTH_OAUTH || Boolean(problem && WANTS_CREDENTIAL.has(problem.kind));
 
   return (
@@ -336,6 +337,25 @@ export function GraphqlForm({
           />
         </FormSection>
       )}
+
+      {showSubscriptions && (
+        <FormSection fields={["subscriptionUrl"]}>
+          <div className="flex flex-col gap-2">
+            <label className="text-sm font-medium text-foreground" htmlFor="graphql-subscription-url">
+              Subscription endpoint
+            </label>
+            <VariableSuggestInput
+              id="graphql-subscription-url"
+              value={parameters.subscriptionUrl ?? ""}
+              onValueChange={(value) => setParameter("subscriptionUrl", value)}
+              variables={variables}
+              placeholder={url.trim().replace(/^http/, "ws")}
+              disabled={readOnly}
+            />
+            <p className="text-xs text-muted-foreground">Only needed where subscriptions are served at another address.</p>
+          </div>
+        </FormSection>
+      )}
     </div>
   );
 }
@@ -347,7 +367,7 @@ function ServerSummary({ server, onRefresh }: { server: GraphqlServer; onRefresh
       <CircleCheck size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
       <span className="min-w-0 truncate">
         <span className="text-foreground">{parts.join(" · ")}</span> read by introspection
-        {server.subscriptionCount > 0 && ` · ${pluralCount(server.subscriptionCount, "subscription")} listed, not called`}
+        {server.subscriptionCount > 0 && ` · ${pluralCount(server.subscriptionCount, "subscription")}`}
       </span>
       <IconButton icon={RefreshCw} aria-label="Reload from server" variant="ghost" size="xs" className="ml-auto shrink-0" onClick={onRefresh} />
     </div>

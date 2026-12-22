@@ -3,6 +3,7 @@ module github.com/wham/kaja/v2
 go 1.26.0
 
 require (
+	github.com/coder/websocket v1.8.17
 	github.com/evanw/esbuild v0.28.2
 	github.com/wham/kaja/v2/protoc-gen-kaja v0.0.0
 	github.com/wham/protoc-go v0.8.0

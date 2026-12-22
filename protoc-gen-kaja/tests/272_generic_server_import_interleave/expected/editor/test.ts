@@ -1,4 +1,4 @@
-import type { Call, CallOptions, Input } from "kaja";
+import type { Call, CallOptions, Input, Stream } from "kaja";
 
 export interface Alpha {
     a: string;
@@ -24,6 +24,6 @@ export interface Delta {
  * emits RpcInputStream at the top before all message types.
  */
 export declare const MySvc: {
-    StreamA(input: Input<Alpha>, options?: CallOptions): Call<Beta>;
-    StreamB(input: Input<Gamma>, options?: CallOptions): Call<Delta>;
+    StreamA(input: Input<Alpha>, options?: CallOptions): Stream<Beta>;
+    StreamB(input: Input<Gamma>, options?: CallOptions): Stream<Delta>;
 };

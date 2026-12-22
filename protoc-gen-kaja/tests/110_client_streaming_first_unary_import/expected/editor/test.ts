@@ -1,4 +1,4 @@
-import type { Call, CallOptions, Input } from "kaja";
+import type { Call, CallOptions, Input, Stream } from "kaja";
 
 export interface Request {
     query: string;
@@ -14,6 +14,6 @@ export interface Response {
  * in the client file (before stackIntercept, not after streaming call types).
  */
 export declare const StreamFirst: {
-    Watch(input: Input<Request>, options?: CallOptions): Call<Response>;
+    Watch(input: Input<Request>, options?: CallOptions): Stream<Response>;
     DoSomething(input: Input<Request>, options?: CallOptions): Call<Response>;
 };

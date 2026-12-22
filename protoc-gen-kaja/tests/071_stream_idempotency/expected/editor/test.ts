@@ -1,4 +1,4 @@
-import type { Call, CallOptions, Input } from "kaja";
+import type { Call, CallOptions, Input, Stream } from "kaja";
 
 export interface Request {
     query: string;
@@ -12,5 +12,5 @@ export declare const TestService: {
     /**
      * Server streaming with idempotency - is this allowed?
      */
-    StreamWithIdempotency(input: Input<Request>, options?: CallOptions): Call<Response>;
+    StreamWithIdempotency(input: Input<Request>, options?: CallOptions): Stream<Response>;
 };

@@ -22,16 +22,13 @@ export function streamingKind(method: Streams): StreamingKind | undefined {
 // thing about it, because a reader who meets it in the sidebar and again in a run
 // must not have to work out whether they are the same limit.
 //
-// A gRPC app is the only one whose calls are forwarded, so it is the only one a
-// stream can come back through: every other app answers with one message. That is
-// the app's own limit rather than Kaja's, so it is said without a "yet" and it
-// covers all three kinds. GraphQL is the exception: a subscription is a stream, and
-// what doesn't carry one is Kaja.
+// A gRPC app and a GraphQL subscription are what a stream can come back through: every
+// other app answers with one message. That is the app's own limit rather than Kaja's,
+// so it is said without a "yet" and it covers all three kinds.
 export function unsupportedReason(method: Streams, app?: string): string | undefined {
   const kind = streamingKind(method);
   if (kind === undefined) return undefined;
-  if (app === "graphql") return "GraphQL subscriptions are not supported by Kaja yet.";
-  if (app !== undefined && app !== "grpc") {
+  if (app !== undefined && app !== "grpc" && app !== "graphql") {
     return `${appTypeLabel(app)} has no streaming.`;
   }
   switch (kind) {

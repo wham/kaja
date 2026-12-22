@@ -1,4 +1,4 @@
-import type { Call, CallOptions, Input } from "kaja";
+import type { Call, CallOptions, Input, Stream } from "kaja";
 
 export interface Req {
     name: string;
@@ -9,6 +9,6 @@ export interface Res {
 }
 
 export declare const MixedService: {
-    Watch(input: Input<Req>, options?: CallOptions): Call<Res>;
+    Watch(input: Input<Req>, options?: CallOptions): Stream<Res>;
     Do(input: Input<Req>, options?: CallOptions): Call<Res>;
 };

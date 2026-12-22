@@ -80,11 +80,10 @@ func methodLine(resolved resolvedMethod) string {
 	}
 	// Which way it streams is only worth a mark for what it costs the caller: one
 	// direction is called like any other method, the other two not at all.
-	switch {
-	case method.Streaming == "":
-	case method.Streaming == "server" && resolved.app.Type != "graphql":
+	switch method.Streaming {
+	case "server":
 		marks = append(marks, "server stream")
-	default:
+	case "client", "bidirectional":
 		marks = append(marks, "not supported yet")
 	}
 	if method.Deprecated {

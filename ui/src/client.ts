@@ -2,13 +2,14 @@ import { GrpcWebFetchTransport } from "@protobuf-ts/grpcweb-transport";
 import { stackIntercept } from "@protobuf-ts/runtime-rpc";
 import type { RpcMetadata, RpcTransport } from "@protobuf-ts/runtime-rpc";
 import { APP_HEADER, appHeaders, appType, HEADER_META_PREFIX, isAppHeader, mergeHeaders, transportHeaders } from "./appTypes";
-import { Call, CallOptions, callResponseHeaders, Kaja, MethodCall, MethodCallHeaders, StepRef } from "./kaja";
+import { Call, CallOptions, callResponseHeaders, Kaja, MethodCall, MethodCallHeaders, StepRef, StreamCall } from "./kaja";
 import { rpcErrorMessage } from "./rpcMessage";
 import { TOOL_ERROR_CODE, ToolFailure, UPSTREAM_TRAILER, decodeTrailerValue, parseUpstream } from "./upstream";
 import { Client, AppRef, Methods, Service } from "./apps";
 import { APP_OF } from "./rateLimit";
 import type { Reflection } from "./protoReflection";
 import { browserValuesInterceptor, VALUES_TRAILER } from "./browserValues";
+import { MessageFeed } from "./messageFeed";
 import { getBaseUrlForApp, GRPC_WEB_FORMAT } from "./server/connection";
 import { unsupportedReason, UNSUPPORTED_CODE } from "./streaming";
 import { uuidV4 } from "./uuid";
@@ -134,6 +135,7 @@ export function createClient(
         callOptions: CallOptions | undefined,
         hold: (methodCall: MethodCall) => void,
         at: StepRef | undefined,
+        feed: MessageFeed | undefined,
       ) => {
         // The app's headers with the call's own laid over them, shown as written — with
         // their ${NAME} references intact, since the Headers view reads better that way and
@@ -166,7 +168,7 @@ export function createClient(
         try {
           // The signal belongs to the run these methods were bound for, so Stop reaches the
           // calls of that run and no others.
-          const abort = kaja._internal.abortSignal;
+          const abort = feed ? feed.follow(kaja._internal.abortSignal) : kaja._internal.abortSignal;
           // A request is a hand-written object literal, so it is routinely partial: a deleted
           // field, or a oneof left unset, reaches the serializer as `undefined` and fails there
           // with an error that names neither. create() fills those in with the zero values the
@@ -187,6 +189,7 @@ export function createClient(
           if (isServerStreaming) {
             const call = stackIntercept<any, any>("serverStreaming", transport, info, options, message);
             methodCall.streamOutputs = [];
+            let failure: MethodCall["error"];
 
             for await (const message of call.responses) {
               // Appended, not copied: the console holds this object rather than a snapshot, so
@@ -194,8 +197,11 @@ export function createClient(
               // differently.
               methodCall.streamOutputs.push(message);
               methodCall.output = message;
+              if (graphql) failure ??= graphqlFailure(message);
+              feed?.push(message);
               kaja._internal.methodCallUpdate(methodCall);
             }
+            methodCall.error = failure;
             methodCall.streamComplete = true;
             methodCall.durationMs = elapsed();
 
@@ -212,8 +218,16 @@ export function createClient(
           }
         } catch (error: any) {
           methodCall.durationMs = elapsed();
-          methodCall.error = callError(error);
-          applyErrorMetadata(methodCall, error);
+          // A stream somebody let go of has ended, since stopping one is the usual way it does.
+          if (feed?.cancelled) {
+            methodCall.streamOutputs ??= [];
+            methodCall.streamComplete = true;
+          } else {
+            methodCall.error = callError(error);
+            applyErrorMetadata(methodCall, error);
+          }
+        } finally {
+          feed?.end();
         }
         if (methodCall.error !== undefined) methodCall.missingVariables = kaja._internal.missingVariables(methodCall.appName);
 
@@ -233,12 +247,11 @@ export function createClient(
         const selection = selects ? second : undefined;
         refuseReservedHeaders(callOptions);
         let methodCall: MethodCall | undefined;
-        return new Call(
-          `${service.name}.${method.name}`,
-          input,
-          (at) => send(input, selection, callOptions, (made) => (methodCall = made), at),
-          () => callResponseHeaders(methodCall),
-        );
+        const label = `${service.name}.${method.name}`;
+        const feed = isServerStreaming ? new MessageFeed() : undefined;
+        const start = (at: StepRef | undefined) => send(input, selection, callOptions, (made) => (methodCall = made), at, feed);
+        const readHeaders = () => callResponseHeaders(methodCall);
+        return feed ? new StreamCall(label, input, start, readHeaders, feed) : new Call(label, input, start, readHeaders);
       };
     }
     return methods;

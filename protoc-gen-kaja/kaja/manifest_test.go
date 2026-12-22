@@ -74,7 +74,7 @@ func TestAMethodMarkedWithASelectionTakesItSecond(t *testing.T) {
   }`, 1)
 	module := readManifest(t, generate(t, "kaja_manifest", map[string]string{"shop.proto": graph}, "shop.proto"))["shop.ts"]
 	for _, want := range []string{
-		`import type { Call, CallOptions, Input, Selected, Selection } from "kaja";`,
+		`import type { Call, CallOptions, Input, Selected, Selection, Stream } from "kaja";`,
 		"    Find<S extends Selection<Item>>(input: Input<Item>, select: S, options?: CallOptions): Call<Selected<Item, S>>;\n",
 		"    GetItem(input: Input<Item>, options?: CallOptions): Call<Item>;\n",
 	} {
@@ -160,9 +160,9 @@ func TestWithoutTheParameterAFileIsAModule(t *testing.T) {
 func TestEveryServiceInAModuleIsADeclaredConst(t *testing.T) {
 	module := shopModule(t)
 	for _, want := range []string{
-		`import type { Call, CallOptions, Input } from "kaja";`,
+		`import type { Call, CallOptions, Input, Stream } from "kaja";`,
 		"export declare const Catalog: {\n    /**\n     * GET /items/{id}\n     *\n     * Reads one item.\n     */\n    GetItem(input: Input<Item>, options?: CallOptions): Call<Item>;\n",
-		"    Watch(input: Input<Item>, options?: CallOptions): Call<Item>;\n};",
+		"    Watch(input: Input<Item>, options?: CallOptions): Stream<Item>;\n};",
 		"export declare const Orders: {\n    /**\n     * Places an order.\n     *\n     * @deprecated\n     */\n    Place(input: Input<Item>, options?: CallOptions): Call<Item>;\n};",
 	} {
 		if !strings.Contains(module.EditorText, want) {

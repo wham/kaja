@@ -2,7 +2,7 @@
 // schema by introspection and renders it as a proto surface kaja can browse and
 // call.
 //
-// Each field of the Query and Mutation types is a method whose request is the
+// Each field of the Query, Mutation and Subscription types is a method whose request is the
 // field's arguments. What is read off the result is a selection the script
 // passes beside them, and the document that goes out is written here, per call,
 // from the two.
@@ -75,7 +75,7 @@ func (a *App) Open(ctx context.Context, parameters map[string]string, protoDir s
 	if err := gen.write(protoDir); err != nil {
 		return nil, err
 	}
-	log(fmt.Sprintf("Generated %d queries and %d mutations", gen.counts["query"], gen.counts["mutation"]))
+	log(fmt.Sprintf("Generated %d queries, %d mutations and %d subscriptions", gen.counts["query"], gen.counts["mutation"], gen.counts["subscription"]))
 
 	methods, compiled, err := compileMethods(protoDir, gen)
 	if err != nil {

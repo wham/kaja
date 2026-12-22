@@ -136,6 +136,45 @@ export class Call<T> implements PromiseLike<T> {
   }
 }
 
+/** What a streaming call has received so far, read by the loops over it. */
+export interface StreamFeed<T> {
+  messages: readonly T[];
+  done: boolean;
+  /** Resolves on the next message or the end. */
+  next(): Promise<void>;
+  /** Lets go of the stream upstream. The call has ended, not failed. */
+  cancel(): void;
+}
+
+/**
+ * A call that answers with more than one message. Awaiting it is awaiting the last
+ * one; looping over it reads each as it arrives, from the first, and leaving the loop
+ * ends the call.
+ */
+export class StreamCall<T> extends Call<T> implements AsyncIterable<T> {
+  #feed: StreamFeed<T>;
+
+  constructor(label: string, input: unknown, send: (at: StepRef | undefined) => Promise<T>, readHeaders: () => MethodCallHeaders, feed: StreamFeed<T>) {
+    super(label, input, send, readHeaders);
+    this.#feed = feed;
+  }
+
+  async *[Symbol.asyncIterator](): AsyncGenerator<T, void, undefined> {
+    const feed = this.#feed;
+    void this.start();
+    let read = 0;
+    try {
+      while (true) {
+        if (read < feed.messages.length) yield feed.messages[read++];
+        else if (feed.done) return;
+        else await feed.next();
+      }
+    } finally {
+      feed.cancel();
+    }
+  }
+}
+
 // The whole block travels, not just its text: what is being asked for decides what
 // is drawn, and the id is what the answer comes back against.
 export interface AskRequest {

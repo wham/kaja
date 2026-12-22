@@ -31,9 +31,6 @@ func (in *instance) Invoke(ctx context.Context, call *apps.Call) (apps.Stream, e
 	if method == nil {
 		return nil, fmt.Errorf("unknown method %q (the app may need to be recompiled)", call.Method)
 	}
-	if method.binding.keyword == "subscription" {
-		return nil, fmt.Errorf("GraphQL subscriptions are not supported by Kaja yet")
-	}
 
 	headers, selected := takeSelection(call.Headers)
 	selection, err := decodeSelection(selected)
@@ -57,7 +54,11 @@ func (in *instance) Invoke(ctx context.Context, call *apps.Call) (apps.Stream, e
 	if err != nil {
 		return nil, err
 	}
-	answered, body, made, err := in.client.post(ctx, query, variables, method.binding.method, apps.MergeMetadata(headers, credential))
+	merged := apps.MergeMetadata(headers, credential)
+	if method.binding.keyword == "subscription" {
+		return in.subscribe(ctx, method, parameters, query, variables, merged)
+	}
+	answered, body, made, err := in.client.post(ctx, query, variables, method.binding.method, merged)
 	if err != nil {
 		var other *notGraphQL
 		if errors.As(err, &other) {
@@ -75,8 +76,26 @@ func (in *instance) Invoke(ctx context.Context, call *apps.Call) (apps.Stream, e
 			WithHeaders(made.requestHeaders, made.responseHeaders)
 	}
 
+	response, err := encodeAnswer(method, answered)
+	if err != nil {
+		return nil, apps.NewUnreadableResponse(http.MethodPost, in.client.endpoint, made.status, body, "The response does not match the schema the app was compiled from: "+err.Error()).
+			WithHeaders(made.requestHeaders, made.responseHeaders)
+	}
+	return apps.OneMessage(response, &apps.Report{
+		RequestHeaders:  made.requestHeaders,
+		ResponseHeaders: made.responseHeaders,
+		Request:         http.MethodPost + " " + in.client.endpoint,
+		Status:          made.status,
+		StatusText:      made.statusText,
+		Notices:         []string{query},
+	}), nil
+}
+
+// encodeAnswer shapes one GraphQL response into the method's response message.
+func encodeAnswer(method *boundMethod, answered *answer) ([]byte, error) {
+	field := method.binding.field.Name
 	shaped := map[string]any{}
-	if held {
+	if data, held := answered.Data[field]; held {
 		var value any
 		decoder := json.NewDecoder(bytes.NewReader(data))
 		decoder.UseNumber()
@@ -96,21 +115,9 @@ func (in *instance) Invoke(ctx context.Context, call *apps.Call) (apps.Stream, e
 	}
 	message := dynamicpb.NewMessage(method.output)
 	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(encoded, message); err != nil {
-		return nil, apps.NewUnreadableResponse(http.MethodPost, in.client.endpoint, made.status, body, "The response does not match the schema the app was compiled from: "+err.Error()).
-			WithHeaders(made.requestHeaders, made.responseHeaders)
-	}
-	response, err := proto.Marshal(message)
-	if err != nil {
 		return nil, err
 	}
-	return apps.OneMessage(response, &apps.Report{
-		RequestHeaders:  made.requestHeaders,
-		ResponseHeaders: made.responseHeaders,
-		Request:         http.MethodPost + " " + in.client.endpoint,
-		Status:          made.status,
-		StatusText:      made.statusText,
-		Notices:         []string{query},
-	}), nil
+	return proto.Marshal(message)
 }
 
 func isNull(raw json.RawMessage) bool {
