@@ -45,6 +45,8 @@ interface PhoneFrameProps {
   action?: React.ReactNode;
   // The nearest script in the view stack, whose editor stays mounted in the code pane.
   script?: PhoneScript;
+  // Where the console draws the run its canvas and log read.
+  runRef: React.Ref<HTMLDivElement>;
   // Set while that script is the view on screen: its code and its run are the body.
   onScript: boolean;
   // What is said over the script whichever half of it is showing.
@@ -69,6 +71,7 @@ export function PhoneFrame({
   onDrawerOpenChange,
   action,
   script,
+  runRef,
   onScript,
   notice,
   editor,
@@ -294,8 +297,8 @@ export function PhoneFrame({
         <div className="relative flex min-h-0 flex-1 flex-col">
           {onScript && notice}
           {onScript && (
-            <div className="flex h-[44px] shrink-0 items-center px-3">
-              <SegmentedControl className="flex h-[32px] w-full p-[2px]" aria-label="Script view">
+            <div className="flex h-[48px] shrink-0 items-center gap-2 border-b border-border px-3">
+              <SegmentedControl className="flex h-[32px] min-w-0 flex-1 p-[2px]" aria-label="Script view">
                 {PANES.map((pane) => (
                   <SegmentedControl.Button
                     key={pane}
@@ -308,6 +311,7 @@ export function PhoneFrame({
                   </SegmentedControl.Button>
                 ))}
               </SegmentedControl>
+              <div ref={runRef} className="flex shrink-0 items-center empty:hidden" />
             </div>
           )}
           {onScript && (

@@ -4,7 +4,7 @@ import { cn } from "./cn";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/dropdown-menu";
 import { RunLog, RunLogProps } from "./RunLog";
 import { LogFloor, RunGroup } from "./runs";
-import { Stats } from "./Stats";
+import { scheduleNote, Stats } from "./Stats";
 import { formatMs } from "./statsChart";
 
 interface CallsProps extends Omit<RunLogProps, "opened" | "onOpenedChange"> {
@@ -24,6 +24,9 @@ export function Calls({ statsOpen, onStats, onLogFloorChange, ...log }: CallsPro
       {(several || printed.lines > 0) && (
         <div className={cn("flex shrink-0 items-center gap-2 border-b border-border pr-2", opened && "max-sm:hidden")}>
           {several && <StatsToggle group={group} open={statsOpen} onToggle={() => onStats(!statsOpen)} />}
+          {several && statsOpen && group.run.perf && (
+            <span className="min-w-0 truncate font-mono text-xs text-muted-foreground">{scheduleNote(group.run.perf)}</span>
+          )}
           {printed.lines > 0 && (
             <div className="ml-auto flex h-9 shrink-0 items-center">
               <LogFloorSelect floor={logFloor} lines={printed.lines} errors={printed.errors} onChange={onLogFloorChange} />
