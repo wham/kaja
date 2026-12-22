@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { readInputKeys } from "./scriptInputs";
+import { scriptFacts } from "./scriptFacts";
 import { TextBuffer } from "./textBuffer";
 
 // Reading the AST costs a parse, and the answer only decides whether a caret is
@@ -24,7 +24,7 @@ export function useInputKeys(buffer: TextBuffer | undefined): string[] {
     const read = () =>
       setKeys((previous) => {
         // A buffer mid-keystroke keeps the caret it had until it parses again.
-        const next = readInputKeys(buffer.getValue());
+        const next = scriptFacts(buffer.getValue())?.parameters.keys;
         if (!next) return previous;
         return next.length === previous.length && next.every((key, index) => key === previous[index]) ? previous : next;
       });

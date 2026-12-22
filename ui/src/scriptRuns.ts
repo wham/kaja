@@ -1,7 +1,7 @@
 import type { Node } from "@babel/types";
-import { runtimeNames } from "./scriptBindings";
+import { scriptFacts } from "./scriptFacts";
 import { isLinkedScript, linkName } from "./scriptLink";
-import { isCall, literalText, memberAccess, parseScript, walk } from "./scriptSyntax";
+import { isCall, literalText, memberAccess } from "./scriptSyntax";
 
 /**
  * The scripts a script says it can reach: every `kaja.run("…")` in it, and where the
@@ -26,26 +26,17 @@ export interface RunReference {
   end: number;
 }
 
+/** The destination a node names, where it is a `kaja.run("…")`. */
+export function runReference(node: Node, receivers: Set<string>, code: string): RunReference | undefined {
+  if (!isCall(node)) return undefined;
+  const callee = memberAccess(node.callee);
+  if (callee?.name !== "run" || callee.object.type !== "Identifier" || !receivers.has(callee.object.name)) return undefined;
+  return contents(node.arguments[0], code);
+}
+
 /** Every destination the script names, in source order, or undefined where it doesn't parse. */
-export function readRunReferences(code: string): RunReference[] | undefined {
-  const file = parseScript(code);
-  if (!file) return undefined;
-  // A file mid-edit may not have written the import yet, and the runtime is spelled
-  // `kaja` everywhere it isn't aliased.
-  const runtime = runtimeNames(file);
-  const receivers = runtime.size > 0 ? runtime : new Set(["kaja"]);
-
-  const references: RunReference[] = [];
-  walk(file.program, (node) => {
-    if (!isCall(node)) return;
-    const callee = memberAccess(node.callee);
-    if (callee?.name === "run" && callee.object.type === "Identifier" && receivers.has(callee.object.name)) {
-      const reference = contents(node.arguments[0], code);
-      if (reference) references.push(reference);
-    }
-  });
-
-  return references;
+export function readRunReferences(code: string): readonly RunReference[] | undefined {
+  return scriptFacts(code)?.runs;
 }
 
 /** The destination the cursor is inside, which is where a script name is being typed. */
@@ -58,7 +49,7 @@ export function runNameAt(code: string, offset: number): RunReference | undefine
  * A blank one is left out: it is a script that named no script, which is what the run
  * itself refuses by name.
  */
-export function unresolvedIn(references: RunReference[], scriptNames: string[]): RunReference[] {
+export function unresolvedIn(references: readonly RunReference[], scriptNames: string[]): RunReference[] {
   return references.filter((reference) => reference.name !== "" && !scriptNames.some((script) => isLinkedScript(script, reference.name)));
 }
 
@@ -74,7 +65,7 @@ export function remapRunReferences(code: string, renames: Map<string, string>): 
   if (renames.size === 0) return code;
   let next = code;
   // Back to front, so an earlier edit cannot move a later one's offsets.
-  for (const reference of (readRunReferences(code) ?? []).reverse()) {
+  for (const reference of (readRunReferences(code) ?? []).toReversed()) {
     const moved = destinationAfter(reference.name, renames);
     if (moved === undefined) continue;
     next = next.slice(0, reference.start) + moved + next.slice(reference.end);

@@ -12,7 +12,8 @@ import { PhoneFirstApp } from "./PhoneFirstApp";
 import type { WorkspaceApp } from "./server/api";
 import { BlankslateActions, NoFileBlankslate } from "./NoFileBlankslate";
 import { readScriptFile } from "./scriptFiles";
-import { ScriptKind, ScriptShape, scriptShape, topScripts } from "./scriptShape";
+import { scriptFacts } from "./scriptFacts";
+import { ScriptKind, ScriptShape, topScripts } from "./scriptShape";
 import { lastRunTimes } from "./runStore";
 
 interface StartProps {
@@ -126,7 +127,7 @@ export function useScriptShapes(scripts: Script[]): Map<string, ScriptShape> | u
     void Promise.all(
       scripts.map(async (script) => {
         const file = await readScriptFile(script).catch(() => undefined);
-        const shape = file && scriptShape(file.content);
+        const shape = file && scriptFacts(file.content)?.shape;
         return shape ? ([script.path, shape] as const) : undefined;
       }),
     ).then((read) => {

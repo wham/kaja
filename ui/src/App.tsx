@@ -9,6 +9,7 @@ import { LogPlace } from "./paneShares";
 import { CanvasScript } from "./Canvas";
 import { PhoneSidebar } from "./PhoneSidebar";
 import { Dialog } from "./components/dialog";
+import { DeleteAppDialog } from "./DeleteAppDialog";
 import { Button } from "./components/button";
 import { FormControl } from "./components/form-control";
 import { IconButton } from "./components/icon-button";
@@ -52,6 +53,8 @@ import {
   Draft,
   takeOver,
   withCode,
+  draftsOnlyUsing,
+  isHandEdited,
 } from "./drafts";
 import { deriveDraftTitle, draftTitleText, proposeFileName } from "./draftTitle";
 import { hasMultiplePackages, methodUse, recordUse } from "./treeExpansion";
@@ -135,7 +138,7 @@ import {
 } from "./scriptFiles";
 import { AddAppLink, hasKajaLink, isLinkedScript, linkName, noSuchScript, parseLink } from "./scriptLink";
 import { remapRunReferences } from "./scriptRuns";
-import { readInputKeys } from "./scriptInputs";
+import { scriptFacts } from "./scriptFacts";
 import { setScriptListing, setScriptSource } from "./scriptParameters";
 import { useInputKeys } from "./useInputKeys";
 import { lastRunInput, moveRunInput, rememberRunInput, repeatInput } from "./runInput";
@@ -433,6 +436,7 @@ export function App() {
   const [appsMoved, setAppsMoved] = useState<Map<string, string>>();
   // A `kaja://run/…` deeplink that arrived and is waiting to be let through.
   const [linkPrompt, setLinkPrompt] = useState<{ script: Script; input: { [key: string]: string } } | null>(null);
+  const [deletingApp, setDeletingApp] = useState<{ name: string; edited: number }>();
   // The deeplink a script is being copied from, and the parameters it takes.
   const [linkSheet, setLinkSheet] = useState<{ script: Script; parameters: string[] } | null>(null);
   const [present, setPresent] = useState<RunPresentation>();
@@ -865,9 +869,9 @@ export function App() {
    * Follow an app's rename into the scripts. An app is addressed by its name, so a
    * rename leaves every import of it naming nothing — the whole of what a script had to
    * say about that app was the name. So the drafts, the open buffers and the files on
-   * disk are rewritten to the new one. Only a rename is followed: a draft isn't bound to
-   * an app, so deleting one leaves the draft alone, and there is nothing to rewrite it
-   * to. A file the workspace won't let us write is left as it is, red and correctable.
+   * disk are rewritten to the new one. Only a rename is followed: a deleted app
+   * leaves nothing to rewrite to. A file the workspace won't let us write is left as it
+   * is, red and correctable.
    */
   const followAppRenames = useCallback(
     async (renames: Map<string, string>) => {
@@ -1352,7 +1356,7 @@ export function App() {
       try {
         const open = viewsRef.current.find((view) => view.type === "script" && view.script.path === script.path);
         const content = open?.type === "script" ? open.buffer.getValue() : (await readScriptFile(script))?.content;
-        setLinkSheet({ script, parameters: (content ? readInputKeys(content) : undefined) ?? [] });
+        setLinkSheet({ script, parameters: (content ? scriptFacts(content)?.parameters.keys : undefined) ?? [] });
       } catch (err) {
         showFileError(`Copy deeplink failed: ${rpcErrorMessage(err)}`);
       }
@@ -2464,11 +2468,6 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const onAppFormDelete = (viewId: string, appName: string) => {
-    onAppFormCancel(viewId);
-    void onDeleteApp(appName);
-  };
-
   // Names no variable defines are in here too: the Variables view shows them as a warning.
   const variableUses = useMemo(() => appVariableUses(workspace?.apps ?? []), [workspace?.apps]);
 
@@ -2570,8 +2569,15 @@ export function App() {
     [kajaMcpReachable, mcpToken, mcpConnection?.url, onConnectKajaMcp],
   );
 
-  const onDeleteApp = useCallback(
-    async (appName: string) => {
+  const draftsOrphanedBy = useCallback((appName: string) => {
+    // A draft on screen is written back on a debounce, so its buffer is what it says now.
+    const typed = new Map(viewsRef.current.flatMap((view) => (view.type === "draft" ? [[view.draftId, view.buffer.getValue()]] : [])));
+    const current = draftsRef.current.map((draft) => ({ ...draft, code: typed.get(draft.id) ?? draft.code }));
+    return draftsOnlyUsing(current, appName, consoles.flagSets().running);
+  }, []);
+
+  const deleteApp = useCallback(
+    async (appName: string, discardEdited: boolean) => {
       const workspace = workspaceRef.current;
       if (!workspace) {
         return;
@@ -2584,11 +2590,22 @@ export function App() {
 
       const client = getApiClient();
       const { response } = await client.updateWorkspace({ workspace: updatedWorkspace });
-      if (response.workspace) {
-        applyWorkspace(response.workspace);
-      }
+      if (!response.workspace) return;
+      applyWorkspace(response.workspace);
+      // Here rather than where an app is seen to leave the file: a branch switched or a
+      // file edited by hand takes an app away too, and neither is a word about drafts.
+      discardDrafts(draftsOrphanedBy(appName).filter((draft) => discardEdited || !isHandEdited(draft)));
     },
-    [applyWorkspace],
+    [applyWorkspace, discardDrafts, draftsOrphanedBy],
+  );
+
+  const onDeleteApp = useCallback(
+    (appName: string) => {
+      const edited = draftsOrphanedBy(appName).filter(isHandEdited).length;
+      if (edited > 0) setDeletingApp({ name: appName, edited });
+      else void deleteApp(appName, false);
+    },
+    [deleteApp, draftsOrphanedBy],
   );
 
   const commandRowInset = sidebarCollapsed ? afterSidebarToggle(isDesktopMac) : 12;
@@ -2885,7 +2902,7 @@ export function App() {
           readOnly={!runtime.canUpdateWorkspace}
           onSubmit={(app, originalName) => void onAppFormSubmit(view.id, app, originalName)}
           onCancel={() => onAppFormCancel(view.id)}
-          onDelete={(appName) => onAppFormDelete(view.id, appName)}
+          onDelete={onDeleteApp}
           onSaveControlChange={(control) => reportAppFormSave(view.id, control)}
           agentNotes={view.agentNotes}
           kaja={kajaMcp}
@@ -3456,6 +3473,16 @@ export function App() {
             </pre>
           </div>
         </Dialog>
+      )}
+      {deletingApp && (
+        <DeleteAppDialog
+          appName={deletingApp.name}
+          edited={deletingApp.edited}
+          onClose={(confirmed, discardEdited) => {
+            setDeletingApp(undefined);
+            if (confirmed) void deleteApp(deletingApp.name, discardEdited);
+          }}
+        />
       )}
       {linkPrompt && (
         <ParameterSheet

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { scriptShape, topScripts } from "./scriptShape";
+import { scriptFacts } from "./scriptFacts";
+import { topScripts } from "./scriptShape";
+
+const scriptShape = (code: string) => scriptFacts(code)?.shape;
 
 describe("scriptShape", () => {
   it("reads the apps a script imports, kaja aside", () => {

@@ -1,8 +1,7 @@
-import type { Node, StringLiteral } from "@babel/types";
 import type { JsonObject } from "@protobuf-ts/runtime";
 import { Declaration } from "./declarations";
 import type { Reflection } from "./protoReflection";
-import { parseScript, walk } from "./scriptSyntax";
+import { namesApp, scriptFacts } from "./scriptFacts";
 
 export interface Source {
   path: string;
@@ -139,35 +138,15 @@ export function remapSourcesToNewName(sources: Sources, oldName: string, newName
  */
 export function remapEditorCode(editorCode: string, oldName: string, newName: string): string {
   // A script mid-edit is left as it is, and its imports go red until it is fixed.
-  const file = parseScript(editorCode);
-  if (!file) return editorCode;
-  const specifiers: StringLiteral[] = [];
-  walk(file.program, (node) => {
-    const specifier = moduleSpecifierOf(node);
-    if (specifier && (specifier.value === oldName || specifier.value.startsWith(oldName + "/"))) {
-      specifiers.push(specifier);
-    }
-  });
+  const named = (scriptFacts(editorCode)?.modules ?? []).filter(({ specifier }) => namesApp(specifier, oldName));
 
   let code = editorCode;
   // Back to front, so an earlier edit cannot move a later one's positions.
-  for (const specifier of specifiers.reverse()) {
-    const start = specifier.start!;
+  for (const { specifier, start, end } of named.toReversed()) {
     const quote = code[start];
-    code = code.slice(0, start) + quote + newName + specifier.value.slice(oldName.length) + quote + code.slice(specifier.end!);
+    code = code.slice(0, start) + quote + newName + specifier.slice(oldName.length) + quote + code.slice(end);
   }
   return code;
-}
-
-// The module a node names, in each of the ways a script can name one.
-function moduleSpecifierOf(node: Node): StringLiteral | undefined {
-  if (node.type === "ImportDeclaration" || node.type === "ExportAllDeclaration" || node.type === "ExportNamedDeclaration") {
-    return node.source ?? undefined;
-  }
-  if (node.type === "ImportExpression") {
-    return node.source.type === "StringLiteral" ? node.source : undefined;
-  }
-  return undefined;
 }
 
 export function findEnum(sources: Sources, object: any): [string, Source] | undefined {

@@ -3,7 +3,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { kajaModuleDeclaration } from "./kajaModule";
-import { readInputKeys, readInputParameters, runInputDeclaration, ScriptInputs } from "./scriptInputs";
+import { scriptFacts } from "./scriptFacts";
+import { runInputDeclaration, ScriptInputs } from "./scriptInputs";
+
+const readInputParameters = (code: string) => scriptFacts(code)?.parameters;
+const readInputKeys = (code: string) => readInputParameters(code)?.keys;
 
 const script = (body: string, imports = `import { kaja } from "kaja";`) => `${imports}\n\n${body}\n`;
 

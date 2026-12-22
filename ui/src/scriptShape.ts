@@ -1,6 +1,6 @@
-import type { ImportDeclaration } from "@babel/types";
+import type { File, ImportDeclaration } from "@babel/types";
 import { Script } from "./apps";
-import { isCall, memberAccess, parseScript, walk } from "./scriptSyntax";
+import { isCall, memberAccess, walk } from "./scriptSyntax";
 
 // What a script makes, by the verb that decides what its run looks like. Ordered: a
 // load test that draws a table is a load test.
@@ -27,10 +27,7 @@ const VERB_KIND: { [verb: string]: ScriptKind } = {
   code: "text",
 };
 
-export function scriptShape(code: string): ScriptShape | undefined {
-  const file = parseScript(code);
-  if (!file) return undefined;
-
+export function scriptShape(file: File): ScriptShape {
   const imports: ScriptShape["imports"] = [];
   // `kaja` is an ordinary binding, so it is whatever the kaja import called it.
   const kajaNames = new Set<string>();
