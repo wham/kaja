@@ -1,4 +1,4 @@
-import { abandoned, Block, isAwaitingUser } from "./blocks";
+import { abandoned, Block, isAwaitingUser, isStepHold } from "./blocks";
 import { callKey, isCallInFlight, MethodCall, StepRef, StepTrace } from "./kaja";
 import { archivePayload, dropRunPayloads } from "./payloadArchive";
 import {
@@ -137,7 +137,7 @@ class Group implements RunGroup {
     if (item.printed) this.printed.push(item);
     // A line the script printed is not drawing: a script whose only output is
     // `console.log` would otherwise open on a canvas with nothing on it.
-    if (item.block !== undefined || (item.logs !== undefined && !item.printed)) {
+    if ((item.block !== undefined && !isStepHold(item.block)) || (item.logs !== undefined && !item.printed)) {
       this.drawn.push(item);
       this.drew = true;
       if (item.logs?.some((log) => log.level === LogLevel.LEVEL_ERROR)) this.scriptFailed = true;
@@ -168,6 +168,7 @@ class Group implements RunGroup {
     // for every failure it logged past.
     // Nor is the script's own crash, which a failed call handing back undefined is the
     // usual cause of: it would hide the failure behind the error it caused.
+    if (isStepHold(item.block)) return;
     if (item.block !== undefined || (item.logs !== undefined && !item.printed && !isScriptError(item))) this.#drawnAt = this.#seq;
     else if (item.call?.error !== undefined) this.#failed.set(item.id, { item, seq: this.#seq });
   }

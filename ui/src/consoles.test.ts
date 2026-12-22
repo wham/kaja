@@ -238,6 +238,20 @@ describe("a run of a thousand calls", () => {
     expect(notified).toBe(1);
   });
 
+  it("parks a run on a call a stepped run is holding without counting it as drawn", () => {
+    const created = start("a.ts");
+    store.recordBlock("a.ts", created.id, "hold-1", { kind: "approve", method: "Repos.Get", request: "{}", step: true }, NOW);
+    paint();
+
+    const group = store.file("a.ts").groups[0];
+    expect(group.awaiting?.id).toBe("hold-1");
+    expect(group.drawn).toHaveLength(0);
+    expect(group.drew).toBe(false);
+
+    store.recordBlock("a.ts", created.id, "hold-1", { kind: "approve", method: "Repos.Get", request: "{}", step: true, decision: "approved" }, NOW);
+    expect(group.awaiting).toBeUndefined();
+  });
+
   it("keeps calls out of what was drawn and counts them", () => {
     const created = start("a.ts");
     for (let i = 0; i < 200; i++) store.recordCall("a.ts", created.id, call("Get", { input: { id: `repo-${i}` } }), NOW);

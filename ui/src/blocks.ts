@@ -139,13 +139,20 @@ export interface ApproveBlock {
   // the one place one is recorded — and what a run read back has to say instead of
   // falling silent about a decision made once and used ten times.
   standing?: boolean;
+  // Held by a run stepping through its calls rather than by the script. The call's own
+  // step is where it is read, so it is not something the run drew.
+  step?: boolean;
+}
+
+export function isStepHold(block: Block | undefined): block is ApproveBlock {
+  return block?.kind === "approve" && block.step === true;
 }
 
 /**
  * How a held call is settled. Nothing here reaches past the run — a standing approval
  * is a decision about what is in front of you, not a policy the workspace keeps.
  */
-export type ApproveGesture = "approved" | "all" | "rejected";
+export type ApproveGesture = "approved" | "all" | "writes" | "rest" | "rejected";
 
 /**
  * What a perf test drew: the same tiles the Stats page opens with, and the way there.
@@ -299,11 +306,12 @@ export function blockLabel(block: Block): string {
       // Present tense only while it is still a question.
       switch (block.decision) {
         case "approved":
+          if (block.step) return `${block.method} sent`;
           return block.standing ? `All ${block.method} approved` : `${block.method} approved`;
         case "rejected":
-          return `${block.method} not approved`;
+          return block.step ? `Stopped at ${block.method}` : `${block.method} not approved`;
         default:
-          return `Approve ${block.method}`;
+          return block.step ? `Send ${block.method}` : `Approve ${block.method}`;
       }
     case "perf":
       return block.running ? `Perf test · ${block.schedule}` : `Perf test · ${block.requests.toLocaleString()} requests`;

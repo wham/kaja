@@ -537,7 +537,9 @@ export function App() {
    * Answers to `kaja.ask*` and decisions on `kaja.approve(...)`, keyed by the block
    * they were drawn as. Each entry remembers its run, because Stop is about one run.
    */
-  const pendingPromptsRef = useRef(new Map<string, { runId: string; resolve: (answer: string | string[]) => void; reject: (error: unknown) => void }>());
+  const pendingPromptsRef = useRef(
+    new Map<string, { runId: string; stopsRun?: boolean; resolve: (answer: string | string[]) => void; reject: (error: unknown) => void }>(),
+  );
 
   const settlePrompt = useCallback(
     (blockId: string, settle: (pending: { resolve: (answer: string | string[]) => void; reject: (error: unknown) => void }) => void) => {
@@ -611,7 +613,9 @@ export function App() {
             }
             pendingPromptsRef.current.set(blockId, {
               runId: run.id,
-              resolve: (gesture) => resolve(gesture === "all" ? "all" : "approved"),
+              // No script is waiting on a call it only made, so stopping at one ends the run.
+              stopsRun: call.step,
+              resolve: (gesture) => resolve(gesture === "rejected" ? "approved" : (gesture as ApproveDecision)),
               reject,
             });
           }),
@@ -650,8 +654,11 @@ export function App() {
   const onCancelAsk = useCallback((blockId: string) => settlePrompt(blockId, (pending) => pending.reject(new AskCancelledError())), [settlePrompt]);
 
   const onDecideApproval = useCallback(
-    (blockId: string, gesture: ApproveGesture) =>
-      settlePrompt(blockId, (pending) => (gesture === "rejected" ? pending.reject(new ApprovalRejectedError()) : pending.resolve(gesture))),
+    (blockId: string, gesture: ApproveGesture) => {
+      const held = pendingPromptsRef.current.get(blockId);
+      settlePrompt(blockId, (pending) => (gesture === "rejected" ? pending.reject(new ApprovalRejectedError()) : pending.resolve(gesture)));
+      if (gesture === "rejected" && held?.stopsRun) stopRunRef.current(held.runId);
+    },
     [settlePrompt],
   );
 
@@ -2181,7 +2188,7 @@ export function App() {
   }, []);
 
   const onRunCurrentTab = useCallback(
-    (input?: { [key: string]: string }) => {
+    (input?: { [key: string]: string }, options?: { step?: boolean }) => {
       const view = viewsRef.current[0];
       if (!view || (view.type !== "draft" && view.type !== "script")) {
         return;
@@ -2200,6 +2207,7 @@ export function App() {
       const carried = input ?? repeatInput(lastRunInput(fileId), inputKeysRef.current);
       if (carried) rememberRunInput(fileId, carried);
       const { run, kaja } = beginRun(title, fileId, controller, carried ? { input: carried } : undefined);
+      if (options?.step) kaja._stepThrough();
       // A live table draws its first page itself, and those calls are the run's.
       runScript(code, kaja, apps, reportScriptError(run), controller.signal)
         .then(() => kaja.settleTables())
@@ -2218,7 +2226,8 @@ export function App() {
    */
   const endRuns = useCallback((over: LiveRun[], now: number) => {
     if (over.length === 0) return;
-    for (const { run } of over) {
+    for (const { run, kaja } of over) {
+      kaja._endStepping();
       if (!run.fileId) continue;
       if (!consoles.settleRun(run.fileId, run.id, now - run.startedAt, now)) continue;
       // Walking every item the file holds is work for the idle time after a run, not
@@ -2342,6 +2351,11 @@ export function App() {
       if (matchesShortcut(event, "run")) {
         event.preventDefault();
         onRunCurrentTab();
+        return;
+      }
+      if (matchesShortcut(event, "stepThrough")) {
+        event.preventDefault();
+        onRunCurrentTab(undefined, { step: true });
         return;
       }
       if (matchesShortcut(event, "runWithParameters")) {
@@ -2760,6 +2774,7 @@ export function App() {
       onStop={onStopActiveRun}
       running={running}
       startedAt={runningSince}
+      onStepThrough={() => onRunCurrentTab(undefined, { step: true })}
       onRunWithParameters={inputKeys.length > 0 ? onRunWithParameters : undefined}
       onCopyDeeplink={onCopyCurrentLink}
       onRevealInFinder={onRevealCurrentScript}

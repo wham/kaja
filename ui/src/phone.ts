@@ -43,6 +43,12 @@ export function methodTag(method: Method): MethodTag | undefined {
   return verb === "GET" || verb === "HEAD" || verb === "OPTIONS" || verb === "TRACE" || verb === "QUERY" ? undefined : "write";
 }
 
+/** Whether the verb says the call changes nothing. A method with no verb says neither. */
+export function readsOnly(method: Method): boolean {
+  const verb = method.http?.split(" ")[0]?.toUpperCase();
+  return verb !== undefined && ["GET", "HEAD", "OPTIONS", "TRACE", "QUERY", "SUBSCRIPTION"].includes(verb);
+}
+
 export interface MatchPart {
   text: string;
   match: boolean;

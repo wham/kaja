@@ -1,4 +1,4 @@
-import { Block, isAwaitingUser } from "./blocks";
+import { Block, isAwaitingUser, isStepHold } from "./blocks";
 import { callDurationMs, callLabel, isCallInFlight, MethodCall, StepRef, StepTrace } from "./kaja";
 // Type only: the tally is maintained in callTally, which reads its items from here.
 // Importing the value would close the circle.
@@ -389,6 +389,8 @@ export function streamEntries(group: RunGroup, floor: LogFloor): StreamEntry[] {
       if (least !== undefined && printedLevel(item) >= least && stretch <= STREAM_CALLS) entries.push({ item });
       continue;
     }
+    // A call a stepped run held is its own row once it is sent.
+    if (isStepHold(item.block) && item.block.decision === "approved") continue;
     stretch = 0;
     entries.push({ item });
   }
