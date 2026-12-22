@@ -1,4 +1,4 @@
-import { Bot, ChevronsUpDown, Maximize2, Minimize2, PanelBottom, PanelRight, Trash2 } from "lucide-react";
+import { Bot, ChevronsUpDown, Minimize2, PanelBottom, PanelRight, Trash2 } from "lucide-react";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ApproveGesture, CellRun } from "./blocks";
 import { Calls } from "./Calls";
@@ -63,12 +63,6 @@ export interface RunPresentation {
   fullScreen?: boolean;
 }
 
-/**
- * The window given over to the script: the views it has on, or for a run that arrived on
- * its own, what that run drew.
- */
-export type ConsoleScreen = "panes" | "run";
-
 interface ConsoleProps {
   // The whole scope: the runs are that file's runs, and changing it swaps consoles
   // rather than reporting a new run.
@@ -98,8 +92,9 @@ interface ConsoleProps {
   // The views on screen, of which the code is the window's own to draw.
   panes: readonly Pane[];
   // Absent on a phone, where a view is the screen already.
-  screen?: ConsoleScreen;
-  onScreen?: (screen: ConsoleScreen | undefined) => void;
+  name?: string;
+  fullScreen?: boolean;
+  onFullScreen?: (fullScreen: boolean) => void;
   logPlace?: LogPlace;
   onLogPlace?: (place: LogPlace) => void;
   // Lights a call's lines in the code, scrolling to them for one somebody picked.
@@ -132,8 +127,9 @@ export function Console({
   onPresented,
   runControl,
   panes,
-  screen,
-  onScreen,
+  name,
+  fullScreen = false,
+  onFullScreen,
   logPlace = "right",
   onLogPlace,
   onMarkCode,
@@ -170,8 +166,6 @@ export function Console({
     setTailingState(next);
   }, []);
 
-  // A size rather than a mode: the run keeps running, and the views that are on stay on.
-  const fullScreen = screen !== undefined;
   // Carried across entering and leaving, so the way back lands where you left.
   const streamScroll = useRef(0);
   const streamFollow = useRef<string | undefined>(undefined);
@@ -190,11 +184,19 @@ export function Console({
   const onSelect = useCallback((next: RunSelection | null) => consoles.setSelection(fileId, next, Date.now()), [fileId]);
   const onTabChange = useCallback((tab: ConsoleTab) => consoles.setTab(fileId, tab, Date.now()), [fileId]);
   const onToggleString = useCallback((key: string) => consoles.toggleString(fileId, key, Date.now()), [fileId]);
-  const show = useCallback((pane: Pane) => showPane(buffer, pane, phone), [buffer, phone]);
+  const show = useCallback(
+    (pane: Pane) => {
+      if (fullScreen) {
+        if (pane === "canvas") return;
+        onFullScreen?.(false);
+        // Beside the canvas it was asked for from, which may not have been on before.
+        showPane(buffer, "canvas");
+      }
+      showPane(buffer, pane, phone);
+    },
+    [buffer, phone, fullScreen, onFullScreen],
+  );
   const onStats = useCallback((open: boolean) => consoles.setStats(fileId, open, Date.now()), [fileId]);
-
-  // A phone's view is its screen already.
-  const enterFullScreen = useCallback(() => (phone ? show("canvas") : onScreen?.("panes")), [phone, show, onScreen]);
 
   // What tells a run arriving apart from a call arriving inside the one already on
   // screen, and both apart from the console being handed a different file.
@@ -259,7 +261,7 @@ export function Console({
   const flip = flipped !== undefined && flipped === selectedGroup?.run.id;
   // A run that arrived on its own is there for what it made, so its calls stay out of it.
   const [quiet, setQuiet] = useState<string>();
-  const hushed = quiet !== undefined && quiet === selectedGroup?.run.id && !outdated && drewAndCalled(selectedGroup);
+  const hushed = (phone || fullScreen) && quiet !== undefined && quiet === selectedGroup?.run.id && !outdated && drewAndCalled(selectedGroup);
   const sameScript: boolean = readsOnto(selectedGroup, marks);
   const starting = selectedGroup?.running === true && selectedGroup.run.steps === undefined && selectedGroup.items.length === 0;
   const fitsSteps = !selectedGroup || sameScript || outdated || starting;
@@ -345,13 +347,17 @@ export function Console({
   // after it, so the file being handed over is never drawn at the size of the one
   // before it — which is also what lets a size be carried across, below.
   useLayoutEffect(() => {
-    onScreen?.(undefined);
-  }, [fileId, onScreen]);
+    onFullScreen?.(false);
+  }, [fileId, onFullScreen]);
 
-  const leaveFullScreen = useCallback(() => {
-    onScreen?.(undefined);
+  // A phone's view is its screen already.
+  const enterFullScreen = useCallback(() => {
+    if (fullScreen) return;
+    if (phone) return show("canvas");
     setQuiet(undefined);
-  }, [onScreen]);
+    onFullScreen?.(true);
+  }, [phone, show, fullScreen, onFullScreen]);
+  const leaveFullScreen = useCallback(() => onFullScreen?.(false), [onFullScreen]);
 
   // A click is made at a size, and the size is part of what was clicked.
   const onRunScriptCell = useCallback((run: CellRun) => onRunScript(run, fullScreen), [onRunScript, fullScreen]);
@@ -373,10 +379,10 @@ export function Console({
     if (presentation === "wait") return;
     if (presentation === "present" && group) {
       if (selection?.runId !== group.run.id) onSelect({ runId: group.run.id, itemId: group.calls[group.calls.length - 1]?.id });
-      if (present.screen === "keep") onScreen?.(present.fullScreen === true ? "panes" : undefined);
+      if (present.screen === "keep") onFullScreen?.(present.fullScreen === true);
       else {
         if (phone) show("canvas");
-        else onScreen?.("run");
+        else onFullScreen?.(true);
         setQuiet(group.run.id);
       }
     }
@@ -387,7 +393,7 @@ export function Console({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (matchesShortcut(event, "fullScreenRun")) {
-        if (phone || (!selectedGroup && !fullScreen)) return;
+        if (phone) return;
         event.preventDefault();
         if (fullScreen) leaveFullScreen();
         else enterFullScreen();
@@ -402,7 +408,7 @@ export function Console({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedGroup, fullScreen, enterFullScreen, leaveFullScreen, phone]);
+  }, [fullScreen, enterFullScreen, leaveFullScreen, phone]);
 
   // Set by a row somebody picked, which is worth scrolling the code for where following
   // the run is not.
@@ -611,14 +617,7 @@ export function Console({
     );
   }
 
-  const onToggle = (pane: Pane) => {
-    if (screen !== "run") return togglePane(buffer, pane);
-    // The run had the screen to itself, so a view picked there joins the ones that are on.
-    setQuiet(undefined);
-    onScreen?.("panes");
-    show(pane);
-  };
-  const title = fullScreen && selectedGroup?.run.title;
+  const title = fullScreen && (selectedGroup?.run.title ?? name);
 
   return (
     <>
@@ -628,7 +627,14 @@ export function Console({
         style={{ gridArea: "header", paddingLeft: fullScreen && reserveTrafficLights ? TRAFFIC_LIGHTS_INSET : undefined }}
       >
         {title && <span className="min-w-0 max-w-[30%] truncate font-mono text-xs text-foreground">{title}</span>}
-        <PaneToggles panes={panes} asking={selectedGroup?.awaiting !== undefined} onToggle={onToggle} />
+        {!fullScreen && (
+          <PaneToggles
+            panes={panes}
+            asking={selectedGroup?.awaiting !== undefined}
+            onToggle={(pane) => togglePane(buffer, pane)}
+            onFullScreen={enterFullScreen}
+          />
+        )}
         <div className="ml-auto flex min-w-0 items-center gap-3">
           {/* What the run was told to do, beside the numbers it shaped. */}
           {onLog && statsOpen && selectedGroup?.run.perf !== undefined && (
@@ -648,15 +654,15 @@ export function Console({
               onClick={() => onLogPlace?.(logPlace === "bottom" ? "right" : "bottom")}
             />
           )}
-          {(selectedGroup || fullScreen) && (
+          {fullScreen && (
             <IconButton
-              icon={fullScreen ? Minimize2 : Maximize2}
-              aria-label={fullScreen ? "Leave full screen" : "Full screen"}
+              icon={Minimize2}
+              aria-label="Leave full screen"
               variant="ghost"
               size="sm"
-              className={cn(utilityButtonClass, "shrink-0", !fullScreen && "@max-[430px]:hidden")}
-              data-testid={fullScreen ? "console-fullscreen-leave" : "console-fullscreen"}
-              onClick={fullScreen ? leaveFullScreen : enterFullScreen}
+              className={cn(utilityButtonClass, "shrink-0")}
+              data-testid="console-fullscreen-leave"
+              onClick={leaveFullScreen}
             />
           )}
         </div>

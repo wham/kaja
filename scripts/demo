@@ -477,9 +477,7 @@ say "07  The performance test"
 go_to "how-fast.ts" "how-fast.ts - $PRODUCT_NAME"
 run_script
 pause "$WAIT_PERF"
-full_screen
 shot 07-stats
-full_screen
 
 # -- 08  The values the workspace names ----------------------------------------
 

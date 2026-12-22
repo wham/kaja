@@ -33,7 +33,7 @@ export type ShortcutGroup = "Window" | "Scripts" | "Running";
  * because the scope column is read down rather than across: two rows saying the same
  * thing in two wordings read as two different answers.
  */
-export type ShortcutScope = "Anywhere" | "In a run" | "In the console" | "In Files" | "On a draft" | "On a file";
+export type ShortcutScope = "Anywhere" | "In a script" | "In the console" | "In Files" | "On a draft" | "On a file";
 
 export interface ShortcutDefinition {
   action: ShortcutAction;
@@ -64,7 +64,7 @@ export const SHORTCUTS: ShortcutDefinition[] = [
   { action: "toggleSidebar", label: "Show or hide the sidebar", group: "Window", defaults: ["Mod+B"], scope: "Anywhere" },
   { action: "showApps", label: "Show Apps", group: "Window", defaults: ["Mod+1"], scope: "Anywhere" },
   { action: "showScripts", label: "Show Scripts", group: "Window", defaults: ["Mod+2"], scope: "Anywhere" },
-  { action: "fullScreenRun", label: "Full-screen run", group: "Window", defaults: ["Mod+Shift+F"], scope: "In a run" },
+  { action: "fullScreenRun", label: "Full screen canvas", group: "Window", defaults: ["Mod+Shift+F"], scope: "In a script" },
   { action: "newDraft", label: "New script", group: "Scripts", defaults: ["Mod+N"], scope: "Anywhere" },
   { action: "newFolder", label: "New folder", group: "Scripts", defaults: ["Mod+Shift+N"], scope: "In Files", writesFiles: true },
   { action: "saveAsFile", label: "Save as file", group: "Scripts", defaults: ["Mod+S"], scope: "On a draft", writesFiles: true },

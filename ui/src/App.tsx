@@ -19,7 +19,7 @@ import { Braces, FileCode, Folder, FolderOpen, Keyboard, PenLine, Plug, Plus, Sa
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "./cn";
 import { CommandRow } from "./CommandRow";
-import { Console, ConsoleScreen, RunPresentation } from "./Console";
+import { Console, RunPresentation } from "./Console";
 import { newRunId, Run } from "./runs";
 import { consoles } from "./consoles";
 import { dropStoredFile, flushDeferredSaves, loadRuns, renameStoredFile, saveRunsLater } from "./runStore";
@@ -158,7 +158,7 @@ function persistedDrafts(): Draft[] {
 // No label a script writes starts with NUL, so this item is never mistaken for a choice.
 const OTHER_CHOICE = "\u0000other";
 
-const RUN_ONLY: readonly Pane[] = ["canvas"];
+const CANVAS_ONLY: readonly Pane[] = ["canvas"];
 
 const subscribeConsoleFlags = (notify: () => void) => consoles.subscribeFlags(notify);
 const consoleFlagsVersion = () => consoles.flagsVersion();
@@ -272,9 +272,8 @@ export function App() {
     setSidebarCollapsed(false);
     sidebarCollapsedRef.current = false;
   };
-  // The script and its run given the whole window, which is a size and lasts as long as
-  // the file is the one being read.
-  const [screen, setScreen] = useState<ConsoleScreen>();
+  // The canvas given the whole window, for as long as its file is the one being read.
+  const [fullScreen, setFullScreen] = useState(false);
   const [logPlace, setLogPlace] = usePersistedState<LogPlace>("logPlace", "right");
   const [colorMode, setColorMode] = usePersistedState<ColorMode>("colorMode", "night");
   const [zoom, setZoom] = usePersistedState<number>("zoom", DEFAULT_ZOOM);
@@ -2597,7 +2596,7 @@ export function App() {
   const currentIsEditor = currentView?.type === "draft" || currentView?.type === "script";
   const currentBuffer = currentIsEditor ? currentView.buffer : undefined;
   const scriptPanes = useScriptPanes(currentBuffer, isPhone);
-  const panes = !isPhone && screen === "run" ? RUN_ONLY : scriptPanes;
+  const panes = !isPhone && fullScreen ? CANVAS_ONLY : scriptPanes;
 
   const recent: Destination[] = views.map((view) => ({
     ...viewIdentity(view, drafts),
@@ -2823,6 +2822,13 @@ export function App() {
   const otherBodies = bodies.filter((view) => !isEditorView(view));
 
   const isReadOnly = (view: View) => (view.type === "script" && !canWriteFiles) || (view.type === "draft" && agentViewName(view.draftId) !== undefined);
+  const onShowCode = useCallback(
+    (buffer: TextBuffer) => {
+      setFullScreen(false);
+      showPane(buffer, "code", isPhone);
+    },
+    [isPhone],
+  );
   const canvasScript: CanvasScript | undefined = currentIsEditor
     ? {
         buffer: currentView.buffer,
@@ -2830,7 +2836,7 @@ export function App() {
         readOnly: isReadOnly(currentView),
         onEdit: () => onEditorUserEdit(currentView.id),
         onShowCode: (offset) => {
-          if (offset === undefined) showPane(currentView.buffer, "code", isPhone);
+          if (offset === undefined) onShowCode(currentView.buffer);
           else editorRegistryRef.current.get(currentView.id)?.reveal(offset);
         },
       }
@@ -2871,6 +2877,7 @@ export function App() {
             viewState={view.viewState}
             readOnly={isReadOnly(view)}
             phone={isPhone}
+            onShowCode={onShowCode}
           />
         </div>
       )}
@@ -3211,7 +3218,7 @@ export function App() {
                 action={action}
               />
               {agentNotice}
-              <PaneGrid panes={currentIsEditor ? panes : undefined} logPlace={logPlace} fullScreen={currentIsEditor && screen !== undefined}>
+              <PaneGrid panes={currentIsEditor ? panes : undefined} logPlace={logPlace} fullScreen={currentIsEditor && fullScreen}>
                 <div
                   className="min-h-0 min-w-0 flex-col"
                   // Hidden rather than dropped: an editor unmounted is an editor disposed.
@@ -3238,8 +3245,9 @@ export function App() {
                     runControl={runButton}
                     script={canvasScript}
                     panes={panes}
-                    screen={screen}
-                    onScreen={setScreen}
+                    name={currentView && viewIdentity(currentView, drafts).name}
+                    fullScreen={fullScreen}
+                    onFullScreen={setFullScreen}
                     logPlace={logPlace}
                     onLogPlace={setLogPlace}
                     onMarkCode={onMarkCode}
