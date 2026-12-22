@@ -10,7 +10,13 @@ describe("signInApps", () => {
   });
 
   test("the popular ones name a company once", () => {
-    const popular = popularSignInApps(5);
+    const popular = popularSignInApps(5, true);
+    expect(popular.map((entry) => entry.name)).toEqual(["Atlassian", "GitHub", "Linear", "Notion", "Sentry"]);
+    expect(popular.map((entry) => entry.type)).toEqual(["mcp", "openapi", "graphql", "mcp", "mcp"]);
+  });
+
+  test("a browser is not offered a sign-in that asks it for a client ID", () => {
+    const popular = popularSignInApps(5, false);
     expect(popular.map((entry) => entry.name)).toEqual(["Atlassian", "GitHub", "Linear", "Notion", "Sentry"]);
     expect(popular.map((entry) => entry.type)).toEqual(["mcp", "openapi", "mcp", "mcp", "mcp"]);
   });
