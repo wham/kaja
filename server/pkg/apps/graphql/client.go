@@ -64,16 +64,9 @@ func (c *client) post(ctx context.Context, query string, variables map[string]js
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(encoded))
+	request, err := c.request(ctx, encoded, headers)
 	if err != nil {
 		return nil, nil, nil, err
-	}
-	for name, value := range headers {
-		request.Header.Set(name, value)
-	}
-	request.Header.Set("Content-Type", "application/json")
-	if request.Header.Get("Accept") == "" {
-		request.Header.Set("Accept", "application/graphql-response+json, application/json")
 	}
 	made := &exchange{requestHeaders: flatten(request.Header)}
 
@@ -121,6 +114,21 @@ func summarize(body []byte) string {
 		return text[:200] + "…"
 	}
 	return text
+}
+
+func (c *client) request(ctx context.Context, body []byte, headers map[string]string) (*http.Request, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	for name, value := range headers {
+		request.Header.Set(name, value)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	if request.Header.Get("Accept") == "" {
+		request.Header.Set("Accept", "application/graphql-response+json, application/json")
+	}
+	return request, nil
 }
 
 func flatten(headers http.Header) map[string]string {

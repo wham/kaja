@@ -5,6 +5,7 @@ import { parseInteger } from "./ask";
 import { printJson } from "./payloadText";
 import {
   ApproveBlock,
+  CallPreview,
   ApproveGesture,
   AskBlock,
   Block,
@@ -80,6 +81,7 @@ export class Call<T> implements PromiseLike<T> {
   // Already asked about by kaja.approve, so a run stepping through does not ask again.
   cleared = false;
   #readHeaders: () => MethodCallHeaders;
+  #describe?: () => Promise<HeldPreview | undefined>;
   #sent?: Promise<T>;
   #claimed = false;
 
@@ -88,11 +90,13 @@ export class Call<T> implements PromiseLike<T> {
     input: unknown,
     send: (at: StepRef | undefined, cleared: boolean) => Promise<T>,
     readHeaders: () => MethodCallHeaders = () => ({}),
+    describe?: () => Promise<HeldPreview | undefined>,
   ) {
     this.label = label;
     this.input = input;
     this.#send = send;
     this.#readHeaders = readHeaders;
+    this.#describe = describe;
     queueMicrotask(() => {
       if (!this.#claimed) this.start();
     });
@@ -114,6 +118,11 @@ export class Call<T> implements PromiseLike<T> {
   /** The JSON document the response carries in a string, parsed. */
   json(): Promise<any> {
     return this.start().then((response) => readJson(this.label, response));
+  }
+
+  /** What the call would send, for whoever is holding it. */
+  _preview(): Promise<HeldPreview | undefined> {
+    return readPreview(this.#describe);
   }
 
   /** Whether the request has gone out. Approving one that has is too late. */
@@ -172,8 +181,9 @@ export class StreamCall<T> extends Call<T> implements AsyncIterable<T> {
     send: (at: StepRef | undefined, cleared: boolean) => Promise<T>,
     readHeaders: () => MethodCallHeaders,
     feed: StreamFeed<T>,
+    describe?: () => Promise<HeldPreview | undefined>,
   ) {
-    super(label, input, send, readHeaders);
+    super(label, input, send, readHeaders, describe);
     this.#feed = feed;
   }
 
@@ -429,6 +439,33 @@ function formatRequest(input: unknown): string {
   } catch {
     return String(input);
   }
+}
+
+/**
+ * What a held call says it would send. `body` is the payload where the call's input is
+ * not it, which is a fetch: its verb and URL are the request line.
+ */
+export interface HeldPreview extends CallPreview {
+  body?: string;
+}
+
+async function readPreview(describe: (() => Promise<HeldPreview | undefined>) | undefined): Promise<HeldPreview | undefined> {
+  try {
+    return await describe?.();
+  } catch {
+    return undefined;
+  }
+}
+
+function heldRequest(input: unknown, held: HeldPreview | undefined): { request: string; preview?: CallPreview } {
+  if (!held) return { request: formatRequest(input) };
+  const { body, ...preview } = held;
+  return { request: body ?? formatRequest(input), preview };
+}
+
+function fetchBodyText(body: unknown): string {
+  if (body === undefined) return "";
+  return typeof body === "string" ? body : formatRequest(body);
 }
 
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
@@ -760,8 +797,9 @@ export class Kaja {
     call.cleared = true;
     if (this._internal.approvedMethods.has(call.label)) return call.start();
 
+    const held = await call._preview();
     const blockId = this.#newBlock();
-    const block: ApproveBlock = { kind: "approve", method: call.label, request: formatRequest(call.input) };
+    const block: ApproveBlock = { kind: "approve", method: call.label, ...heldRequest(call.input, held) };
     this.#onBlockUpdate(blockId, block);
     let decision: ApproveDecision;
     try {
@@ -794,21 +832,29 @@ export class Kaja {
    * clock until it is sent. Calls made at once are held one at a time, in the order
    * they were made, so the answer to one can settle the ones behind it.
    */
-  _hold(label: string, input: unknown, at: StepRef | undefined, writes: boolean): Promise<void> | void {
+  _hold(label: string, input: unknown, at: StepRef | undefined, writes: boolean, describe?: () => Promise<HeldPreview | undefined>): Promise<void> | void {
     if (this.#stepping === "off" || this._internal.inPerfTest) return;
-    const turn = this.#holding.then(() => this.#holdOne(label, input, at, writes));
+    const turn = this.#holding.then(() => this.#holdOne(label, input, at, writes, describe));
     this.#holding = turn.catch(() => {});
     return turn;
   }
 
-  async #holdOne(label: string, input: unknown, at: StepRef | undefined, writes: boolean): Promise<void> {
+  async #holdOne(
+    label: string,
+    input: unknown,
+    at: StepRef | undefined,
+    writes: boolean,
+    describe: (() => Promise<HeldPreview | undefined>) | undefined,
+  ): Promise<void> {
     if (this._internal.abortSignal?.aborted) throw new ApprovalRejectedError();
     if (this.#stepping === "off" || (this.#stepping === "writes" && !writes)) return;
     if (this._internal.approvedMethods.has(label)) return;
 
+    const held = await readPreview(describe);
+    if (this._internal.abortSignal?.aborted) throw new ApprovalRejectedError();
     const blockId = newBlockId();
     if (at) this.#blockSteps.set(blockId, at);
-    const block: ApproveBlock = { kind: "approve", method: label, request: formatRequest(input), step: true };
+    const block: ApproveBlock = { kind: "approve", method: label, ...heldRequest(input, held), step: true };
     this.#onBlockUpdate(blockId, block);
     let decision: ApproveDecision;
     try {
@@ -1415,9 +1461,14 @@ export function runFetch(kaja: Kaja, input: RequestInfo | URL, init?: RequestIni
   const { request, headers } = describeRequest(input, init);
   const host = fetchHost(request.url);
   let methodCall: MethodCall | undefined;
+  const describe = async (): Promise<HeldPreview> => ({
+    line: fetchRequestLine(request.method, request.url),
+    headers,
+    body: fetchBodyText(request.body),
+  });
 
   const send = async (at?: StepRef, cleared?: boolean): Promise<Response> => {
-    if (!cleared) await kaja._hold(fetchLabel(request.method, request.url), request, at, request.method !== "GET" && request.method !== "HEAD");
+    if (!cleared) await kaja._hold(fetchLabel(request.method, request.url), request, at, request.method !== "GET" && request.method !== "HEAD", describe);
     // Before the call exists, on the same rule a service method is held under: a call
     // waiting for a budget writes no row and starts no clock.
     await kaja._internal.acquireRateLimit(host);
@@ -1482,7 +1533,7 @@ export function runFetch(kaja: Kaja, input: RequestInfo | URL, init?: RequestIni
     }
   };
 
-  return new Call(fetchLabel(request.method, request.url), request, send, () => callResponseHeaders(methodCall));
+  return new Call(fetchLabel(request.method, request.url), request, send, () => callResponseHeaders(methodCall), describe);
 }
 
 export interface MethodCallHeaders {

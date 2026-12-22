@@ -1,5 +1,5 @@
 import { ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, CircleX, RotateCw, Search, ShieldQuestionMark, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   answerPlaceholder,
   answerProblem,
@@ -17,6 +17,7 @@ import {
   ApproveGesture,
   AskBlock,
   Block,
+  CallPreview,
   CellRun,
   cellRun,
   CellStatus,
@@ -29,6 +30,7 @@ import {
 } from "./blocks";
 import { RateLimitState } from "./rateLimit";
 import { formatBytes, formatDuration } from "./callFormat";
+import { leadingHeader, requestLineParts } from "./callPreview";
 import { copyText } from "./clipboard";
 import { readInstant, timeAgo } from "./cellTime";
 import { cn } from "./cn";
@@ -880,7 +882,8 @@ BlockView.Approve = function ({ id, block, onDecide, onFullScreen }: ApproveProp
           )}
         </span>
       </div>
-      {(waiting || showRequest) && (
+      {(waiting || showRequest) && block.preview && <CallPreviewCard preview={block.preview} />}
+      {(waiting || showRequest) && block.request !== "" && (
         <BlockView.Payload
           text={block.request}
           expanded={expanded}
@@ -950,6 +953,61 @@ BlockView.Approve = function ({ id, block, onDecide, onFullScreen }: ApproveProp
                 : "Approved"}
         </div>
       )}
+    </div>
+  );
+};
+
+/**
+ * Where a held call is going and what it carries besides its payload. The request line
+ * is stated and the headers are folded under the one that says whose call it is, so a
+ * block stepped past a hundred times stays the height of its payload.
+ */
+const CallPreviewCard = function ({ preview }: { preview: CallPreview }) {
+  const [open, setOpen] = useState(false);
+  const names = Object.keys(preview.headers ?? {});
+  const leading = leadingHeader(preview.headers);
+  const line = preview.line ? requestLineParts(preview.line) : undefined;
+  const folds = names.length > 0 || (preview.notices?.length ?? 0) > 0;
+  if (!line && !folds) return null;
+
+  return (
+    <div data-testid="canvas-approve-preview" className="flex flex-col gap-1 rounded-md border border-border bg-background px-2.5 py-2 leading-relaxed">
+      {line && (
+        <div className="wrap-anywhere text-foreground" data-testid="canvas-approve-line">
+          {line.verb && <span className="mr-1.5 rounded bg-muted px-1 py-px">{line.verb}</span>}
+          <span className="text-muted-foreground">{line.origin}</span>
+          <span className="max-sm:block">{line.path}</span>
+        </div>
+      )}
+      {folds && (
+        <button
+          type="button"
+          data-testid="canvas-approve-headers"
+          aria-expanded={open}
+          className="flex min-w-0 items-center gap-1 text-left text-muted-foreground hover:text-foreground"
+          onClick={() => setOpen((shown) => !shown)}
+        >
+          {open ? <ChevronDown size={12} className="shrink-0" /> : <ChevronRight size={12} className="shrink-0" />}
+          <span className="shrink-0">{names.length === 1 ? "1 header" : `${names.length} headers`}</span>
+          {!open && leading && <span className="min-w-0 truncate">· {leading}</span>}
+        </button>
+      )}
+      {open && (
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 pl-4 max-sm:grid-cols-1">
+          {names.map((name) => (
+            <Fragment key={name}>
+              <span className="text-muted-foreground">{name}</span>
+              <span className="wrap-anywhere text-foreground max-sm:mb-1 max-sm:pl-3">{preview.headers![name]}</span>
+            </Fragment>
+          ))}
+        </div>
+      )}
+      {open &&
+        preview.notices?.map((notice, index) => (
+          <pre key={index} className="mt-1 max-h-[40vh] overflow-auto border-t border-border pl-4 pt-1.5 text-foreground">
+            {notice}
+          </pre>
+        ))}
     </div>
   );
 };

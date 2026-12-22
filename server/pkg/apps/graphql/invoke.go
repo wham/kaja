@@ -26,30 +26,69 @@ type instance struct {
 	opened  map[string]string
 }
 
-func (in *instance) Invoke(ctx context.Context, call *apps.Call) (apps.Stream, error) {
+func (in *instance) parameters(call *apps.Call) map[string]string {
+	if call.Parameters != nil {
+		return call.Parameters
+	}
+	return in.opened
+}
+
+// read is the call as a document: its method, the headers that are the upstream's,
+// and the query and variables written from its arguments and its selection.
+func (in *instance) read(call *apps.Call) (*boundMethod, map[string]string, string, map[string]json.RawMessage, error) {
 	method := in.methods[call.Method]
 	if method == nil {
-		return nil, fmt.Errorf("unknown method %q (the app may need to be recompiled)", call.Method)
+		return nil, nil, "", nil, fmt.Errorf("unknown method %q (the app may need to be recompiled)", call.Method)
 	}
 
 	headers, selected := takeSelection(call.Headers)
 	selection, err := decodeSelection(selected)
 	if err != nil {
-		return nil, err
+		return nil, nil, "", nil, err
 	}
 	arguments, err := decodeRequest(method, call.Request)
 	if err != nil {
-		return nil, err
+		return nil, nil, "", nil, err
 	}
 	query, variables, err := buildDocument(in.schema, method.binding, arguments, selection)
 	if err != nil {
-		return nil, err
+		return nil, nil, "", nil, err
 	}
 
-	parameters := call.Parameters
-	if parameters == nil {
-		parameters = in.opened
+	return method, headers, query, variables, nil
+}
+
+func (in *instance) Preview(ctx context.Context, call *apps.Call) (*apps.Report, error) {
+	method, headers, query, _, err := in.read(call)
+	if err != nil {
+		return nil, err
 	}
+	parameters := in.parameters(call)
+	credential := Credential(parameters)
+	if strings.TrimSpace(parameters["auth"]) == AuthOAuth {
+		credential = map[string]string{"Authorization": "Bearer " + apps.SignInMask}
+	}
+	merged := apps.MergeMetadata(headers, credential)
+	if method.binding.keyword == "subscription" {
+		endpoint, err := subscriptionURL(parameters)
+		if err != nil {
+			return nil, err
+		}
+		return &apps.Report{Request: http.MethodGet + " " + endpoint, RequestHeaders: merged, Notices: []string{query}}, nil
+	}
+	request, err := in.client.request(ctx, nil, merged)
+	if err != nil {
+		return nil, err
+	}
+	return &apps.Report{Request: http.MethodPost + " " + in.client.endpoint, RequestHeaders: flatten(request.Header), Notices: []string{query}}, nil
+}
+
+func (in *instance) Invoke(ctx context.Context, call *apps.Call) (apps.Stream, error) {
+	method, headers, query, variables, err := in.read(call)
+	if err != nil {
+		return nil, err
+	}
+	parameters := in.parameters(call)
 	credential, err := in.app.credential(ctx, parameters)
 	if err != nil {
 		return nil, err

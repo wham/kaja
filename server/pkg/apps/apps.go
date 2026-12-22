@@ -41,6 +41,28 @@ func TakeAppName(headers map[string]string) string {
 	return ""
 }
 
+// PreviewHeader is the reserved header asking what a call would send rather than for
+// the call: the door answers with the request it built and nothing goes upstream.
+const PreviewHeader = "X-Kaja-Preview"
+
+// TakePreview removes the reserved header and reports whether it was there.
+func TakePreview(headers map[string]string) bool {
+	for name := range headers {
+		if strings.EqualFold(name, PreviewHeader) {
+			delete(headers, name)
+			return true
+		}
+	}
+	return false
+}
+
+// SignInMask and ClientTokenMask are what a token kaja obtained reads as wherever a
+// call reports having sent it, and what a preview writes in place of obtaining one.
+const (
+	SignInMask      = "${signin}"
+	ClientTokenMask = "${client_credentials}"
+)
+
 // MergeMetadata adds an app's credential to the headers it sends, leaving a header
 // the app configures under the same name alone: writing one out by hand is the more
 // specific instruction of the two.
@@ -120,6 +142,13 @@ type Instance interface {
 	// unary method is a stream of one — the frames on the wire are the same either
 	// way — which is what lets one lane carry every app and every kind of method.
 	Invoke(ctx context.Context, call *Call) (Stream, error)
+}
+
+// Previewer is an instance that can build the request a call would make without
+// making it. It obtains nothing on the way: a token kaja would sign in or exchange
+// for is written as its mask, so a preview never spends or renews one.
+type Previewer interface {
+	Preview(ctx context.Context, call *Call) (*Report, error)
 }
 
 // Closer is what an instance holding something between calls - an idle connection, a
@@ -308,6 +337,21 @@ func (m *Manager) Invoke(ctx context.Context, name string, call *Call) (Stream, 
 	}
 
 	return instance.Invoke(ctx, call)
+}
+
+// Preview is what a call would send. An instance that builds no request of its own
+// reports the headers the door hands it, which is all of what it forwards.
+func (m *Manager) Preview(ctx context.Context, name string, call *Call) (*Report, error) {
+	m.mu.Lock()
+	instance, ok := m.instances[name]
+	m.mu.Unlock()
+	if !ok {
+		return nil, fmt.Errorf("app %q %w", name, ErrNotOpen)
+	}
+	if previewer, ok := instance.(Previewer); ok {
+		return previewer.Preview(ctx, call)
+	}
+	return &Report{RequestHeaders: call.Headers}, nil
 }
 
 // ErrNotOpen is a call naming an app nothing has opened in this process.

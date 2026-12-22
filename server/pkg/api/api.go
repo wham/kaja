@@ -193,6 +193,7 @@ func (s *ApiService) variableStoreAvailable(ctx context.Context) bool {
 // fills one in itself.
 func (s *ApiService) InvokeApp(ctx context.Context, method string, message []byte, headers map[string]string) (apps.Stream, error) {
 	name := apps.TakeAppName(headers)
+	preview := apps.TakePreview(headers)
 	snapshot := s.resolved(ctx)
 	resolver := snapshot.resolver
 	connection := snapshot.connection(name)
@@ -205,6 +206,18 @@ func (s *ApiService) InvokeApp(ctx context.Context, method string, message []byt
 		Headers:    apps.MergeMetadata(expanded, connection.Metadata),
 		TLS:        connection.TLS,
 		Parameters: connection.Parameters,
+	}
+
+	if preview {
+		report, err := s.apps.Preview(ctx, name, call)
+		if errors.Is(err, apps.ErrNotOpen) && s.reopen(ctx, name, snapshot) {
+			report, err = s.apps.Preview(ctx, name, call)
+		}
+		if err != nil {
+			return nil, err
+		}
+		report.RequestHeaders = s.redact(resolver, report.RequestHeaders, headers)
+		return apps.OneMessage(nil, report), nil
 	}
 
 	started := time.Now()
