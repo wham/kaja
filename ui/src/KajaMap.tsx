@@ -1,7 +1,9 @@
+import { Waypoints } from "lucide-react";
+
 import { GrpcMark, McpMark, OpenApiMark } from "./protocolMarks";
 
 /**
- * How Kaja works, drawn: an agent on the left, Kaja as a canvas in the middle, the three
+ * How Kaja works, drawn: an agent on the left, Kaja as a canvas in the middle, the four
  * protocols it speaks on the right.
  *
  * It is what the empty state shows under its heading, and it is drawn once: the two ends
@@ -20,41 +22,43 @@ import { GrpcMark, McpMark, OpenApiMark } from "./protocolMarks";
 
 // The apps down the right-hand side, each with the one word its surface is read from.
 const PROTOCOLS = [
-  { mark: OpenApiMark, name: "OpenAPI", source: "schema", y: 68 },
-  { mark: McpMark, name: "MCP", source: "tools", y: 128 },
-  { mark: GrpcMark, name: "gRPC", source: ".proto", y: 188 },
+  { mark: OpenApiMark, name: "OpenAPI", source: "spec", y: 38 },
+  { mark: McpMark, name: "MCP", source: "tools", y: 98 },
+  { mark: Waypoints, name: "GraphQL", source: "schema", y: 158 },
+  { mark: GrpcMark, name: "gRPC", source: ".proto", y: 218 },
 ];
 
 // Where the two ends of the map sit across its width, so an action drawn under the
 // picture lands beneath the node it belongs to: the agent box is centred on x=120 of
-// the 880 viewBox, the column of protocols on x=760.
+// the 880 viewBox, the column of protocols on x=768.
 export const AGENT_END = "13.6%";
-export const APPS_END = "86.4%";
+export const APPS_END = "87.3%";
 
 export function KajaMap({ className }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 880 300"
       role="img"
-      aria-label="An agent writes and runs a script over MCP; every call it makes lands on Kaja's canvas, and Kaja speaks OpenAPI, MCP and gRPC to your apps."
+      aria-label="An agent writes and runs a script over MCP; every call it makes lands on Kaja's canvas, and Kaja speaks OpenAPI, MCP, GraphQL and gRPC to your apps."
       fill="none"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
     >
       <g className="stroke-border" strokeWidth="1.5">
-        <path d="M540 150 C 600 150, 620 90, 680 90" />
-        <path d="M540 150 H 680" />
-        <path d="M540 150 C 600 150, 620 210, 680 210" />
+        <path d="M540 150 C 600 150, 620 60, 680 60" />
+        <path d="M540 150 C 600 150, 620 120, 680 120" />
+        <path d="M540 150 C 600 150, 620 180, 680 180" />
+        <path d="M540 150 C 600 150, 620 240, 680 240" />
         <path d="M220 150 H 340" />
       </g>
       <g className="stroke-muted-foreground" strokeWidth="1.5">
-        <path d="M334 146l6 4-6 4M674 86l6 4-6 4M674 146l6 4-6 4M674 206l6 4-6 4" />
+        <path d="M334 146l6 4-6 4M674 56l6 4-6 4M674 116l6 4-6 4M674 176l6 4-6 4M674 236l6 4-6 4" />
       </g>
       <text x="270" y="140" textAnchor="middle" fontSize="10.5" letterSpacing="1.2" className="fill-muted-foreground font-mono">
         MCP
       </text>
-      <text x="610" y="108" textAnchor="middle" fontSize="10.5" letterSpacing="1.2" className="fill-muted-foreground font-mono">
+      <text x="592" y="86" textAnchor="middle" fontSize="10.5" letterSpacing="1.2" className="fill-muted-foreground font-mono">
         CALLS
       </text>
 
@@ -103,12 +107,12 @@ export function KajaMap({ className }: { className?: string }) {
 
       {PROTOCOLS.map(({ mark: Mark, name, source, y }) => (
         <g key={name}>
-          <rect x="680" y={y} width="160" height="44" rx="8" className="fill-card stroke-muted-foreground" strokeWidth="1.5" />
+          <rect x="680" y={y} width="176" height="44" rx="8" className="fill-card stroke-muted-foreground" strokeWidth="1.5" />
           <Mark x={694} y={y + 12} size={20} className="text-foreground" />
           <text x="724" y={y + 26} fontSize="13" fontWeight="600" className="fill-foreground">
             {name}
           </text>
-          <text x="826" y={y + 26} textAnchor="end" fontSize="11" className="fill-muted-foreground font-mono">
+          <text x="842" y={y + 26} textAnchor="end" fontSize="11" className="fill-muted-foreground font-mono">
             {source}
           </text>
         </g>

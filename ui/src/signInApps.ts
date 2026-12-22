@@ -18,15 +18,13 @@ export interface SignInApp {
 // `knownAPIs` in server/pkg/apps/openapi.
 const signInOpenApis: { [name: string]: string } = { GitHub: "githubSignIn" };
 
-export function signInApps(previewApps: boolean): SignInApp[] {
+export function signInApps(): SignInApp[] {
   const entries: SignInApp[] = [];
   for (const server of knownServers) {
     entries.push({ name: server.name, type: "mcp", mark: server.mark, app: buildApp("", "mcp", { url: server.endpoint, auth: "oauth" }, {}) });
   }
-  if (previewApps) {
-    for (const server of knownGraphqlServers) {
-      entries.push({ name: server.name, type: "graphql", mark: server.mark, app: buildApp("", "graphql", { url: server.endpoint, auth: "oauth" }, {}) });
-    }
+  for (const server of knownGraphqlServers) {
+    entries.push({ name: server.name, type: "graphql", mark: server.mark, app: buildApp("", "graphql", { url: server.endpoint, auth: "oauth" }, {}) });
   }
   for (const api of knownApis) {
     const scheme = signInOpenApis[api.name];
@@ -45,9 +43,9 @@ export function signInApps(previewApps: boolean): SignInApp[] {
 const popularTypes = ["openapi", "mcp", "graphql"];
 
 // One per company, through the first of `popularTypes` it is reached by.
-export function popularSignInApps(previewApps: boolean, count: number): SignInApp[] {
+export function popularSignInApps(count: number): SignInApp[] {
   const seen = new Set<string>();
-  return signInApps(previewApps)
+  return signInApps()
     .sort((a, b) => a.name.localeCompare(b.name) || popularTypes.indexOf(a.type) - popularTypes.indexOf(b.type))
     .filter((entry) => !seen.has(entry.name) && seen.add(entry.name))
     .slice(0, count);

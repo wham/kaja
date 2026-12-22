@@ -202,7 +202,7 @@ export const PhoneSidebar = memo(function PhoneSidebar({
               (canUpdateWorkspace ? (
                 <SidebarBlankslate
                   title="No apps yet"
-                  description="An app is an API your scripts call: gRPC, OpenAPI or MCP"
+                  description="An app is an API your scripts call: OpenAPI, MCP, GraphQL or gRPC"
                   action={{ label: "New app", icon: Plus, onClick: onNewAppClick }}
                   phone
                 />

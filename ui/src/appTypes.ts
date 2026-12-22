@@ -112,7 +112,6 @@ export const appTypes: AppTypeDefinition[] = [
     ],
   },
   {
-    preview: true,
     type: "graphql",
     label: "GraphQL",
     description: "A GraphQL API, from the schema its server describes.",

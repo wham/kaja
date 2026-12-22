@@ -27,7 +27,6 @@ interface StartProps {
   active: boolean;
   onNewAppClick: () => void;
   onAddApp: (app: WorkspaceApp) => void;
-  previewApps: boolean;
   // Absent where this build has no MCP server to point an agent at.
   onConnectAgentClick?: () => void;
   canUpdateWorkspace: boolean;
@@ -64,7 +63,6 @@ export function Start({
   active,
   onNewAppClick,
   onAddApp,
-  previewApps,
   onConnectAgentClick,
   canUpdateWorkspace,
   onOpenFinder,
@@ -78,7 +76,7 @@ export function Start({
   if (!workspaceLoaded) return <div className="flex-1" />;
 
   if (apps.length === 0) {
-    if (phone && canUpdateWorkspace) return <PhoneFirstApp previewApps={previewApps} onAddApp={onAddApp} onNewAppClick={onNewAppClick} />;
+    if (phone && canUpdateWorkspace) return <PhoneFirstApp onAddApp={onAddApp} onNewAppClick={onNewAppClick} />;
     return <FirstAppBlankslate onNewAppClick={onNewAppClick} onConnectAgentClick={onConnectAgentClick} canUpdateWorkspace={canUpdateWorkspace} />;
   }
 

@@ -2916,7 +2916,6 @@ export function App() {
           workspaceLoaded={workspaceLoaded}
           onNewAppClick={onNewAppClick}
           onAddApp={onAddApp}
-          previewApps={previewApps}
           onConnectAgentClick={mcpControl ? onMcpClick : undefined}
           canUpdateWorkspace={runtime.canUpdateWorkspace}
           onOpenFinder={() => setFinder("first")}

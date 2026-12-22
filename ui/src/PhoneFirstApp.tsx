@@ -8,7 +8,6 @@ import type { WorkspaceApp } from "./server/api";
 import { popularSignInApps } from "./signInApps";
 
 interface PhoneFirstAppProps {
-  previewApps: boolean;
   onAddApp: (app: WorkspaceApp) => void;
   onNewAppClick: () => void;
 }
@@ -18,8 +17,8 @@ interface PhoneFirstAppProps {
  * its two doors give way to one call to try, a few apps Kaja can sign in to with
  * nothing typed, and the New app form for everything else.
  */
-export function PhoneFirstApp({ previewApps, onAddApp, onNewAppClick }: PhoneFirstAppProps) {
-  const popular = useMemo(() => popularSignInApps(previewApps, 5), [previewApps]);
+export function PhoneFirstApp({ onAddApp, onNewAppClick }: PhoneFirstAppProps) {
+  const popular = useMemo(() => popularSignInApps(5), []);
   const [open] = knownGrpcServers;
   const OpenMark = open.mark;
   return (
