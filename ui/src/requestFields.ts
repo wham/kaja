@@ -38,9 +38,12 @@ function requestAt(code: string, apps: App[], call: number): Request | undefined
   return found;
 }
 
-/** Where each call is written whose fields the steps can list: what it could send, or what it writes. */
-export function callsListingFields(code: string, apps: App[]): Set<number> {
-  const calls = new Set<number>();
+/**
+ * Where each call is written whose fields the steps can list, which is what it could send
+ * or what it writes, and whether any of them is still to be written.
+ */
+export function callsListingFields(code: string, apps: App[]): Map<number, boolean> {
+  const calls = new Map<number, boolean>();
   const file = parseScript(code);
   if (!file) return calls;
   walk(file.program, (node) => {
@@ -48,11 +51,22 @@ export function callsListingFields(code: string, apps: App[]): Set<number> {
     const argument = node.arguments[0] as Node | undefined;
     const object = argument && unwrap(argument);
     if (object && object.type !== "ObjectExpression") return;
-    const takes = resolveMethod(file, node, apps)?.method.I.fields.some((field) => !field.oneof);
+    const message = resolveMethod(file, node, apps)?.method.I;
+    const takes = message?.fields.some((field) => !field.oneof);
     const writes = object?.type === "ObjectExpression" && object.properties.some((member) => member.type === "ObjectProperty" && !member.computed);
-    if (takes || writes) calls.add(node.start!);
+    if (takes || writes) calls.set(node.start!, message !== undefined && lacksField(message, object as ObjectExpression | undefined));
   });
   return calls;
+}
+
+function lacksField(message: IMessageType<any>, object: ObjectExpression | undefined): boolean {
+  return message.fields.some((field) => {
+    if (field.oneof) return false;
+    const written = object && propertyOf(object, field);
+    if (!written) return true;
+    const value = unwrap(written.value as Node);
+    return opens(field) && value.type === "ObjectExpression" && lacksField(field.T(), value);
+  });
 }
 
 interface Level {
@@ -106,6 +120,16 @@ export function fieldRows(code: string, apps: App[], call: number, path: string[
     if (name !== undefined) rows.push({ name, property: member.start!, walks: false });
   }
   return rows;
+}
+
+/** The message at `path` under one, or undefined where the path leads to none. */
+export function messageAt(message: IMessageType<any>, path: string[]): IMessageType<any> | undefined {
+  let level: IMessageType<any> | undefined = message;
+  for (const name of path) {
+    const field: FieldInfo | undefined = level?.fields.find((candidate) => candidate.localName === name);
+    level = field && opens(field) ? field.T() : undefined;
+  }
+  return level;
 }
 
 /** A message is walked into rather than added, so what is written is a field somebody chose. */
@@ -214,6 +238,12 @@ export function removeField(code: string, property: number): string | undefined 
   return code.slice(0, emptied.start!) + "{}" + code.slice(emptied.end!);
 }
 
+/** What a field takes: the values the API declared for it, or its kind. */
+export function fieldTakes(field: FieldInfo): string {
+  const declared = declaredValues(field);
+  return declared.length > 0 ? declared.join(", ") : fieldKind(field);
+}
+
 /** How a field's kind is said beside its name. */
 export function fieldKind(field: FieldInfo): string {
   const kind =
@@ -232,8 +262,8 @@ function shortName(typeName: string): string {
 }
 
 function scalarName(type: ScalarType): string {
-  if (type === ScalarType.STRING) return "text";
-  if (type === ScalarType.BOOL) return "true or false";
+  if (type === ScalarType.STRING) return "string";
+  if (type === ScalarType.BOOL) return "boolean";
   if (type === ScalarType.BYTES) return "bytes";
   return "number";
 }

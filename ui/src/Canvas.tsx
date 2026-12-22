@@ -21,18 +21,23 @@ import {
   TextCursorInput,
   Timer,
 } from "lucide-react";
-import { App, Method } from "./apps";
+import type { IMessageType } from "@protobuf-ts/runtime";
+import { App } from "./apps";
 import { callErrorCode, formatDuration } from "./callFormat";
 import { BlockProps, BlockView } from "./BlockView";
 import { cn } from "./cn";
 import { PLAIN_TEXT } from "./components/input";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./components/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./components/dropdown-menu";
 import { KIND_ICONS, Node } from "./railNode";
+import { HTTP_REQUIRED_OPTION } from "./declarations";
+import { DEPRECATION_NOTE } from "./deprecation";
+import { envelopeField } from "./httpEnvelope";
 import { freshReveal, Reveal, REVEAL_LIT_MS } from "./consoles";
 import { InlineText, MarkdownText } from "./InlineText";
 import { callDurationMs } from "./kaja";
 import { methodTag } from "./phone";
-import { addField, callsListingFields, fieldKind, fieldRows, removeField } from "./requestFields";
+import { fieldDocs, methodDoc, ResolvedMethod } from "./methodDocs";
+import { addField, callsListingFields, fieldKind, FieldRow, fieldRows, fieldTakes, messageAt, opens, removeField } from "./requestFields";
 import { controlFor, RequestValue, requestValues, TextControl, ValueControl } from "./requestValues";
 import { CallPayloadBox, CallPayloadProps } from "./RunLog";
 import { ConsoleItem, isScriptError, itemStatus, RunGroup, worstStatus } from "./runs";
@@ -143,7 +148,7 @@ export function Canvas({ script, reading, onRead, group, fullScreen, note, block
     return byStart;
   }, [reading.code, apps, readOnly]);
 
-  const listsFields = useMemo(() => (readOnly ? new Set<number>() : callsListingFields(reading.code, apps)), [reading.code, apps, readOnly]);
+  const listsFields = useMemo(() => (readOnly ? new Map<number, boolean>() : callsListingFields(reading.code, apps)), [reading.code, apps, readOnly]);
   // Where the value of a field just added is written, which is the one that opens to be typed.
   const [fresh, setFresh] = useState<number>();
 
@@ -403,7 +408,8 @@ interface Context {
   code: string;
   apps: App[];
   values: Map<number, RequestValue>;
-  listsFields: Set<number>;
+  // The calls whose fields can be changed, and whether one is still to be written.
+  listsFields: Map<number, boolean>;
   fresh?: number;
   opened: Set<string>;
   toggle: (key: string) => void;
@@ -724,7 +730,8 @@ const LINK =
   "self-start text-xs text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5 max-sm:text-[13px]";
 
 function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem[]; context: Context; dim: boolean }) {
-  const method = step.kind === "call" ? findMethod(context.apps, step) : undefined;
+  const resolved = step.kind === "call" ? findMethod(context.apps, step) : undefined;
+  const method = resolved?.method;
   const verb = step.kind === "fetch" ? step.method : method?.http?.split(" ")[0]?.toUpperCase();
   const writes = step.kind === "fetch" ? verb !== "GET" && verb !== "HEAD" : method !== undefined && methodTag(method) === "write";
 
@@ -733,7 +740,9 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
   const shown = (picked !== undefined ? calls.find((item) => item.id === picked) : undefined) ?? leadItem(calls);
   const open = shown !== undefined && context.isOpen(shown, context.stepped);
   const sent = shown?.call && !shown.call.http ? shown.call.input : undefined;
-  const adds = step.kind === "call" && step.at !== undefined && context.listsFields.has(step.at);
+  const lacksField = step.kind === "call" && step.at !== undefined ? context.listsFields.get(step.at) : undefined;
+  // The name opens the same list, so + is only for a field that is still to be written.
+  const adds = lacksField === true || (lacksField === false && !resolved);
   const status = shown === undefined ? undefined : calls.length === 1 ? itemStatus(shown) : worstStatus(calls);
   const busy = status === "pending" || status === "streaming";
 
@@ -767,7 +776,7 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
             method?.deprecated && "line-through",
           )}
         >
-          <span className="truncate">{step.title}</span>
+          {resolved ? <MethodName step={step} resolved={resolved} context={context} /> : <span className="truncate">{step.title}</span>}
           {verb && writes && (
             <span className="rounded border border-amber-500/50 px-1 text-[10px] font-semibold leading-[14px] tracking-wide text-amber-600 dark:text-amber-400">
               {verb}
@@ -781,7 +790,7 @@ function CallRow({ step, calls, context, dim }: { step: Step; calls: ConsoleItem
           )}
         >
           <Parts step={step} context={context} sent={sent} />
-          {adds && <Fields call={step.at!} title={step.title} context={context} />}
+          {adds && <Fields step={step} resolved={resolved} context={context} />}
           {step.result && (
             <span
               title={step.result}
@@ -1146,13 +1155,14 @@ function Part({ part, context, sent }: { part: StepPart; context: Context; sent?
   if (!value || !control) {
     return (
       <span className={cn(TOKEN, "bg-muted text-foreground")} title={part.text}>
-        <span className="truncate">{part.text === "" ? " " : part.text}</span>
+        <span className={cn("truncate", part.text === "" && "text-muted-foreground")}>{part.text === "" ? "empty" : part.text}</span>
       </span>
     );
   }
   return (
     <ValueToken
       text={part.text}
+      blank={value.field ? fieldKind(value.field) : "empty"}
       label={value.key}
       control={control}
       fresh={context.fresh === value.start}
@@ -1162,19 +1172,101 @@ function Part({ part, context, sent }: { part: StepPart; context: Context; sent?
   );
 }
 
+// Under 640px a menu is a sheet, whose own height is the screen's to bound.
+const CARD = "outline-none max-h-[min(30rem,var(--available-height))] overflow-y-auto max-sm:max-h-[75vh]";
+
 /**
- * Every field the call could send, a level at a time, ticked where it is written: ticking
- * writes one and unticking takes it out. A message is walked into rather than ticked, so
- * only a field somebody picked is written.
+ * A method's name, which opens what the API says about it over the list of its fields. In a
+ * workspace that can't be written the fields are there to be read.
  */
-function Fields({ call, title, context }: { call: number; title: string; context: Context }) {
+function MethodName({ step, resolved, context }: { step: Step; resolved: ResolvedMethod; context: Context }) {
+  const [path, setPath] = useState<string[]>([]);
+  return (
+    <DropdownMenu onOpenChange={(open: boolean) => open && setPath([])}>
+      <DropdownMenuTrigger asChild openOnHover delay={HOVER_DELAY_MS} closeDelay={150}>
+        <button
+          type="button"
+          aria-label={`About ${step.title}`}
+          data-testid="step-method"
+          className="min-w-0 truncate rounded-sm underline decoration-muted-foreground/60 decoration-dotted underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring data-[popup-open]:decoration-foreground"
+        >
+          {step.title}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" finalFocus={false} className={cn(CARD, "w-[26rem] max-w-[90vw] max-sm:max-w-none")}>
+        {path.length === 0 && <About title={step.title} resolved={resolved} />}
+        <FieldItems step={step} resolved={resolved} path={path} onPath={setPath} context={context} about />
+        {path.length === 0 && resolved.info && <Returns message={resolved.info.O} />}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const HOVER_DELAY_MS = 500;
+const CARD_X = "px-2 max-sm:px-4";
+// How much of a description is read before the fields, the rest being asked for.
+const LEAD_PARAGRAPHS = 2;
+
+function About({ title, resolved }: { title: string; resolved: ResolvedMethod }) {
+  const { method } = resolved;
+  const [whole, setWhole] = useState(false);
+  const doc = useMemo(() => methodDoc(resolved), [resolved.app, resolved.service, method]);
+  const shown = whole ? doc : doc.slice(0, LEAD_PARAGRAPHS);
+  return (
+    <>
+      <div className={cn(CARD_X, "flex flex-col gap-1.5 pb-2 pt-1.5")} data-testid="method-about">
+        <div className="break-words font-mono text-[13px] max-sm:text-[15px]">{title}</div>
+        {method.http && <div className="break-all font-mono text-xs text-muted-foreground">{method.http}</div>}
+        {method.deprecated && <div className="text-xs text-muted-foreground">{DEPRECATION_NOTE}</div>}
+        {shown.length > 0 && (
+          <div className="break-words text-[13px] leading-[19px] text-foreground/85 max-sm:text-[15px] max-sm:leading-[21px]">
+            <MarkdownText text={shown.join("\n\n")} />
+          </div>
+        )}
+      </div>
+      {doc.length > shown.length && (
+        <DropdownMenuItem closeOnClick={false} onSelect={() => setWhole(true)} className="text-xs text-muted-foreground max-sm:min-h-10 max-sm:text-[13px]">
+          More
+        </DropdownMenuItem>
+      )}
+    </>
+  );
+}
+
+const RETURNED_FIELDS = 8;
+
+function Returns({ message }: { message: IMessageType<any> }) {
+  const envelope = envelopeField(message);
+  if (message.fields.length === 0) return null;
+  const left = message.fields.length - RETURNED_FIELDS;
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <div className={MENU_HEAD}>Returns</div>
+      <div className={cn(CARD_X, "flex flex-wrap gap-x-4 gap-y-1 pb-2 font-mono text-xs max-sm:text-[13px]")} data-testid="method-returns">
+        {envelope ? (
+          <span>{fieldKind(envelope)}</span>
+        ) : (
+          message.fields.slice(0, RETURNED_FIELDS).map((field) => (
+            <span key={field.no} className="break-all">
+              {field.localName} <span className="text-muted-foreground">{fieldKind(field)}</span>
+            </span>
+          ))
+        )}
+        {!envelope && left > 0 && <span className="text-muted-foreground">and {left.toLocaleString()} more</span>}
+      </div>
+    </>
+  );
+}
+
+function Fields({ step, resolved, context }: { step: Step; resolved?: ResolvedMethod; context: Context }) {
   const [path, setPath] = useState<string[]>([]);
   return (
     <DropdownMenu onOpenChange={(open: boolean) => open && setPath([])}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label={`Fields of ${title}`}
+          aria-label={`Fields of ${step.title}`}
           data-testid="step-fields"
           className={cn(
             TOKEN,
@@ -1187,8 +1279,8 @@ function Fields({ call, title, context }: { call: number; title: string; context
         </button>
       </DropdownMenuTrigger>
       {/* The field a tick adds takes the focus, which the trigger would otherwise take back. */}
-      <DropdownMenuContent align="start" finalFocus={false} className="max-h-[min(24rem,70vh)] min-w-[16rem] overflow-y-auto">
-        <FieldItems call={call} title={title} path={path} onPath={setPath} context={context} />
+      <DropdownMenuContent align="start" finalFocus={false} className={cn(CARD, "w-[22rem] max-w-[90vw] max-sm:max-w-none")}>
+        <FieldItems step={step} resolved={resolved} path={path} onPath={setPath} context={context} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -1196,24 +1288,40 @@ function Fields({ call, title, context }: { call: number; title: string; context
 
 const MENU_HEAD = "px-2 py-1.5 text-xs text-muted-foreground max-sm:px-4 max-sm:py-2 max-sm:text-[13px]";
 
+/**
+ * Every field the call could send, a level at a time, ticked where it is written: ticking
+ * writes one and unticking takes it out. A message is walked into rather than ticked, so
+ * only a field somebody picked is written.
+ */
 function FieldItems({
-  call,
-  title,
+  step,
+  resolved,
   path,
   onPath,
   context,
+  about,
 }: {
-  call: number;
-  title: string;
+  step: Step;
+  resolved?: ResolvedMethod;
   path: string[];
   onPath: (path: string[]) => void;
   context: Context;
+  // Under what the method does, which has already named it.
+  about?: boolean;
 }) {
-  const rows = fieldRows(context.code, context.apps, call, path);
+  const call = step.at!;
+  const editable = context.listsFields.has(call);
+  const message = resolved?.info && messageAt(resolved.info.I, path);
+  const docs = useMemo(() => (message && resolved ? fieldDocs(resolved.app.sources, message) : undefined), [message, resolved?.app]);
+  const rows: FieldRow[] = editable
+    ? fieldRows(context.code, context.apps, call, path)
+    : (message?.fields ?? []).map((field) => ({ name: field.localName, field, walks: opens(field) }));
+  if (path.length === 0 && rows.length === 0) return null;
   return (
     <>
+      {about && path.length === 0 && <DropdownMenuSeparator />}
       {path.length === 0 ? (
-        <div className={MENU_HEAD}>Fields of {title}</div>
+        <div className={MENU_HEAD}>{about ? "Fields" : `Fields of ${step.title}`}</div>
       ) : (
         <DropdownMenuItem closeOnClick={false} onSelect={() => onPath(path.slice(0, -1))} className="text-muted-foreground">
           <ChevronLeft className="size-3.5" />
@@ -1222,12 +1330,38 @@ function FieldItems({
       )}
       {rows.map((row, index) => {
         const written = row.property !== undefined;
+        const doc = docs?.get(row.name);
+        const said = (
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className="min-w-0 truncate font-mono text-[13px] max-sm:text-[15px]">{row.name}</span>
+              {row.field?.options?.[HTTP_REQUIRED_OPTION] === true && <span className="shrink-0 text-xs text-amber-600 dark:text-amber-400">required</span>}
+              {row.field && (
+                <span className="ml-auto min-w-0 max-w-[60%] truncate pl-2 text-xs text-muted-foreground max-sm:text-[13px]">{fieldTakes(row.field)}</span>
+              )}
+            </span>
+            {doc && (
+              <span className="break-words text-xs text-muted-foreground max-sm:text-[13px] max-sm:leading-[18px]">
+                <InlineText text={doc} />
+              </span>
+            )}
+          </span>
+        );
+        const way = row.walks && <ChevronRight className="size-3.5 text-muted-foreground" />;
+        if (!editable && !row.walks) {
+          return (
+            <div key={`${index}:${row.name}`} className={cn(CARD_X, "flex py-1.5 text-sm max-sm:py-2.5")}>
+              {said}
+            </div>
+          );
+        }
         return (
           <DropdownMenuItem
             key={`${index}:${row.name}`}
-            role="menuitemcheckbox"
-            aria-checked={written}
+            role={editable ? "menuitemcheckbox" : undefined}
+            aria-checked={editable ? written : undefined}
             data-testid="step-field"
+            className={cn(doc && "items-start max-sm:py-2.5")}
             // Taking a field out leaves the list open for the next; writing one opens its value.
             closeOnClick={!row.walks && !written}
             onSelect={() => {
@@ -1236,17 +1370,19 @@ function FieldItems({
               else context.add(call, [...path, row.name]);
             }}
           >
-            <span
-              className={cn(
-                "flex size-3.5 items-center justify-center rounded-[4px] border max-sm:size-5 max-sm:rounded-md",
-                written ? "border-foreground bg-foreground text-background" : "border-muted-foreground/60",
-              )}
-            >
-              {written && <Check className="size-2.5 stroke-[3] max-sm:size-3.5" />}
-            </span>
-            <span className="flex-1 truncate font-mono text-[13px] max-sm:text-[15px]">{row.name}</span>
-            {row.field && <span className="text-xs text-muted-foreground max-sm:text-[13px]">{fieldKind(row.field)}</span>}
-            {row.walks && <ChevronRight className="size-3.5 text-muted-foreground" />}
+            {editable && (
+              <span
+                className={cn(
+                  "flex size-3.5 shrink-0 items-center justify-center rounded-[4px] border max-sm:size-5 max-sm:rounded-md",
+                  doc && "mt-[3px] max-sm:mt-px",
+                  written ? "border-foreground bg-foreground text-background" : "border-muted-foreground/60",
+                )}
+              >
+                {written && <Check className="size-2.5 stroke-[3] max-sm:size-3.5" />}
+              </span>
+            )}
+            {said}
+            {way}
           </DropdownMenuItem>
         );
       })}
@@ -1258,6 +1394,7 @@ const OTHER = "\u0000other";
 
 function ValueToken({
   text,
+  blank,
   label,
   control,
   fresh,
@@ -1265,6 +1402,8 @@ function ValueToken({
   onWrite,
 }: {
   text: string;
+  // Said where the value is an empty string, which is otherwise a box with nothing in it.
+  blank: string;
   label: string;
   control: ValueControl;
   fresh: boolean;
@@ -1281,6 +1420,7 @@ function ValueToken({
     return (
       <ValueField
         label={label}
+        blank={blank}
         control={field}
         onDone={(written) => {
           setTyping(false);
@@ -1301,13 +1441,14 @@ function ValueToken({
           else if (event.target.value !== "") onWrite(control.choices[Number(event.target.value)].text);
         }}
         // A select is as wide as its longest option unless it is told what it is showing.
-        style={{ width: `${(selected === -1 ? text : control.choices[selected].label).length + 2}ch` }}
+        style={{ width: `${(selected === -1 ? text || blank : control.choices[selected].label).length + 2}ch` }}
         className={cn(
           TOKEN,
           "cursor-pointer appearance-none bg-muted pr-1.5 text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+          text === "" && "text-muted-foreground/70",
         )}
       >
-        {selected === -1 && <option value="">{text}</option>}
+        {selected === -1 && <option value="">{text || blank}</option>}
         {control.choices.map((choice, index) => (
           <option key={choice.label} value={String(index)}>
             {choice.label}
@@ -1321,16 +1462,16 @@ function ValueToken({
   return (
     <button
       type="button"
-      aria-label={`${label}: ${text}`}
+      aria-label={`${label}: ${text === "" ? "empty" : text}`}
       onClick={() => setTyping(true)}
       className={cn(TOKEN, "cursor-text bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring")}
     >
-      <span className="truncate">{text === "" ? "  " : text}</span>
+      <span className={cn("truncate", text === "" && "text-muted-foreground/70")}>{text === "" ? blank : text}</span>
     </button>
   );
 }
 
-function ValueField({ label, control, onDone }: { label: string; control: TextControl; onDone: (written: string | undefined) => void }) {
+function ValueField({ label, blank, control, onDone }: { label: string; blank: string; control: TextControl; onDone: (written: string | undefined) => void }) {
   const [draft, setDraft] = useState(control.value);
   const settled = useRef(false);
   const settle = (keep: boolean) => {
@@ -1347,6 +1488,7 @@ function ValueField({ label, control, onDone }: { label: string; control: TextCo
         aria-label={label}
         inputMode={control.kind === "number" ? "decimal" : undefined}
         list={control.suggestions.length > 0 ? listId : undefined}
+        placeholder={blank}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         onFocus={(event) => event.target.select()}
@@ -1358,8 +1500,8 @@ function ValueField({ label, control, onDone }: { label: string; control: TextCo
             settle(false);
           }
         }}
-        style={{ width: `${Math.max(draft.length, 4) + 3}ch` }}
-        className={cn(TOKEN, "bg-background text-foreground outline-none ring-2 ring-ring")}
+        style={{ width: `${Math.max(draft.length || blank.length, 4) + 3}ch` }}
+        className={cn(TOKEN, "bg-background text-foreground outline-none ring-2 ring-ring placeholder:text-muted-foreground/70")}
       />
       {control.suggestions.length > 0 && (
         <datalist id={listId}>
@@ -1372,12 +1514,15 @@ function ValueField({ label, control, onDone }: { label: string; control: TextCo
   );
 }
 
-function findMethod(apps: App[], step: Step): Method | undefined {
+function findMethod(apps: App[], step: Step): ResolvedMethod | undefined {
   const named = apps.filter((app) => step.module === app.configuration.name || step.module?.startsWith(`${app.configuration.name}/`));
   for (const app of named.length > 0 ? named : apps) {
     const service = app.services.find((candidate) => candidate.name === step.service);
     const method = service?.methods.find((candidate) => candidate.name.toLowerCase() === step.method?.toLowerCase());
-    if (method) return method;
+    if (service && method) {
+      const info = app.reflection.services.get(service.typeName)?.methods.find((candidate) => candidate.name === method.name);
+      return { app, service, method, info };
+    }
   }
   return undefined;
 }

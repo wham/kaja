@@ -66,15 +66,25 @@ describe("fieldRows", () => {
   it("lists a property no field names, so it can still be taken out", () => {
     expect(rows(`${head}Issues.List({ owner: "wham", ownr: "x" });\n`).at(-1)).toBe("x ownr");
     const unresolved = `${head}Issues.Gone({ owner: "wham" });\n`;
-    expect(callsListingFields(unresolved, apps)).toEqual(new Set([call]));
+    expect(callsListingFields(unresolved, apps)).toEqual(new Map([[call, false]]));
     expect(fieldRows(unresolved, apps, call, []).map((row) => row.name)).toEqual(["owner"]);
   });
 
   it("lists nothing for a request that is computed", () => {
     const code = `${head}Issues.List(request);\n`;
     expect(callsListingFields(code, apps).size).toBe(0);
-    expect(callsListingFields(`${head}Issues.List();\n`, apps)).toEqual(new Set([call]));
+    expect(callsListingFields(`${head}Issues.List();\n`, apps)).toEqual(new Map([[call, true]]));
     expect(rows(code)).toEqual([]);
+  });
+});
+
+describe("callsListingFields", () => {
+  it("says whether a field is still to be written, inside a written message too", () => {
+    const written = (filter: string) => `${head}Issues.List({ owner: "", perPage: 0, state: 0, labels: [], sort: "", filter: ${filter} });\n`;
+    const lacking = (filter: string) => callsListingFields(written(filter), apps).get(call);
+    expect(lacking(`{ milestone: "", name: { eq: "" } }`)).toBe(false);
+    expect(lacking(`{ milestone: "" }`)).toBe(true);
+    expect(lacking("saved")).toBe(false);
   });
 });
 
