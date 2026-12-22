@@ -202,7 +202,9 @@ export interface CapturedRun {
 
 // runScriptCaptured collects a script's console output, return value and any error
 // instead of letting them escape. Used by the MCP server.
-export async function runScriptCaptured(code: string, kaja: Kaja, apps: App[]): Promise<CapturedRun> {
+export async function runScriptCaptured(code: string, kaja: Kaja, apps: App[], signal?: AbortSignal): Promise<CapturedRun> {
+  kaja._internal.abortSignal = signal;
+
   const lines: string[] = [];
   // The same console the editor's Run installs, teed into the report: an agent's
   // snippet runs in the agent's draft, so its lines belong in that draft's console as
