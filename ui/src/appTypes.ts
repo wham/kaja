@@ -269,6 +269,9 @@ export function appHeaders(app: WorkspaceApp): Record<string, string> {
 // lives rather than handed to the browser to send.
 export const APP_HEADER = "X-Kaja-App";
 
+// PREVIEW_HEADER asks the door what a call would send in place of sending it.
+export const PREVIEW_HEADER = "X-Kaja-Preview";
+
 // HEADER_META_PREFIX is how a call's headers reach the Go side: the door reads them
 // off the request under this prefix. The merge that produced them happens once, per
 // call, in the client.
@@ -300,6 +303,11 @@ export function transportHeaders(app: WorkspaceApp, requestHeaders: Record<strin
 // its call to another app's credential, so the call refuses rather than dropping it.
 export function isAppHeader(name: string): boolean {
   return name.toLowerCase() === APP_HEADER.toLowerCase();
+}
+
+// A call that set this one would be answered with what it would have sent, and sent nowhere.
+export function isPreviewHeader(name: string): boolean {
+  return name.toLowerCase() === PREVIEW_HEADER.toLowerCase();
 }
 
 // parameterKey is the key a kaja.json field name is held under in the form: the

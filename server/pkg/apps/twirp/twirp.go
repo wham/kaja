@@ -76,12 +76,20 @@ func (in *instance) Close() error {
 	return nil
 }
 
-func (in *instance) Invoke(ctx context.Context, call *apps.Call) (apps.Stream, error) {
+func (in *instance) Preview(ctx context.Context, call *apps.Call) (*apps.Report, error) {
+	httpReq, endpoint, err := in.build(ctx, call)
+	if err != nil {
+		return nil, err
+	}
+	return &apps.Report{Request: http.MethodPost + " " + endpoint, RequestHeaders: apps.SurfaceHeaders(httpReq.Header)}, nil
+}
+
+func (in *instance) build(ctx context.Context, call *apps.Call) (*http.Request, string, error) {
 	endpoint := in.baseURL + "/twirp/" + strings.TrimPrefix(call.Method, "/")
 
 	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(call.Request))
 	if err != nil {
-		return nil, fmt.Errorf("building request: %w", err)
+		return nil, "", fmt.Errorf("building request: %w", err)
 	}
 	// The app's own headers go on first so one configured as Content-Type still
 	// outranks kaja's, the rule every app applies to what it sets itself.
@@ -90,6 +98,14 @@ func (in *instance) Invoke(ctx context.Context, call *apps.Call) (apps.Stream, e
 	}
 	if httpReq.Header.Get("Content-Type") == "" {
 		httpReq.Header.Set("Content-Type", contentType)
+	}
+	return httpReq, endpoint, nil
+}
+
+func (in *instance) Invoke(ctx context.Context, call *apps.Call) (apps.Stream, error) {
+	httpReq, endpoint, err := in.build(ctx, call)
+	if err != nil {
+		return nil, err
 	}
 	requestHeaders := apps.SurfaceHeaders(httpReq.Header)
 

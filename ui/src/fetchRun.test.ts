@@ -115,6 +115,8 @@ describe("the run's fetch", () => {
     const approve = [...blocks.values()].find((block): block is ApproveBlock => block.kind === "approve");
     expect(approve?.method).toBe("POST api.example.com");
     expect(approve?.request).toContain('"title": "Vera Lune"');
+    expect(approve?.request).not.toContain("api.example.com");
+    expect(approve?.preview?.line).toBe("POST https://api.example.com/orders");
     expect(asked).toHaveLength(1);
   });
 

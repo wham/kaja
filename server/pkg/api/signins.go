@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/wham/kaja/v2/pkg/apps"
 	"github.com/wham/kaja/v2/pkg/apps/graphql"
 	"github.com/wham/kaja/v2/pkg/apps/mcp"
 	"github.com/wham/kaja/v2/pkg/apps/openapi"
@@ -21,10 +22,10 @@ type signInStore struct {
 
 // signInMask is what a token a sign-in handed out reads as wherever a call reports
 // having sent it.
-const signInMask = "${signin}"
+const signInMask = apps.SignInMask
 
 // clientTokenMask is what a token client credentials were exchanged for reads as.
-const clientTokenMask = "${client_credentials}"
+const clientTokenMask = apps.ClientTokenMask
 
 func (s signInStore) Available(ctx context.Context) bool {
 	return s.service.variableStoreAvailable(ctx)

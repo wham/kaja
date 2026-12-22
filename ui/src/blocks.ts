@@ -125,6 +125,18 @@ export interface AskBlock {
 }
 
 /**
+ * What a held call would send besides its payload, as far as it can be said before the
+ * call is made. Headers read as they are written, a ${NAME} still a name.
+ */
+export interface CallPreview {
+  // "POST https://api.example.com/items", where the app builds one.
+  line?: string;
+  headers?: { [name: string]: string };
+  // What the app wrote for the call, a GraphQL document above all.
+  notices?: string[];
+}
+
+/**
  * A call the script is holding back until it is approved. The only block that decides
  * something rather than showing it: not approving stops the script, so the call it
  * names is one that never happened.
@@ -134,6 +146,7 @@ export interface ApproveBlock {
   method: string;
   // Already text.
   request: string;
+  preview?: CallPreview;
   decision?: "approved" | "rejected";
   // The calls that ride on a standing approval draw no block of their own, so this is
   // the one place one is recorded — and what a run read back has to say instead of

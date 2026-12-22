@@ -55,6 +55,39 @@ describe("kaja.approve", () => {
     expect(only()).toEqual({ kind: "approve", method: "Shows.CreateShow", request: '{\n  "title": "Vera Lune"\n}', decision: "approved" });
   });
 
+  it("states what the call would send, asked for before the question is drawn", async () => {
+    const { kaja, only } = held(async () => "approved");
+    const preview = { line: "POST https://api.example.com/shows", headers: { Authorization: "Bearer ${TOKEN}" } };
+    const call = new Call(
+      "Shows.CreateShow",
+      { title: "Vera Lune" },
+      async () => "show-1",
+      undefined,
+      async () => preview,
+    );
+
+    await kaja.approve(call);
+
+    expect(only().preview).toEqual(preview);
+    expect(only().request).toBe('{\n  "title": "Vera Lune"\n}');
+  });
+
+  it("holds the call all the same when nothing can say what it would send", async () => {
+    const { kaja, only } = held(async () => "approved");
+    const call = new Call(
+      "Shows.CreateShow",
+      {},
+      async () => "show-1",
+      undefined,
+      async () => {
+        throw new Error("the door is shut");
+      },
+    );
+
+    expect(await kaja.approve(call)).toBe("show-1");
+    expect(only().preview).toBeUndefined();
+  });
+
   it("never sends the call when it is not approved", async () => {
     const { kaja, only } = held(async () => {
       throw new ApprovalRejectedError();

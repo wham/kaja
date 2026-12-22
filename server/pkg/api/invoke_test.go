@@ -235,3 +235,54 @@ func TestInvokeAppOpensAnAppNothingCompiled(t *testing.T) {
 		t.Fatalf("an app the workspace doesn't name: %v", err)
 	}
 }
+
+type previewed struct {
+	invoked bool
+	headers map[string]string
+}
+
+func (p *previewed) Invoke(context.Context, *apps.Call) (apps.Stream, error) {
+	p.invoked = true
+	return apps.OneMessage(nil, nil), nil
+}
+
+func (p *previewed) Preview(_ context.Context, call *apps.Call) (*apps.Report, error) {
+	p.headers = call.Headers
+	return &apps.Report{Request: "GET https://api.test/items", RequestHeaders: call.Headers}, nil
+}
+
+// A preview is the request a call would make and no call: the app is handed the
+// resolved headers to build with, and what comes back names the variable again.
+func TestInvokeAppPreviewsWithoutInvoking(t *testing.T) {
+	t.Setenv("KAJA_TOKEN", "s3cr3t-token-value")
+	path := t.TempDir() + "/kaja.json"
+	if err := os.WriteFile(path, []byte(`{"variables":{"TOKEN":"${secret}"}}`), 0o600); err != nil {
+		t.Fatalf("failed to write workspace: %v", err)
+	}
+	service := NewApiService(path, false, "", "", nil)
+	instance := &previewed{}
+	service.apps.Register("items", instance)
+
+	headers := map[string]string{"X-Kaja-App": "items", "X-Kaja-Preview": "1", "Authorization": "Bearer ${TOKEN}"}
+	stream, err := service.InvokeApp(context.Background(), "items.Items/List", nil, headers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if instance.invoked {
+		t.Fatal("a preview made the call")
+	}
+	if got := instance.headers["Authorization"]; got != "Bearer s3cr3t-token-value" {
+		t.Errorf("the app built with %q", got)
+	}
+	if _, held := instance.headers["X-Kaja-Preview"]; held {
+		t.Error("the reserved header reached the app")
+	}
+	stream.Recv()
+	report := stream.Report()
+	if report.Request != "GET https://api.test/items" {
+		t.Errorf("request line %q", report.Request)
+	}
+	if got := report.RequestHeaders["Authorization"]; got != "Bearer ${TOKEN}" {
+		t.Errorf("the preview reports %q", got)
+	}
+}

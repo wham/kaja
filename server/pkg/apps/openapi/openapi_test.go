@@ -596,6 +596,52 @@ func TestHeaderParameters(t *testing.T) {
 	}
 }
 
+// A preview is the request the call would make, built the way the call builds it and
+// sent nowhere.
+func TestPreview(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/openapi.yaml", func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, headerParamSpec) })
+	mux.HandleFunc("/items/42", func(w http.ResponseWriter, r *http.Request) { t.Error("a preview reached the API") })
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	opened, err := New().Open(context.Background(), map[string]string{"spec_url": srv.URL + "/openapi.yaml", "base_url": srv.URL}, t.TempDir(), func(string) {})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	inst := opened.Instance.(*instance)
+	const method = "openapi.trace.Trace/PatchItem"
+
+	request := encodeRequest(t, inst, method, `{"itemId":"42","X-Trace-Id":"abc-123","body":{"name":"Milo"}}`)
+	report, err := inst.Preview(context.Background(), &apps.Call{Method: method, Request: request, Headers: map[string]string{"X-Tenant": "acme"}})
+	if err != nil {
+		t.Fatalf("Preview: %v", err)
+	}
+	if want := "PATCH " + srv.URL + "/items/42"; report.Request != want {
+		t.Errorf("request line = %q, want %q", report.Request, want)
+	}
+	for name, want := range map[string]string{"X-Trace-Id": "abc-123", "X-Tenant": "acme", "Content-Type": "application/json"} {
+		if got := report.RequestHeaders[name]; got != want {
+			t.Errorf("%s = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestPreviewMasksATokenKajaWouldObtain(t *testing.T) {
+	signedIn := (&auth{kind: authOAuth}).masked()
+	if signedIn.kind != authBearer || signedIn.token != apps.SignInMask {
+		t.Errorf("sign-in masked as %+v", signedIn)
+	}
+	exchanged := (&auth{kind: authClientCredentials}).masked()
+	if exchanged.kind != authBearer || exchanged.token != apps.ClientTokenMask {
+		t.Errorf("client credentials masked as %+v", exchanged)
+	}
+	typed := &auth{kind: authBearer, token: "typed"}
+	if typed.masked() != typed {
+		t.Error("a typed token was replaced")
+	}
+}
+
 // TestInvokeUpstreamError locks in that an HTTP error response surfaces as a
 // structured apps.UpstreamError — status, extracted message, and raw body —
 // rather than a flat error string.

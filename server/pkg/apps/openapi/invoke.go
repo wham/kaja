@@ -51,27 +51,9 @@ func (in *instance) Close() error {
 }
 
 func (in *instance) Invoke(ctx context.Context, call *apps.Call) (apps.Stream, error) {
-	method := in.lookup(call.Method)
-	if method == nil {
-		return nil, fmt.Errorf("unknown method %q", call.Method)
-	}
-
-	// Decode the protobuf request into the proto3-JSON shape the transcoder reads.
-	// Field json_names match the OpenAPI parameter/property names by construction.
-	reqMsg := dynamicpb.NewMessage(method.input)
-	if len(call.Request) > 0 {
-		if err := proto.Unmarshal(call.Request, reqMsg); err != nil {
-			return nil, fmt.Errorf("decoding request: %w", err)
-		}
-	}
-	reqJSON, err := protojson.Marshal(reqMsg)
+	method, reqJSON, authentication, err := in.read(call)
 	if err != nil {
-		return nil, fmt.Errorf("encoding request to JSON: %w", err)
-	}
-
-	authentication := in.auth
-	if call.Parameters != nil && in.spec != nil {
-		authentication = authFor(in.spec, call.Parameters)
+		return nil, err
 	}
 	exchanged := authentication != nil && authentication.kind == authClientCredentials
 	unresolved := authentication
@@ -132,6 +114,46 @@ func (in *instance) Invoke(ctx context.Context, call *apps.Call) (apps.Stream, e
 	}), nil
 }
 
+// read is the call as the transcoder takes it: its method, its request in the
+// proto3-JSON shape, and the auth the app's parameters say to send it with. Field
+// json_names match the OpenAPI parameter/property names by construction.
+func (in *instance) read(call *apps.Call) (*boundMethod, []byte, *auth, error) {
+	method := in.lookup(call.Method)
+	if method == nil {
+		return nil, nil, nil, fmt.Errorf("unknown method %q", call.Method)
+	}
+	reqMsg := dynamicpb.NewMessage(method.input)
+	if len(call.Request) > 0 {
+		if err := proto.Unmarshal(call.Request, reqMsg); err != nil {
+			return nil, nil, nil, fmt.Errorf("decoding request: %w", err)
+		}
+	}
+	reqJSON, err := protojson.Marshal(reqMsg)
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("encoding request to JSON: %w", err)
+	}
+	authentication := in.auth
+	if call.Parameters != nil && in.spec != nil {
+		authentication = authFor(in.spec, call.Parameters)
+	}
+	return method, reqJSON, authentication, nil
+}
+
+func (in *instance) Preview(ctx context.Context, call *apps.Call) (*apps.Report, error) {
+	method, reqJSON, authentication, err := in.read(call)
+	if err != nil {
+		return nil, err
+	}
+	httpReq, fullURL, err := in.build(ctx, method.binding, reqJSON, call.Headers, authentication.masked())
+	if err != nil {
+		return nil, err
+	}
+	return &apps.Report{
+		Request:        method.binding.verb + " " + fullURL,
+		RequestHeaders: apps.SurfaceHeaders(httpReq.Header),
+	}, nil
+}
+
 // exchange is the upstream HTTP call a method transcoded to together with what came
 // back. The response body is carried verbatim beside the proto3-JSON it was shaped
 // into, because a body that fails to decode is the whole of what explains why.
@@ -149,10 +171,45 @@ type exchange struct {
 // request, returning the exchange it made: the call, its status, the body verbatim
 // and that body shaped into the proto3-JSON the method's response is read from.
 func (in *instance) transcode(ctx context.Context, binding *methodBinding, request []byte, headers map[string]string, authentication *auth) (*exchange, error) {
+	httpReq, fullURL, err := in.build(ctx, binding, request, headers, authentication)
+	if err != nil {
+		return nil, err
+	}
+	reqHeaders := apps.SurfaceHeaders(httpReq.Header)
+
+	resp, err := in.client.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("calling %s %s: %w", binding.verb, fullURL, err)
+	}
+	defer resp.Body.Close()
+	respHeaders := apps.SurfaceHeaders(resp.Header)
+
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	if err != nil {
+		return nil, fmt.Errorf("reading response: %w", err)
+	}
+
+	if resp.StatusCode >= 400 {
+		return nil, apps.NewUpstreamError(binding.verb, fullURL, resp.StatusCode, respBody).WithHeaders(reqHeaders, respHeaders)
+	}
+
+	return &exchange{
+		verb:            binding.verb,
+		url:             fullURL,
+		status:          resp.StatusCode,
+		body:            respBody,
+		responseJSON:    wrapResponse(binding.responseWrap, respBody),
+		requestHeaders:  reqHeaders,
+		responseHeaders: respHeaders,
+	}, nil
+}
+
+// build is the upstream request a method transcodes to, and the URL it goes to.
+func (in *instance) build(ctx context.Context, binding *methodBinding, request []byte, headers map[string]string, authentication *auth) (*http.Request, string, error) {
 	req := map[string]json.RawMessage{}
 	if len(bytes.TrimSpace(request)) > 0 {
 		if err := json.Unmarshal(request, &req); err != nil {
-			return nil, fmt.Errorf("decoding request: %w", err)
+			return nil, "", fmt.Errorf("decoding request: %w", err)
 		}
 	}
 
@@ -219,7 +276,7 @@ func (in *instance) transcode(ctx context.Context, binding *methodBinding, reque
 
 	httpReq, err := http.NewRequestWithContext(ctx, binding.verb, fullURL, body)
 	if err != nil {
-		return nil, fmt.Errorf("building request: %w", err)
+		return nil, "", fmt.Errorf("building request: %w", err)
 	}
 	// Least specific first: the spec's auth, then the app's configured headers,
 	// then the header parameters typed into this one call - so the more precise
@@ -245,33 +302,7 @@ func (in *instance) transcode(ctx context.Context, binding *methodBinding, reque
 		}
 		httpReq.Header.Set("Content-Type", contentType)
 	}
-	reqHeaders := apps.SurfaceHeaders(httpReq.Header)
-
-	resp, err := in.client.Do(httpReq)
-	if err != nil {
-		return nil, fmt.Errorf("calling %s %s: %w", binding.verb, fullURL, err)
-	}
-	defer resp.Body.Close()
-	respHeaders := apps.SurfaceHeaders(resp.Header)
-
-	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
-	if err != nil {
-		return nil, fmt.Errorf("reading response: %w", err)
-	}
-
-	if resp.StatusCode >= 400 {
-		return nil, apps.NewUpstreamError(binding.verb, fullURL, resp.StatusCode, respBody).WithHeaders(reqHeaders, respHeaders)
-	}
-
-	return &exchange{
-		verb:            binding.verb,
-		url:             fullURL,
-		status:          resp.StatusCode,
-		body:            respBody,
-		responseJSON:    wrapResponse(binding.responseWrap, respBody),
-		requestHeaders:  reqHeaders,
-		responseHeaders: respHeaders,
-	}, nil
+	return httpReq, fullURL, nil
 }
 
 // lookup finds a method by exact gRPC path, falling back to a case-insensitive

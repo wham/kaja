@@ -1,12 +1,13 @@
 import { GrpcWebFetchTransport } from "@protobuf-ts/grpcweb-transport";
 import { stackIntercept } from "@protobuf-ts/runtime-rpc";
 import type { RpcMetadata, RpcTransport } from "@protobuf-ts/runtime-rpc";
-import { APP_HEADER, appHeaders, appType, HEADER_META_PREFIX, isAppHeader, mergeHeaders, transportHeaders } from "./appTypes";
+import { APP_HEADER, appHeaders, appType, HEADER_META_PREFIX, isAppHeader, isPreviewHeader, mergeHeaders, PREVIEW_HEADER, transportHeaders } from "./appTypes";
 import { Call, CallOptions, callResponseHeaders, Kaja, MethodCall, MethodCallHeaders, StepRef, StreamCall } from "./kaja";
 import { rpcErrorMessage } from "./rpcMessage";
 import { TOOL_ERROR_CODE, ToolFailure, UPSTREAM_TRAILER, decodeTrailerValue, parseUpstream } from "./upstream";
 import { Client, AppRef, Methods, Service } from "./apps";
 import { APP_OF } from "./rateLimit";
+import type { CallPreview } from "./blocks";
 import type { Reflection } from "./protoReflection";
 import { browserValuesInterceptor, VALUES_TRAILER } from "./browserValues";
 import { MessageFeed } from "./messageFeed";
@@ -131,6 +132,32 @@ export function createClient(
         at,
       });
 
+      const callMeta = (requestHeaders: MethodCallHeaders, selection: unknown): RpcMetadata => {
+        const meta = requestMeta(requestHeaders);
+        // Percent-encoded, since a header is not a place for whatever a string argument holds.
+        if (selection !== undefined && info)
+          meta[HEADER_META_PREFIX + SELECT_HEADER] = encodeURIComponent(JSON.stringify(wireSelection(resultType(info.O), selection)));
+        return meta;
+      };
+
+      // What the call would send, asked of the door, which builds the request and sends
+      // nothing. The headers as written are what is known without it.
+      const preview = async (input: any, selection: unknown, callOptions: CallOptions | undefined): Promise<CallPreview> => {
+        const requestHeaders = mergeHeaders(appHeaders(appRef.configuration), callOptions?.headers);
+        if (unsupported || !info) return { headers: requestHeaders };
+        try {
+          const meta = callMeta(requestHeaders, selection);
+          meta[HEADER_META_PREFIX + PREVIEW_HEADER] = "1";
+          const abort = kaja._internal.abortSignal;
+          const options = transport.mergeOptions({ meta, ...(abort ? { abort } : {}) });
+          const call = stackIntercept<any, any>("unary", transport, info, options, info.I.create(input));
+          const upstream = parseUpstream((await call.trailers)[UPSTREAM_TRAILER]);
+          return { line: upstream?.request, headers: upstream?.requestHeaders ?? requestHeaders, notices: upstream?.notices };
+        } catch {
+          return { headers: requestHeaders };
+        }
+      };
+
       const send = async (
         input: any,
         selection: unknown,
@@ -161,7 +188,7 @@ export function createClient(
         // for a limiter on this app.
         if (!cleared) {
           try {
-            await kaja._hold(`${service.name}.${method.name}`, input, at, !readsOnly(method));
+            await kaja._hold(`${service.name}.${method.name}`, input, at, !readsOnly(method), () => preview(input, selection, callOptions));
           } catch (error) {
             // Or a loop reading the stream waits for a message that is never coming.
             feed?.end();
@@ -188,10 +215,7 @@ export function createClient(
           // console and the value completions keep showing what was actually written.
           if (!info) throw new Error(`${service.name}.${method.name} is not on the app's ${service.typeName}`);
           const message = info.I.create(input);
-          const meta = requestMeta(requestHeaders);
-          // Percent-encoded, since a header is not a place for whatever a string argument holds.
-          if (selection !== undefined)
-            meta[HEADER_META_PREFIX + SELECT_HEADER] = encodeURIComponent(JSON.stringify(wireSelection(resultType(info.O), selection)));
+          const meta = callMeta(requestHeaders, selection);
           const options = transport.mergeOptions({ meta, ...(abort ? { abort } : {}) });
           methodCall.inputTypeName = info.I.typeName;
           methodCall.inputType = info.I;
@@ -271,7 +295,8 @@ export function createClient(
         const feed = isServerStreaming ? new MessageFeed() : undefined;
         const start = (at: StepRef | undefined, cleared: boolean) => send(input, selection, callOptions, (made) => (methodCall = made), at, feed, cleared);
         const readHeaders = () => callResponseHeaders(methodCall);
-        return feed ? new StreamCall(label, input, start, readHeaders, feed) : new Call(label, input, start, readHeaders);
+        const describe = () => preview(input, selection, callOptions);
+        return feed ? new StreamCall(label, input, start, readHeaders, feed, describe) : new Call(label, input, start, readHeaders, describe);
       };
     }
     return methods;
@@ -295,6 +320,9 @@ function refuseReservedHeaders(callOptions: CallOptions | undefined): void {
   for (const name of Object.keys(callOptions?.headers ?? {})) {
     if (isAppHeader(name)) {
       throw new Error(`${APP_HEADER} is kaja's own: it names the app a call belongs to and cannot be set on a call.`);
+    }
+    if (isPreviewHeader(name)) {
+      throw new Error(`${PREVIEW_HEADER} is kaja's own: a call carrying it is not sent, and it cannot be set on a call.`);
     }
   }
 }

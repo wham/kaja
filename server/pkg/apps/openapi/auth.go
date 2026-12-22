@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/wham/kaja/v2/pkg/apps"
 	"github.com/wham/kaja/v2/pkg/oauth"
 )
 
@@ -88,6 +89,21 @@ func (a *auth) withToken(ctx context.Context, authorizer *oauth.Authorizer, toke
 	resolved.kind = authBearer
 	resolved.token = token
 	return &resolved, nil
+}
+
+// masked is the auth a preview is built with: a token kaja would have to obtain is
+// written as its mask rather than obtained.
+func (a *auth) masked() *auth {
+	if a == nil || (a.kind != authOAuth && a.kind != authClientCredentials) {
+		return a
+	}
+	resolved := *a
+	resolved.token = apps.SignInMask
+	if a.kind == authClientCredentials {
+		resolved.token = apps.ClientTokenMask
+	}
+	resolved.kind = authBearer
+	return &resolved
 }
 
 // exchange is the client credentials with the token URL made absolute. A document
