@@ -55,7 +55,7 @@ export function checkScript(code: string, scriptNames: string[]): Promise<Script
   );
 }
 
-function runDiagnostics(references: RunReference[], code: string, scriptNames: string[]): ScriptDiagnostic[] {
+function runDiagnostics(references: readonly RunReference[], code: string, scriptNames: string[]): ScriptDiagnostic[] {
   return unresolvedIn(references, scriptNames).map((reference) => {
     const before = code.slice(0, reference.start);
     const newline = before.lastIndexOf("\n");

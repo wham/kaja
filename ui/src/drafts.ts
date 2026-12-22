@@ -1,5 +1,6 @@
 import type { File } from "@babel/types";
 import { deriveDraftTitle, titleParts } from "./draftTitle";
+import { usesOnlyApp } from "./scriptFacts";
 import { parseScript } from "./scriptSyntax";
 
 // How many rows Recent draws before the rest are behind `Earlier…`. Capped rather
@@ -104,6 +105,11 @@ export function markRun(draft: Draft, code: string, now: number): Draft {
     ran: true,
     updatedAt: now,
   };
+}
+
+/** The drafts with nothing left to do once an app is deleted, the ones still running aside. */
+export function draftsOnlyUsing(drafts: Draft[], appName: string, running: ReadonlySet<string>): Draft[] {
+  return drafts.filter((draft) => !running.has(draft.id) && usesOnlyApp(draft.code, appName));
 }
 
 export function isAgentDraft(draft: Draft): boolean {

@@ -1,4 +1,5 @@
 import { App } from "./apps";
+import { namesApp } from "./scriptFacts";
 import { Source } from "./sources";
 
 // An import names an app. A path follows it only where the app declares one name
@@ -23,7 +24,7 @@ export function moduleSpecifier(app: App, source: Source, name: string): string 
 
 // appFor finds the app a specifier addresses, by its name or by one of its paths.
 export function appFor(apps: App[], specifier: string): App | undefined {
-  return apps.find((app) => specifier === app.configuration.name || specifier.startsWith(app.configuration.name + "/"));
+  return apps.find((app) => namesApp(specifier, app.configuration.name));
 }
 
 export type Resolution = { source: Source } | { ambiguous: Source[] } | { unknownPath: true } | { absent: true };

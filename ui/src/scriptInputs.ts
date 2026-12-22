@@ -1,7 +1,7 @@
 import type { Expression, File, Identifier, Node, ObjectPattern } from "@babel/types";
 import { runtimeNames } from "./scriptBindings";
 import { baseName } from "./scriptLink";
-import { literalText, memberAccess, parseScript, walk } from "./scriptSyntax";
+import { literalText, memberAccess, walk } from "./scriptSyntax";
 
 /**
  * The parameters a script takes, in the order it reads them.
@@ -33,14 +33,7 @@ export interface ScriptParameters {
   open: boolean;
 }
 
-/** The keys the script names, or undefined where it doesn't parse. */
-export function readInputKeys(code: string): string[] | undefined {
-  return readInputParameters(code)?.keys;
-}
-
-export function readInputParameters(code: string): ScriptParameters | undefined {
-  const file = parseScript(code);
-  if (!file) return undefined;
+export function inputParameters(file: File): ScriptParameters {
   // A file mid-edit may not have written the import yet, and the runtime is
   // spelled `kaja` everywhere it isn't aliased.
   const runtime = runtimeNames(file);

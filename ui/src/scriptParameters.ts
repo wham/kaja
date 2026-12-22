@@ -1,7 +1,8 @@
 import { Script, scriptName } from "./apps";
 import { readScriptFile } from "./scriptFiles";
 import { isLinkedScript, linkName } from "./scriptLink";
-import { readInputParameters, ScriptInputs, ScriptParameters } from "./scriptInputs";
+import { scriptFacts } from "./scriptFacts";
+import { ScriptInputs, ScriptParameters } from "./scriptInputs";
 
 /**
  * What every script in the workspace takes, so a `kaja.run` in the editor can be
@@ -67,7 +68,7 @@ export function setScriptListing(scripts: Script[] | undefined): void {
 const TAKES_ANYTHING: ScriptParameters = { keys: [], open: true };
 
 export function setScriptSource(name: string, code: string): void {
-  parameters.set(linkName(name), readInputParameters(code) ?? TAKES_ANYTHING);
+  parameters.set(linkName(name), scriptFacts(code)?.parameters ?? TAKES_ANYTHING);
   settle();
 }
 
@@ -103,7 +104,7 @@ async function readParameters(script: Script, name: string): Promise<void> {
     // A file that cannot be read, or doesn't parse, is one nothing can be said about,
     // so it takes anything. Recorded rather than left unknown, or every keystroke would
     // ask again.
-    parameters.set(name, (file && readInputParameters(file.content)) ?? TAKES_ANYTHING);
+    parameters.set(name, (file && scriptFacts(file.content)?.parameters) ?? TAKES_ANYTHING);
   } catch {
     parameters.set(name, TAKES_ANYTHING);
   } finally {
