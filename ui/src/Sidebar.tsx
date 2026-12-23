@@ -125,6 +125,8 @@ export interface SidebarProps {
   onRecompileApp: (appName: string) => void;
   onNewAppClick: () => void;
   onNewScript?: () => void;
+  // Where the Scripts list draws its own menu button, beside the + it shares the row with.
+  scriptsActionsRef?: (element: HTMLElement | null) => void;
   noScripts?: boolean;
   // A phone's only way to the finder, the command row being the desktop's.
   onFinderClick?: () => void;
@@ -164,6 +166,7 @@ export const Sidebar = memo(function Sidebar({
   onSelect,
   onNewAppClick,
   onNewScript,
+  scriptsActionsRef,
   noScripts = false,
   onFinderClick,
   onVariablesClick,
@@ -308,9 +311,14 @@ export const Sidebar = memo(function Sidebar({
         tab={tab}
         onTabChange={onTabChange}
         action={
-          tab === "apps"
-            ? canUpdateWorkspace && !noApps && <RowAction icon={Plus} label="New app" onClick={onNewAppClick} />
-            : onNewScript && !noScripts && <RowAction icon={Plus} label="New script" onClick={onNewScript} />
+          tab === "apps" ? (
+            canUpdateWorkspace && !noApps && <RowAction icon={Plus} label="New app" onClick={onNewAppClick} />
+          ) : (
+            <>
+              <span ref={scriptsActionsRef} className="flex" />
+              {onNewScript && !noScripts && <RowAction icon={Plus} label="New script" onClick={onNewScript} />}
+            </>
+          )
         }
       />
 

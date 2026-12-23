@@ -274,6 +274,7 @@ export function App() {
   };
   // The canvas given the whole window, for as long as its file is the one being read.
   const [fullScreen, setFullScreen] = useState(false);
+  const [scriptsActionsSlot, setScriptsActionsSlot] = useState<HTMLElement | null>(null);
   const [viewsSlot, setViewsSlot] = useState<HTMLElement | null>(null);
   const [runSlot, setRunSlot] = useState<HTMLElement | null>(null);
   const [logPlace, setLogPlace] = usePersistedState<LogPlace>("logPlace", "right");
@@ -1599,10 +1600,10 @@ export function App() {
   }, [canWriteFiles, openNameSheet, takenNames]);
 
   const onSaveDraftAsFile = useCallback(
-    (draft: Draft) =>
+    (draft: Draft, folder?: string) =>
       openNameSheet({
-        name: proposeFileName(draft.title, takenNames("")),
-        folder: lastFolderRef.current,
+        name: proposeFileName(draft.title, takenNames(folder ?? "")),
+        folder: folder ?? lastFolderRef.current,
         content: draft.code,
         draftId: draft.id,
       }),
@@ -2644,7 +2645,7 @@ export function App() {
       destinations.push({
         key: `draft:${draft.id}`,
         name: draftTitleText(draft.title),
-        path: "Recent",
+        path: "Unsaved",
         origin: draft.agentName ? agentLabel(draft.agentName) : (draft.originAppName ?? ""),
         icon: isAgentDraft(draft) ? Plug : PenLine,
         provisional: isUntouched(draft),
@@ -3024,6 +3025,7 @@ export function App() {
         waitingFileIds={waitingFiles}
         canWrite={canWriteFiles}
         onDraftSelect={isPhone ? closingSidebar(onDraftSelect) : onDraftSelect}
+        actionsSlot={scriptsActionsSlot}
         onSaveDraftAsFile={onSaveDraftAsFile}
         onDiscardDraft={onDiscardDraft}
         onDiscardAllDrafts={onDiscardAllDrafts}
@@ -3075,6 +3077,7 @@ export function App() {
       onRevealScripts,
       isPhone,
       closingSidebar,
+      scriptsActionsSlot,
     ],
   );
 
@@ -3101,6 +3104,7 @@ export function App() {
         onRecompileApp={onRecompile}
         onNewAppClick={phoneClosing(onNewAppClick)}
         onNewScript={phoneClosing(onNewDraft)}
+        scriptsActionsRef={setScriptsActionsSlot}
         onFinderClick={isPhone ? closingSidebar(() => setFinder("first")) : () => setFinder("first")}
         onVariablesClick={phoneClosing(onVariablesClick)}
         variablesMissing={missing.length > 0 || signIns.some((signIn) => !signIn.signedIn)}
