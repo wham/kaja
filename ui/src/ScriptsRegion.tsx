@@ -1,4 +1,5 @@
 import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ChevronRight,
   ClipboardPaste,
@@ -6,22 +7,18 @@ import {
   Ellipsis,
   ExternalLink,
   FileCode,
-  FilePen,
   FilePlus,
   Folder,
   FolderPlus,
   Link2,
   Pencil,
-  Plug,
   Plus,
   Save,
   Trash2,
   X,
-  type LucideIcon,
 } from "lucide-react";
 import { cn } from "./cn";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuCursorAnchor, DropdownMenuItem, DropdownMenuSeparator } from "./components/dropdown-menu";
-import { IconButton } from "./components/icon-button";
 import { PLAIN_TEXT } from "./components/input";
 import { Spinner } from "./components/spinner";
 import { SimpleTooltip } from "./components/tooltip";
@@ -50,42 +47,34 @@ import { matchesShortcut, useShortcutLabel } from "./shortcuts";
 import { PHONE_ICON, PhoneLevelHeader, PhoneRow, PhoneRowAction, PhoneSection } from "./PhoneList";
 
 /**
- * Scripts: one section, two labelled groups, and four rules holding them together.
+ * Scripts: one list of files, and over it a tray of what has no file yet.
  *
- * 1. A draft has no name and no place; a file has both. Drafts are as durable as
- *    files, so nothing about them is styled as a warning.
- * 2. Files never turn into drafts on their own. Editing a saved file leaves it a file,
- *    auto-saving in place; the one way into Drafts is running something with no file.
- * 3. Saving a draft as a file moves it into Files.
- * 4. Discarding is safe: untouched drafts are swept without asking, edited ones are
- *    never removed without a confirm that names them.
- *
- * The section header — the one over Apps, and its **+** — belongs to the sidebar; what
- * is left here is the two groups. There is no filter over these rows and no count over
- * them either: finding something by name is `⌘P`, and the rows are the list.
+ * The tab is the heading, so the files carry none: everything outside the tray is a
+ * file. The tray is outlined rather than headed like a folder, because it is not a
+ * place on disk, and it is gone when it holds nothing. A row leaves it by being saved,
+ * from its own verb or by being dragged onto the folder it should land in.
  *
  * One list of names, in one font: every row is the UI font with only the extension
- * dimmed. Mono belongs to content — the editor, the payload panes, the name field —
- * not to navigation. No dot survives; the run indicators have the trailing slot to
- * themselves, at a fixed width, so nothing under the cursor moves as a run starts.
+ * dimmed. No dot survives; the run indicators have the trailing slot to themselves, at
+ * a fixed width, so nothing under the cursor moves as a run starts.
  *
- * Moving a file is dragging its row. The tree is already a picture of where a file can
- * go, so a menu item opening a folder picker was that picture drawn a second time.
- * Copying one is the other gesture a desktop file list has, Copy on the row and Paste
- * on the place, held in a clipboard of the region's own.
+ * Moving a file is dragging its row. Copying one is Copy on the row and Paste on the
+ * place, held in a clipboard of the region's own.
  */
 
-// The same numbers as the Apps tree, so the two tabs read as one index: a row under a
-// group starts where a service starts under an app (the tree's 14px nested indent past
-// the group's own 8px padding), each folder is one more of the same step, and a row
-// that never branches spends the chevron column anyway so its name lines up with a
-// branch's.
-const ROW_INDENT = 22;
+// A top-level row starts where an app's row does in the other tab, each folder is one
+// step in, and a row that never branches spends the chevron column anyway so its name
+// lines up with a branch's.
+const ROW_INDENT = 8;
 const DEPTH_INDENT = 14;
 // The chevron and the gap after it, which a folder row spends and every other row
 // leaves empty.
 const CHEVRON_SLOT = 20;
 const LEAF_INDENT = ROW_INDENT + CHEVRON_SLOT;
+// The tray's margin and outline, which its rows give back so their names and their
+// trailing controls stay in the columns the files' are in.
+const TRAY_INSET = 5;
+const TRAY = "mx-1 mt-1 mb-1.5 rounded-lg border border-dashed border-muted-foreground/35 py-0.5";
 // Every control at a row's right edge — a group's verb, a row's hover actions, a run
 // indicator — is an 18px box 8px in from the edge, so all of them share one column
 // with the tools in the panel's band above.
@@ -97,10 +86,8 @@ const RENAME_CLICK_MS = 450;
 // without letting go.
 const SPRING_MS = 600;
 
-const GROUP_HEADER = "flex h-7 w-full cursor-pointer select-none items-center gap-1.5 rounded-md px-2 text-sm font-medium text-foreground hover:bg-accent/40";
 const ROW = "group flex h-7 cursor-pointer select-none items-center gap-1.5 rounded-md pr-2 text-sm outline-none focus-visible:bg-accent/40";
-// What a row under a drag looks like. One class, because a folder row and the Files
-// header mean the same thing by it.
+// What a row under a drag looks like.
 const DROPPING = "bg-accent/60 text-accent-foreground ring-1 ring-inset ring-ring";
 const DRAG_TYPE = "application/x-kaja-script";
 
@@ -118,7 +105,7 @@ export interface ScriptsRegionProps {
   canWrite: boolean;
 
   onDraftSelect: (draft: Draft) => void;
-  onSaveDraftAsFile: (draft: Draft) => void;
+  onSaveDraftAsFile: (draft: Draft, folder?: string) => void;
   onDiscardDraft: (draft: Draft) => void;
   // Cannot reach a file.
   onDiscardAllDrafts: () => void;
@@ -146,12 +133,12 @@ export interface ScriptsRegionProps {
   hasApps?: boolean;
   onNewDraft?: () => void;
   onShowApps?: () => void;
+  // Where the list's own menu button is drawn: the tab row, which the sidebar owns.
+  actionsSlot?: HTMLElement | null;
 }
 
 export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionProps) {
   const { scripts, folders, drafts, canWrite } = props;
-  const [draftsOpen, setDraftsOpen] = usePersistedState("draftsExpanded", true);
-  const [filesOpen, setFilesOpen] = usePersistedState("filesExpanded", true);
   const [openFolders, setOpenFolders] = usePersistedState<string[]>("openScriptFolders", []);
   const [showAllDrafts, setShowAllDrafts] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -187,7 +174,7 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
   // The row being dragged and where it would land: a folder path, "" for the top level,
   // or null where a drop would write nothing — a file already filed there is that case,
   // so it lights nothing rather than offering a move with no effect.
-  const [drag, setDrag] = useState<{ script: Script; folder: string | null } | null>(null);
+  const [drag, setDrag] = useState<{ script?: Script; draft?: Draft; folder: string | null } | null>(null);
   const spring = useRef<{ path: string; timer: ReturnType<typeof setTimeout> } | null>(null);
   const canMove = canWrite && props.onMoveScript !== undefined;
   const filesActions = canWrite && Boolean(props.onCreateScript || props.onCreateFolder || props.onRevealScripts);
@@ -236,7 +223,7 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
   const onDragOverFolder = (event: React.DragEvent, folder: string, springPath?: string) => {
     if (!drag) return;
     event.stopPropagation();
-    const target = folder === drag.script.folder ? null : folder;
+    const target = drag.script && folder === drag.script.folder ? null : folder;
     // A drop is only offered where it would write something; everywhere else the drag
     // keeps its refusal cursor, because preventDefault is what makes a target a target.
     if (target !== null) {
@@ -252,11 +239,11 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
     event.preventDefault();
     event.stopPropagation();
     endDrag();
-    if (dropped && dropped.script.folder !== folder) props.onMoveScript?.(dropped.script, folder);
+    if (dropped?.draft) props.onSaveDraftAsFile(dropped.draft, folder);
+    else if (dropped?.script && dropped.script.folder !== folder) props.onMoveScript?.(dropped.script, folder);
   };
 
   const openFolder = (path: string) => {
-    setFilesOpen(true);
     if (props.phone) setLevel(path);
     if (path) setOpenFolders((open) => (open.includes(path) ? open : [...open, path]));
   };
@@ -323,6 +310,51 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
   const folderHasMenu = canWrite && (props.onCreateFolder !== undefined || props.onCreateScript !== undefined || props.onCopyFolder !== undefined);
   const menuAt = (event: React.MouseEvent) => ({ top: event.clientY, left: event.clientX });
 
+  const signature = (draft: Draft) => [who(draft), shortAge(draft.updatedAt, now)].filter(Boolean).join(" · ");
+
+  const phoneTray = () =>
+    recent.length > 0 && (
+      <div className="mx-1 mt-2 mb-2 rounded-2xl border border-dashed border-muted-foreground/35 pb-1">
+        <PhoneSection trailing={<PhoneRowAction icon={Trash2} label="Discard all unsaved" onClick={props.onDiscardAllDrafts} />}>Unsaved</PhoneSection>
+        <ul aria-label="Unsaved">
+          {draftsShown.map((draft) => {
+            const { name, qualifier } = titleParts(draft.title);
+            const current = props.currentDraftId === draft.id;
+            return (
+              <li key={draft.id}>
+                <PhoneRow
+                  current={current}
+                  onClick={() => props.onDraftSelect(draft)}
+                  trailing={
+                    <>
+                      <RowTrailing
+                        running={props.runningFileIds?.has(draft.id)}
+                        agent={props.agentFileIds?.has(draft.id)}
+                        waiting={props.waitingFileIds?.has(draft.id)}
+                      />
+                      <PhoneRowAction icon={Ellipsis} label={`Actions for ${draft.title}`} onClick={(event) => setDraftMenu({ draft, ...menuAt(event) })} />
+                    </>
+                  }
+                >
+                  <span className="flex min-w-0 flex-1 flex-col py-1.5">
+                    <DraftName name={name} qualifier={qualifier} browsing={isUntouched(draft)} current={current} />
+                    <span className="truncate text-[13px] text-muted-foreground">{signature(draft)}</span>
+                  </span>
+                </PhoneRow>
+              </li>
+            );
+          })}
+          {hiddenDrafts > 0 && (
+            <li>
+              <PhoneRow onClick={() => setShowAllDrafts(true)} className="text-muted-foreground">
+                Earlier…
+              </PhoneRow>
+            </li>
+          )}
+        </ul>
+      </div>
+    );
+
   const phoneList = () => {
     const nodes = levelNode ? levelNode.children : tree;
     const parent = levelPath.includes("/") ? levelPath.slice(0, levelPath.lastIndexOf("/")) : "";
@@ -345,9 +377,7 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
             }
           />
         ) : null}
-        {!levelNode && (
-          <PhoneSection trailing={filesActions && <PhoneRowAction icon={Ellipsis} label="Actions for Files" onClick={openFilesMenu} />}>Files</PhoneSection>
-        )}
+        {!levelNode && phoneTray()}
         <ul aria-label={levelNode ? levelNode.name : "Files"}>
           {nodes.map((node) =>
             node.kind === "folder" ? (
@@ -479,50 +509,10 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
           )}
           {nodes.length === 0 && !folderEdit && !fileEdit && (
             <li className="px-3 py-2 text-[15px] text-muted-foreground">
-              {levelNode ? "Empty folder" : canWrite ? "Saved drafts appear here" : "Scripts in the workspace's folder appear here"}
+              {levelNode ? "Empty folder" : canWrite ? "Saved scripts appear here" : "Scripts in the workspace's folder appear here"}
             </li>
           )}
         </ul>
-        {!levelNode && recent.length > 0 && (
-          <>
-            <PhoneSection trailing={<PhoneRowAction icon={Trash2} label="Discard all recent" onClick={props.onDiscardAllDrafts} />}>Recent</PhoneSection>
-            <ul aria-label="Recent">
-              {draftsShown.map((draft) => {
-                const { name, qualifier } = titleParts(draft.title);
-                const current = props.currentDraftId === draft.id;
-                return (
-                  <li key={draft.id}>
-                    <PhoneRow
-                      current={current}
-                      icon={isAgentDraft(draft) ? <Plug size={PHONE_ICON} /> : <FilePen size={PHONE_ICON} />}
-                      onClick={() => props.onDraftSelect(draft)}
-                      trailing={
-                        <>
-                          <RowSignature who={who(draft)} when={shortAge(draft.updatedAt, now)} />
-                          <RowTrailing
-                            running={props.runningFileIds?.has(draft.id)}
-                            agent={props.agentFileIds?.has(draft.id)}
-                            waiting={props.waitingFileIds?.has(draft.id)}
-                          />
-                          <PhoneRowAction icon={Ellipsis} label={`Actions for ${draft.title}`} onClick={(event) => setDraftMenu({ draft, ...menuAt(event) })} />
-                        </>
-                      }
-                    >
-                      <DraftName name={name} qualifier={qualifier} browsing={isUntouched(draft)} current={current} />
-                    </PhoneRow>
-                  </li>
-                );
-              })}
-              {hiddenDrafts > 0 && (
-                <li>
-                  <PhoneRow onClick={() => setShowAllDrafts(true)} className="text-muted-foreground">
-                    Earlier…
-                  </PhoneRow>
-                </li>
-              )}
-            </ul>
-          </>
-        )}
       </>
     );
   };
@@ -560,210 +550,218 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
         phoneList()
       ) : (
         <>
-          <GroupHeader
-            label="Files"
-            open={filesOpen}
-            onToggle={() => setFilesOpen((open) => !open)}
-            // The row that means the top level, so a file inside a folder has somewhere to be
-            // dropped that isn't another folder — and it is there while Files is folded.
-            dropping={drag?.folder === ""}
-            onDragOver={(event) => onDragOverFolder(event, "")}
-            onDrop={(event) => onDropInFolder(event, "")}
-            action={filesActions ? { icon: Ellipsis, label: "Actions for Files", onClick: openFilesMenu } : undefined}
-            onMenu={filesActions ? openFilesMenu : undefined}
-          />
-          {filesOpen && (
-            <ul
-              role="tree"
-              aria-label="Files"
-              className="select-none"
-              // The space under the last row is still the top level.
-              onDragOver={(event) => onDragOverFolder(event, "")}
-              onDrop={(event) => onDropInFolder(event, "")}
-            >
-              {rows.map((node) =>
-                node.kind === "folder" ? (
-                  <Fragment key={node.path}>
-                    <FolderRow
-                      node={node}
-                      open={openFolders.includes(node.path)}
-                      editing={folderEdit?.path === node.path}
-                      active={active(`folder:${node.path}`)}
-                      hasMenu={folderHasMenu}
-                      dropping={drag?.folder === node.path}
-                      onDragOver={(event) => onDragOverFolder(event, node.path, node.path)}
-                      onDrop={(event) => onDropInFolder(event, node.path)}
-                      siblingNames={siblingFolderNames(tree, node.path)}
-                      onHover={(on) => setHovered(on ? `folder:${node.path}` : null)}
-                      onToggle={() => toggleFolder(node.path)}
-                      onMenu={(event) => setFolderMenu({ path: node.path, top: event.clientY, left: event.clientX })}
-                      canRename={props.onRenameFolder !== undefined}
-                      onStartRename={() => setFolderEdit({ parent: node.path, path: node.path, name: node.name })}
-                      onRename={async (name) => {
-                        await props.onRenameFolder?.(node.path, name);
-                        setFolderEdit(null);
-                      }}
-                      onCancelRename={() => setFolderEdit(null)}
-                    />
-                    {/* The new row sits inside the folder it is being made in,
-                        which is what lets you see where it lands as you type. */}
-                    {folderEdit?.parent === node.path && folderEdit.path === undefined && (
-                      <NewFolderRow
-                        depth={node.depth + 1}
-                        siblingNames={childFolderNames(tree, node.path)}
-                        onCommit={async (name) => {
-                          await props.onCreateFolder?.(`${node.path}/${name}`);
-                          setFolderEdit(null);
-                        }}
-                        onCancel={() => setFolderEdit(null)}
-                      />
-                    )}
-                    {fileEdit?.folder === node.path && (
-                      <NewFileRow
-                        depth={node.depth + 1}
-                        folder={node.path}
-                        scripts={scripts}
-                        onCommit={async (name, folder) => {
-                          await props.onCreateScript?.(name, folder);
-                          setFileEdit(null);
-                        }}
-                        onCancel={() => setFileEdit(null)}
-                      />
-                    )}
-                  </Fragment>
-                ) : (
-                  <FileRow
-                    key={node.script.path}
-                    script={node.script}
-                    scripts={scripts}
-                    depth={node.depth}
-                    editing={renaming === node.script.path}
-                    canRename={props.onRenameScript !== undefined}
-                    current={props.currentScriptPath === node.script.path}
-                    running={props.runningFileIds?.has(node.script.path)}
-                    agent={props.agentFileIds?.has(node.script.path)}
-                    waiting={props.waitingFileIds?.has(node.script.path)}
-                    active={active(`file:${node.script.path}`)}
-                    // A file the web is serving is read-only, but it still has an address — so the row
-                    // keeps its menu wherever there is an item to put in it.
-                    hasMenu={canWrite || props.onCopyScriptLink !== undefined}
-                    draggable={canMove}
-                    dragging={drag?.script.path === node.script.path}
+          {recent.length > 0 && (
+            <div className={cn(TRAY, "group/tray")}>
+              <div
+                className="flex h-6 items-center text-xs text-muted-foreground"
+                style={{ paddingLeft: LEAF_INDENT - TRAY_INSET, paddingRight: 8 - TRAY_INSET }}
+              >
+                <span className="flex-1">Unsaved</span>
+                <span className={cn("flex", !touch && "opacity-0 focus-within:opacity-100 group-hover/tray:opacity-100")}>
+                  <RowAction icon={Trash2} label="Discard all unsaved" onClick={props.onDiscardAllDrafts} />
+                </span>
+              </div>
+              <ul role="tree" aria-label="Unsaved" className="select-none">
+                {draftsShown.map((draft) => (
+                  <DraftRow
+                    key={draft.id}
+                    draft={draft}
+                    signature={signature(draft)}
+                    current={props.currentDraftId === draft.id}
+                    running={props.runningFileIds?.has(draft.id)}
+                    agent={props.agentFileIds?.has(draft.id)}
+                    waiting={props.waitingFileIds?.has(draft.id)}
+                    active={active(`draft:${draft.id}`)}
+                    canWrite={canWrite}
+                    dragging={drag?.draft?.id === draft.id}
                     onDragStart={(event) => {
                       event.dataTransfer.effectAllowed = "move";
-                      // Firefox starts no drag at all without data on the transfer, and a
-                      // type of our own is what keeps a row let go over the editor from
-                      // being pasted into it as text.
-                      event.dataTransfer.setData(DRAG_TYPE, node.script.path);
-                      setDrag({ script: node.script, folder: null });
+                      event.dataTransfer.setData(DRAG_TYPE, draft.id);
+                      setDrag({ draft, folder: null });
                     }}
-                    onDragOver={(event) => onDragOverFolder(event, node.script.folder)}
-                    onDrop={(event) => onDropInFolder(event, node.script.folder)}
-                    onHover={(on) => setHovered(on ? `file:${node.script.path}` : null)}
-                    onSelect={() => props.onScriptSelect(node.script)}
-                    onMenu={(event) => setScriptMenu({ script: node.script, top: event.clientY, left: event.clientX })}
-                    onStartRename={() => setRenaming(node.script.path)}
-                    onRename={async (typed) => {
-                      const target = resolveScriptRename(node.script.folder, typed);
-                      // A name that landed where it already was is not a write.
-                      if (target && (target.folder !== node.script.folder || target.name !== node.script.name)) {
-                        await props.onRenameScript?.(node.script, target.name, target.folder);
-                      }
-                      setRenaming(null);
-                    }}
-                    onCancelRename={() => setRenaming(null)}
+                    onHover={(on) => setHovered(on ? `draft:${draft.id}` : null)}
+                    onSelect={() => props.onDraftSelect(draft)}
+                    onSaveAsFile={() => props.onSaveDraftAsFile(draft)}
+                    onDiscard={() => props.onDiscardDraft(draft)}
+                    onMenu={(event) => setDraftMenu({ draft, top: event.clientY, left: event.clientX })}
                   />
-                ),
-              )}
-              {folderEdit && folderEdit.parent === "" && folderEdit.path === undefined && (
-                <NewFolderRow
-                  depth={0}
-                  siblingNames={childFolderNames(tree, "")}
-                  onCommit={async (name) => {
-                    await props.onCreateFolder?.(name);
-                    setFolderEdit(null);
-                  }}
-                  onCancel={() => setFolderEdit(null)}
-                />
-              )}
-              {fileEdit?.folder === "" && (
-                <NewFileRow
-                  depth={0}
-                  folder=""
+                ))}
+                {hiddenDrafts > 0 && (
+                  <li role="treeitem">
+                    <div
+                      onClick={() => setShowAllDrafts(true)}
+                      style={{ paddingLeft: LEAF_INDENT - TRAY_INSET }}
+                      className={cn(ROW, "text-muted-foreground opacity-75 hover:bg-accent/40 hover:text-foreground")}
+                    >
+                      Earlier…
+                    </div>
+                  </li>
+                )}
+              </ul>
+            </div>
+          )}
+
+          <ul
+            role="tree"
+            aria-label="Files"
+            // Room under the last row while something is dragged: with no header over the
+            // list, that space is the only top level a folder full of folders has.
+            className={cn("select-none rounded-md", drag && "pb-7", drag?.folder === "" && "ring-1 ring-inset ring-ring")}
+            onDragOver={(event) => onDragOverFolder(event, "")}
+            onDrop={(event) => onDropInFolder(event, "")}
+            onContextMenu={(event) => {
+              // A row's own menu has already claimed the click.
+              if (!filesActions || event.defaultPrevented) return;
+              event.preventDefault();
+              openFilesMenu(event);
+            }}
+          >
+            {rows.map((node) =>
+              node.kind === "folder" ? (
+                <Fragment key={node.path}>
+                  <FolderRow
+                    node={node}
+                    open={openFolders.includes(node.path)}
+                    editing={folderEdit?.path === node.path}
+                    active={active(`folder:${node.path}`)}
+                    hasMenu={folderHasMenu}
+                    dropping={drag?.folder === node.path}
+                    onDragOver={(event) => onDragOverFolder(event, node.path, node.path)}
+                    onDrop={(event) => onDropInFolder(event, node.path)}
+                    siblingNames={siblingFolderNames(tree, node.path)}
+                    onHover={(on) => setHovered(on ? `folder:${node.path}` : null)}
+                    onToggle={() => toggleFolder(node.path)}
+                    onMenu={(event) => setFolderMenu({ path: node.path, top: event.clientY, left: event.clientX })}
+                    canRename={props.onRenameFolder !== undefined}
+                    onStartRename={() => setFolderEdit({ parent: node.path, path: node.path, name: node.name })}
+                    onRename={async (name) => {
+                      await props.onRenameFolder?.(node.path, name);
+                      setFolderEdit(null);
+                    }}
+                    onCancelRename={() => setFolderEdit(null)}
+                  />
+                  {/* The new row sits inside the folder it is being made in,
+                        which is what lets you see where it lands as you type. */}
+                  {folderEdit?.parent === node.path && folderEdit.path === undefined && (
+                    <NewFolderRow
+                      depth={node.depth + 1}
+                      siblingNames={childFolderNames(tree, node.path)}
+                      onCommit={async (name) => {
+                        await props.onCreateFolder?.(`${node.path}/${name}`);
+                        setFolderEdit(null);
+                      }}
+                      onCancel={() => setFolderEdit(null)}
+                    />
+                  )}
+                  {fileEdit?.folder === node.path && (
+                    <NewFileRow
+                      depth={node.depth + 1}
+                      folder={node.path}
+                      scripts={scripts}
+                      onCommit={async (name, folder) => {
+                        await props.onCreateScript?.(name, folder);
+                        setFileEdit(null);
+                      }}
+                      onCancel={() => setFileEdit(null)}
+                    />
+                  )}
+                </Fragment>
+              ) : (
+                <FileRow
+                  key={node.script.path}
+                  script={node.script}
                   scripts={scripts}
-                  onCommit={async (name, folder) => {
-                    await props.onCreateScript?.(name, folder);
-                    setFileEdit(null);
+                  depth={node.depth}
+                  editing={renaming === node.script.path}
+                  canRename={props.onRenameScript !== undefined}
+                  current={props.currentScriptPath === node.script.path}
+                  running={props.runningFileIds?.has(node.script.path)}
+                  agent={props.agentFileIds?.has(node.script.path)}
+                  waiting={props.waitingFileIds?.has(node.script.path)}
+                  active={active(`file:${node.script.path}`)}
+                  // A file the web is serving is read-only, but it still has an address — so the row
+                  // keeps its menu wherever there is an item to put in it.
+                  hasMenu={canWrite || props.onCopyScriptLink !== undefined}
+                  draggable={canMove}
+                  dragging={drag?.script?.path === node.script.path}
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = "move";
+                    // Firefox starts no drag at all without data on the transfer, and a
+                    // type of our own is what keeps a row let go over the editor from
+                    // being pasted into it as text.
+                    event.dataTransfer.setData(DRAG_TYPE, node.script.path);
+                    setDrag({ script: node.script, folder: null });
                   }}
-                  onCancel={() => setFileEdit(null)}
+                  onDragOver={(event) => onDragOverFolder(event, node.script.folder)}
+                  onDrop={(event) => onDropInFolder(event, node.script.folder)}
+                  onHover={(on) => setHovered(on ? `file:${node.script.path}` : null)}
+                  onSelect={() => props.onScriptSelect(node.script)}
+                  onMenu={(event) => setScriptMenu({ script: node.script, top: event.clientY, left: event.clientX })}
+                  onStartRename={() => setRenaming(node.script.path)}
+                  onRename={async (typed) => {
+                    const target = resolveScriptRename(node.script.folder, typed);
+                    // A name that landed where it already was is not a write.
+                    if (target && (target.folder !== node.script.folder || target.name !== node.script.name)) {
+                      await props.onRenameScript?.(node.script, target.name, target.folder);
+                    }
+                    setRenaming(null);
+                  }}
+                  onCancelRename={() => setRenaming(null)}
                 />
-              )}
-              {/* Zero files wants a line of instruction rather than a blank space:
+              ),
+            )}
+            {folderEdit && folderEdit.parent === "" && folderEdit.path === undefined && (
+              <NewFolderRow
+                depth={0}
+                siblingNames={childFolderNames(tree, "")}
+                onCommit={async (name) => {
+                  await props.onCreateFolder?.(name);
+                  setFolderEdit(null);
+                }}
+                onCancel={() => setFolderEdit(null)}
+              />
+            )}
+            {fileEdit?.folder === "" && (
+              <NewFileRow
+                depth={0}
+                folder=""
+                scripts={scripts}
+                onCommit={async (name, folder) => {
+                  await props.onCreateScript?.(name, folder);
+                  setFileEdit(null);
+                }}
+                onCancel={() => setFileEdit(null)}
+              />
+            )}
+            {/* Zero files wants a line of instruction rather than a blank space:
                   this is the one screen that can say where files come from. It states
                   the rule and stops — there is no action to offer, since a file only
                   exists once a draft is saved, and a full sentence would weigh more
                   than the rows it sits among. */}
-              {scripts.length === 0 && folders.length === 0 && !folderEdit && !fileEdit && (
-                <li role="treeitem">
-                  <div style={{ paddingLeft: LEAF_INDENT }} className="flex min-h-7 items-center py-1 pr-3 text-xs text-muted-foreground">
-                    {canWrite ? "Saved drafts appear here" : "Scripts in the workspace's folder appear here."}
-                  </div>
-                </li>
-              )}
-            </ul>
-          )}
-
-          {/* Nothing run hides the group rather than showing an empty label: there
-              is nothing there and nothing to say about it. */}
-          {recent.length > 0 && (
-            <>
-              <GroupHeader
-                label="Recent"
-                open={draftsOpen}
-                onToggle={() => setDraftsOpen((open) => !open)}
-                action={{ icon: Trash2, label: "Discard all recent", onClick: props.onDiscardAllDrafts }}
-              />
-              {draftsOpen && (
-                <ul role="tree" aria-label="Recent" className="select-none">
-                  {draftsShown.map((draft) => (
-                    <DraftRow
-                      key={draft.id}
-                      draft={draft}
-                      who={who(draft)}
-                      when={shortAge(draft.updatedAt, now)}
-                      current={props.currentDraftId === draft.id}
-                      running={props.runningFileIds?.has(draft.id)}
-                      agent={props.agentFileIds?.has(draft.id)}
-                      waiting={props.waitingFileIds?.has(draft.id)}
-                      active={active(`draft:${draft.id}`)}
-                      canWrite={canWrite}
-                      onHover={(on) => setHovered(on ? `draft:${draft.id}` : null)}
-                      onSelect={() => props.onDraftSelect(draft)}
-                      onSaveAsFile={() => props.onSaveDraftAsFile(draft)}
-                      onDiscard={() => props.onDiscardDraft(draft)}
-                      onMenu={(event) => setDraftMenu({ draft, top: event.clientY, left: event.clientX })}
-                    />
-                  ))}
-                  {hiddenDrafts > 0 && (
-                    <li role="treeitem">
-                      <div
-                        onClick={() => setShowAllDrafts(true)}
-                        style={{ paddingLeft: LEAF_INDENT }}
-                        className={cn(ROW, "text-muted-foreground opacity-75 hover:bg-accent/40 hover:text-foreground")}
-                      >
-                        Earlier…
-                      </div>
-                    </li>
-                  )}
-                </ul>
-              )}
-            </>
-          )}
+            {scripts.length === 0 && folders.length === 0 && !folderEdit && !fileEdit && (
+              <li role="treeitem">
+                <div style={{ paddingLeft: LEAF_INDENT }} className="flex min-h-7 items-center py-1 pr-3 text-xs text-muted-foreground">
+                  {canWrite ? "Saved scripts appear here" : "Scripts in the workspace's folder appear here."}
+                </div>
+              </li>
+            )}
+          </ul>
         </>
       )}
 
-      {/* The Files header is the row that means the top level, so its menu makes and
-          pastes there. */}
+      {props.actionsSlot &&
+        filesActions &&
+        !empty &&
+        createPortal(
+          props.phone ? (
+            <PhoneRowAction icon={Ellipsis} label="Actions for Files" onClick={openFilesMenu} />
+          ) : (
+            <RowAction icon={Ellipsis} label="Actions for Files" onClick={openFilesMenu} />
+          ),
+          props.actionsSlot,
+        )}
+
+      {/* The list's own menu makes and pastes at the top level. */}
       <CursorMenu at={filesMenu} onClose={() => setFilesMenu(null)}>
         <MenuGroups
           groups={[
@@ -931,85 +929,17 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
   );
 });
 
-/**
- * A group header is a 22px row like the ones under it, its chevron in the same column
- * as the app rows' below. It carries no count: the rows under it are the list, and a
- * number over them says nothing you can act on. Its verb is on the row and on a
- * right-click, the way every other row in the region carries its menu.
- */
-function GroupHeader({
-  label,
-  open,
-  onToggle,
-  action,
-  onMenu,
-  dropping,
-  onDragOver,
-  onDrop,
-}: {
-  label: string;
-  open: boolean;
-  onToggle: () => void;
-  action?: { icon: LucideIcon; label: string; onClick: (event: React.MouseEvent) => void };
-  // Separate from `action`, so a header whose verb acts on the click rather than opening
-  // a menu is not one a right-click fires.
-  onMenu?: (event: React.MouseEvent) => void;
-  dropping?: boolean;
-  onDragOver?: (event: React.DragEvent) => void;
-  onDrop?: (event: React.DragEvent) => void;
-}) {
-  return (
-    <div
-      className={cn(GROUP_HEADER, "group/header mt-1", dropping && DROPPING)}
-      onClick={onToggle}
-      onDragOver={onDragOver}
-      onDrop={onDrop}
-      onContextMenu={(event) => {
-        if (!onMenu) return;
-        event.preventDefault();
-        onMenu(event);
-      }}
-      role="button"
-      // Named explicitly, because the row holds a button of its own: without it the
-      // group's name would absorb its action's, and neither could be addressed on its own.
-      aria-label={label}
-      aria-expanded={open}
-      tabIndex={0}
-      onKeyDown={(e) => e.key === "Enter" && onToggle()}
-    >
-      <ChevronRight size={14} className={cn("shrink-0 text-muted-foreground/70 transition-transform duration-[120ms]", open && "rotate-90")} />
-      <span className="flex-1 truncate">{label}</span>
-      {/* Revealed by the cursor, and always there for the keyboard: the verb
-          belongs to this group, which is why it sits on it rather than on a
-          region header that would have to say which group it meant. */}
-      {action && (
-        <IconButton
-          size="xs"
-          variant="ghost"
-          tooltip="native"
-          aria-label={action.label}
-          icon={action.icon}
-          className={cn(ROW_ACTION, "opacity-0 focus-visible:opacity-100 group-hover/header:opacity-100")}
-          onClick={(event: React.MouseEvent) => {
-            event.stopPropagation();
-            action.onClick(event);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
 function DraftRow({
   draft,
-  who,
-  when,
+  signature,
   current,
   running,
   agent,
   waiting,
   active,
   canWrite,
+  dragging,
+  onDragStart,
   onHover,
   onSelect,
   onSaveAsFile,
@@ -1017,14 +947,15 @@ function DraftRow({
   onMenu,
 }: {
   draft: Draft;
-  who?: string;
-  when: string;
+  signature: string;
   current: boolean;
   running?: boolean;
   agent?: boolean;
   waiting?: boolean;
   active: boolean;
   canWrite: boolean;
+  dragging: boolean;
+  onDragStart: (event: React.DragEvent) => void;
   onHover: (on: boolean) => void;
   onSelect: () => void;
   onSaveAsFile: () => void;
@@ -1038,8 +969,15 @@ function DraftRow({
     <li role="treeitem" aria-current={current || undefined}>
       <div
         tabIndex={0}
-        style={{ paddingLeft: LEAF_INDENT }}
-        className={cn(ROW, current ? "bg-accent/60 text-accent-foreground" : "text-foreground hover:bg-accent/40")}
+        style={{ paddingLeft: LEAF_INDENT - TRAY_INSET, paddingRight: 8 - TRAY_INSET }}
+        className={cn(
+          ROW,
+          "h-auto min-h-10 py-1",
+          current ? "bg-accent/60 text-accent-foreground" : "text-foreground hover:bg-accent/40",
+          dragging && "opacity-50",
+        )}
+        draggable={canWrite}
+        onDragStart={onDragStart}
         onClick={onSelect}
         onContextMenu={(event) => {
           event.preventDefault();
@@ -1057,8 +995,10 @@ function DraftRow({
           }
         }}
       >
-        <DraftName name={name} qualifier={qualifier} browsing={browsing} current={current} />
-        {!active && <RowSignature who={who} when={running || waiting ? undefined : when} />}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <DraftName name={name} qualifier={qualifier} browsing={browsing} current={current} />
+          <span className="truncate text-xs text-muted-foreground">{signature}</span>
+        </span>
         <RowTrailing running={running} agent={agent} waiting={waiting} wide={active}>
           {active && (
             <>
@@ -1086,16 +1026,6 @@ function DraftName({ name, qualifier, browsing, current }: { name: string; quali
     </span>
   );
   return browsing ? <SimpleTooltip text={BROWSING_NOTE}>{label}</SimpleTooltip> : label;
-}
-
-// Who ran it and how long ago, which is the whole of what tells two rows of one call apart.
-function RowSignature({ who, when }: { who?: string; when?: string }) {
-  return (
-    <span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
-      {who && <span className="max-w-16 truncate">{who}</span>}
-      {when && <span className="opacity-70">{when}</span>}
-    </span>
-  );
 }
 
 // An age goes stale without anything else moving, so it is redrawn on the minute.

@@ -54,6 +54,7 @@ export const PhoneSidebar = memo(function PhoneSidebar({
   onRecompileApp,
   onNewAppClick,
   onNewScript,
+  scriptsActionsRef,
   noScripts = false,
   onFinderClick,
   onVariablesClick,
@@ -163,9 +164,14 @@ export const PhoneSidebar = memo(function PhoneSidebar({
           })}
         </div>
         <div className="ml-auto flex shrink-0 items-center">
-          {tab === "apps"
-            ? canUpdateWorkspace && !noApps && <PhoneRowAction icon={Plus} label="New app" onClick={onNewAppClick} />
-            : onNewScript && !noScripts && <PhoneRowAction icon={Plus} label="New script" onClick={onNewScript} />}
+          {tab === "apps" ? (
+            canUpdateWorkspace && !noApps && <PhoneRowAction icon={Plus} label="New app" onClick={onNewAppClick} />
+          ) : (
+            <>
+              <span ref={scriptsActionsRef} className="flex" />
+              {onNewScript && !noScripts && <PhoneRowAction icon={Plus} label="New script" onClick={onNewScript} />}
+            </>
+          )}
         </div>
       </div>
 
