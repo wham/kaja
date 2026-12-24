@@ -23,7 +23,7 @@ export function printJson(value: unknown): string {
 
 const BIG_INTEGER = "\u0001n";
 const PRINTED_BIG_INTEGER = /"\\u0001n(-?\d+)"/g;
-const JSON_TOKEN = /"(?:[^"\\]+|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+const JSON_TOKEN = /"[^"\\]*(?:\\.[^"\\]*)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
 
 /** JSON.stringify for a payload, where an integer past what a number holds is a bigint. */
 export function jsonText(value: unknown, indent?: number): string | undefined {
