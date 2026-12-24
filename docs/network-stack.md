@@ -333,8 +333,8 @@ the door to look up, no upstream.
    migrated and its variables resolved once — plus `Runtime`, and a
    `generation` fingerprinting the file and the variable statuses. The one
    build difference in the whole trace: the desktop has a `VariableStore`, so
-   a value can resolve `KEYCHAIN`; the web resolves against the environment
-   alone.
+   a value can resolve `KEYCHAIN`; the web resolves against the values the
+   browser sent with the call (`X-Kaja-Values`) and the environment.
 4. Back — one data frame and a trailer carrying `grpc-status` alone: nothing
    was forwarded, so there is no `kaja-upstream` to say. A failed call is
    `status.Convert`'s `UNKNOWN`, carrying the service's own message.
@@ -404,5 +404,5 @@ alone. Either way a `${NAME}` in a header is **not** expanded: the script reads
 
 What `kaja.variables` holds is the build's other difference: resolved values on
 the **desktop** (the UI runs inside the app's process), the workspace's
-own text on the **web**, where `kaja.variables.TOKEN` reads back the literal
-`${secret}`.
+own text on the **web** with the values that browser stores laid over it, so a
+stored value it doesn't hold reads back as the literal `${secret}`.
