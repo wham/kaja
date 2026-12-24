@@ -86,3 +86,7 @@ test("reads the document a generated message carries", () => {
 
   expect(printEmbedded(message, new Set()).text).toContain('"tag_name": "0.15.0"');
 });
+
+test("an embedded document's integers are exact", () => {
+  expect(printEmbedded('{"id":1234567890123456789}', new Set()).text).toBe('{\n  "id": 1234567890123456789\n}');
+});

@@ -96,6 +96,8 @@ export interface Choice {
 export interface TextControl {
   kind: "text" | "number";
   value: string;
+  // A number with neither a sign nor a fraction.
+  digits?: boolean;
   // What earlier calls sent to the field, most recent first.
   suggestions: string[];
   // The source text a typed value writes, or undefined where it can't be one.
@@ -134,6 +136,7 @@ export function controlFor(value: RequestValue, code: string): ValueControl | un
     return {
       kind: "number",
       value: literal.text,
+      digits: scalar !== undefined && isUnsigned(scalar),
       suggestions: remembered(literal.text).filter(isNumber),
       write: (typed) => (isNumber(typed) ? String(Number(typed)) : undefined),
     };
@@ -145,6 +148,7 @@ export function controlFor(value: RequestValue, code: string): ValueControl | un
     return {
       kind: "number",
       value: literal.value,
+      digits: isUnsigned(scalar),
       suggestions: remembered(literal.value).filter(isInteger),
       write: (typed) => (isInteger(typed.trim()) ? writeString(typed.trim()) : undefined),
     };
@@ -196,6 +200,21 @@ function isInteger(text: string): boolean {
 
 function isLongInteger(type: ScalarType): boolean {
   return [ScalarType.INT64, ScalarType.UINT64, ScalarType.FIXED64, ScalarType.SFIXED64, ScalarType.SINT64].includes(type);
+}
+
+function isUnsigned(type: ScalarType): boolean {
+  return [ScalarType.UINT32, ScalarType.FIXED32, ScalarType.UINT64, ScalarType.FIXED64].includes(type);
+}
+
+/**
+ * The attributes that raise the keyboard a number needs. No `inputmode` on an iPhone has
+ * a minus; the keyboard that does comes with the number type, which empties a field
+ * holding anything it can't read, such as `0xff`.
+ */
+export function numberKeyboard(control: TextControl, iPhone: boolean): { type: "text" | "number"; inputMode?: "numeric" | "decimal" } {
+  if (control.digits) return { type: "text", inputMode: "numeric" };
+  if (!iPhone) return { type: "text", inputMode: "decimal" };
+  return { type: /^(-?\d+(\.\d+)?(e[-+]?\d+)?)?$/i.test(control.value) ? "number" : "text" };
 }
 
 function unique(values: string[]): string[] {

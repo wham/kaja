@@ -23,6 +23,7 @@
  * difference: one window attached on the mux the webview already fetches its calls on.
  */
 
+import { jsonText } from "./payloadText";
 import { getSettings, saveMcpToken, subscribeSettings } from "./settings";
 import { isWailsEnvironment } from "./wails";
 
@@ -484,7 +485,7 @@ class AgentSession {
     // A run's answer goes out even where the stream this window is holding has
     // dropped: the stream is reopened without anything being said, but the run
     // happened once and there is nothing to run again to get its result back.
-    await this.post("/agent-session/result", JSON.stringify({ runId, result }), false);
+    await this.post("/agent-session/result", jsonText({ runId, result })!, false);
   }
 
   // markActive lights the plug and holds it a beat past the last request, which makes

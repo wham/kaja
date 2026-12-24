@@ -2,7 +2,7 @@ import { IMessageType } from "@protobuf-ts/runtime";
 import { Method, Methods, Service } from "./apps";
 import { APP_OF, RateLimiter, RateLimitOptions, RateLimitState } from "./rateLimit";
 import { parseInteger } from "./ask";
-import { printJson } from "./payloadText";
+import { jsonText, printJson } from "./payloadText";
 import {
   ApproveBlock,
   CallPreview,
@@ -435,7 +435,7 @@ function padCells(cells: string[], width: number): string[] {
 // A block is stored as JSON, so the request is text by the time it is one.
 function formatRequest(input: unknown): string {
   try {
-    return JSON.stringify(input, (_key, value) => (typeof value === "bigint" ? value.toString() : value), 2) ?? String(input);
+    return jsonText(input, 2) ?? String(input);
   } catch {
     return String(input);
   }

@@ -107,6 +107,12 @@ export function isLinkedScript(scriptName: string, named: string): boolean {
   return !wanted.includes("/") && baseName(linkName(scriptName)) === wanted;
 }
 
+/** The order scripts are listed in, which is what decides the file a bare name reaches. */
+export function compareScriptNames(a: string, b: string): number {
+  const folder = (name: string) => name.slice(0, Math.max(0, name.lastIndexOf("/")));
+  return folder(a).localeCompare(folder(b)) || baseName(a).localeCompare(baseName(b));
+}
+
 /**
  * What a name reaching no script is told, wherever it is said: the toast a link or a
  * clicked cell raises, and the squiggle under a `kaja.run` in the editor. One sentence,

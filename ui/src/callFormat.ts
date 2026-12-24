@@ -1,5 +1,6 @@
 import { GrpcStatusCode } from "@protobuf-ts/grpcweb-transport";
 import { MethodCall } from "./kaja";
+import { jsonText } from "./payloadText";
 import { upstreamStatus } from "./upstream";
 import { RunStatus } from "./runs";
 
@@ -31,7 +32,7 @@ export function payloadBytes(content: unknown, rawText?: string): number | undef
   if (text === undefined) {
     if (content === undefined) return undefined;
     try {
-      text = JSON.stringify(content);
+      text = jsonText(content);
     } catch {
       return undefined;
     }

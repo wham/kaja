@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { IMessageType, ScalarType } from "@protobuf-ts/runtime";
 import { App } from "./apps";
-import { controlFor, requestValues } from "./requestValues";
+import { controlFor, numberKeyboard, requestValues } from "./requestValues";
 import { clearTypeMemory, rememberValues } from "./typeMemory";
 
 function messageType(typeName: string, fields: any[]): IMessageType<any> {
@@ -116,6 +116,14 @@ describe("controlFor", () => {
     if (control?.kind !== "number") throw new Error("expected a number");
     expect(control.write("50")).toBe("50");
     expect(control.write("fifty")).toBeUndefined();
+  });
+
+  it("raises a keyboard that has every key the number needs", () => {
+    const control = { kind: "number" as const, value: "0", suggestions: [], write: () => undefined };
+    expect(numberKeyboard(control, true)).toEqual({ type: "number" });
+    expect(numberKeyboard({ ...control, value: "0xff" }, true)).toEqual({ type: "text" });
+    expect(numberKeyboard(control, false)).toEqual({ type: "text", inputMode: "decimal" });
+    expect(numberKeyboard({ ...control, digits: true }, true)).toEqual({ type: "text", inputMode: "numeric" });
   });
 
   it("writes a 64-bit integer as the string it is sent as", () => {

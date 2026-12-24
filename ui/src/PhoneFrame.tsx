@@ -229,7 +229,7 @@ export function PhoneFrame({
   return (
     <div
       ref={rootRef}
-      className="group/frame fixed inset-0 overflow-hidden bg-chrome text-foreground"
+      className="group/frame fixed inset-x-0 top-[var(--keyboard-pan,0px)] bottom-[var(--keyboard-inset,0px)] overflow-hidden bg-chrome text-foreground"
       style={{ overscrollBehavior: "contain", "--drawer-width": "min(86vw, 360px)", "--drawer-progress": initialProgress } as React.CSSProperties}
     >
       <nav

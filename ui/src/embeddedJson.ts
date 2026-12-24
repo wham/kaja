@@ -1,4 +1,4 @@
-import { printJson } from "./payloadText";
+import { parsePayload, printJson } from "./payloadText";
 
 /**
  * A string that is itself a JSON document.
@@ -22,7 +22,7 @@ export function readEmbedded(text: string): unknown {
   const first = trimmed[0];
   if (first !== "{" && first !== "[") return undefined;
   try {
-    return JSON.parse(trimmed);
+    return parsePayload(trimmed);
   } catch {
     return undefined;
   }

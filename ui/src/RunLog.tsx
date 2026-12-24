@@ -827,7 +827,7 @@ function messagePayload(methodCall: MethodCall, closed: ReadonlySet<string>): Pa
       if (index > 0) rawText += "\n\n";
       marks.push(...printed.marks.map((mark) => ({ ...mark, from: mark.from + rawText.length, to: mark.to + rawText.length })));
       rawText += printed.text;
-      sent.push(JSON.stringify(value, null, 2));
+      sent.push(printJson(value));
     });
     return { rawText, marks, sent: () => sent.join("\n\n"), text: true, bytes: payloadBytes(undefined, sent.join("\n\n")) };
   }

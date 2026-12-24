@@ -1,6 +1,6 @@
 import type { Node } from "@babel/types";
 import { scriptFacts } from "./scriptFacts";
-import { isLinkedScript, linkName } from "./scriptLink";
+import { compareScriptNames, isLinkedScript, linkName } from "./scriptLink";
 import { isCall, literalText, memberAccess } from "./scriptSyntax";
 
 /**
@@ -56,31 +56,29 @@ export function unresolvedIn(references: readonly RunReference[], scriptNames: s
 /**
  * The same code with every destination a rename broke pointing at where its script went.
  *
- * The rule is asked twice: a name that reached the script before the rename and doesn't
- * after is a name the rename broke. A name that still resolves is left exactly as it
- * was, so a file moved between folders keeps every bare-name link to it — following a
- * move would rewrite a link that never stopped working.
+ * `scripts` are the names the listing holds, whether or not it has caught up with the
+ * renames. A bare name can fit files in several folders and reaches the first of them,
+ * so it is followed only where the renamed script is the one it reached. A name that
+ * still reaches that script is left exactly as it was.
  */
-export function remapRunReferences(code: string, renames: Map<string, string>): string {
+export function remapRunReferences(code: string, renames: Map<string, string>, scripts: readonly string[]): string {
   if (renames.size === 0) return code;
+  const moved = new Set([...renames.keys(), ...renames.values()]);
+  const others = scripts.filter((script) => !moved.has(script));
+  const before = [...others, ...renames.keys()].sort(compareScriptNames);
+  const after = [...others, ...renames.values()].sort(compareScriptNames);
   let next = code;
   // Back to front, so an earlier edit cannot move a later one's offsets.
-  for (const reference of (readRunReferences(code) ?? []).toReversed()) {
-    const moved = destinationAfter(reference.name, renames);
-    if (moved === undefined) continue;
-    next = next.slice(0, reference.start) + moved + next.slice(reference.end);
-  }
-  return next;
-}
-
-function destinationAfter(name: string, renames: Map<string, string>): string | undefined {
-  for (const [from, to] of renames) {
-    if (!isLinkedScript(from, name) || isLinkedScript(to, name)) continue;
+  for (const { name, start, end } of (readRunReferences(code) ?? []).toReversed()) {
+    const reaches = (names: string[]) => names.find((script) => isLinkedScript(script, name));
+    const from = reaches(before);
+    const to = from === undefined ? undefined : renames.get(from);
+    if (to === undefined || reaches(after) === to) continue;
     // The extension is optional in a link and whoever wrote it chose, so the rewrite
     // says the new name the way the old one was said.
-    return name.endsWith(".ts") ? `${linkName(to)}.ts` : linkName(to);
+    next = next.slice(0, start) + (name.endsWith(".ts") ? `${linkName(to)}.ts` : linkName(to)) + next.slice(end);
   }
-  return undefined;
+  return next;
 }
 
 function contents(node: Node | undefined, code: string): RunReference | undefined {

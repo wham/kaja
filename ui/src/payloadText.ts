@@ -15,12 +15,44 @@ const MAX_DRAWN_CHARS = 2_000_000;
  */
 export function printJson(value: unknown): string {
   try {
-    // A 64-bit field arrives as a bigint under some jstype settings, and
-    // stringify throws on one rather than printing it.
-    return JSON.stringify(value, (_key, item) => (typeof item === "bigint" ? item.toString() : item), 2) ?? "";
+    return jsonText(value, 2) ?? "";
   } catch {
     return String(value);
   }
+}
+
+const BIG_INTEGER = "\u0001n";
+const PRINTED_BIG_INTEGER = /"\\u0001n(-?\d+)"/g;
+const JSON_TOKEN = /"(?:[^"\\]+|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+
+/** JSON.stringify for a payload, where an integer past what a number holds is a bigint. */
+export function jsonText(value: unknown, indent?: number): string | undefined {
+  let marked = false;
+  const text = JSON.stringify(
+    value,
+    (_key, item) => {
+      if (typeof item !== "bigint") return item;
+      marked = true;
+      return BIG_INTEGER + item;
+    },
+    indent,
+  );
+  return marked ? text.replace(PRINTED_BIG_INTEGER, "$1") : text;
+}
+
+/** JSON.parse for a payload that is shown: an integer a number would round is a bigint. */
+export function parsePayload(text: string): unknown {
+  // Parsed as it came first, so marking the integers can't make bad JSON good.
+  const parsed: unknown = JSON.parse(text);
+  if (!/\d{16}/.test(text)) return parsed;
+  let marked = false;
+  const exact = text.replace(JSON_TOKEN, (token) => {
+    if (!/^-?\d{16,}$/.test(token) || Number.isSafeInteger(Number(token))) return token;
+    marked = true;
+    return `"\\u0001n${token}"`;
+  });
+  if (!marked) return parsed;
+  return JSON.parse(exact, (_key, item) => (typeof item === "string" && item.startsWith(BIG_INTEGER) ? BigInt(item.slice(BIG_INTEGER.length)) : item));
 }
 
 // What is handed to the editor: the payload, or its head and a line saying how

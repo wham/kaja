@@ -72,6 +72,10 @@ describe("the body as the log holds it", () => {
     expect(readBody(bytes("[1,2]"), "application/vnd.api+json")).toEqual([1, 2]);
   });
 
+  it("keeps an integer past what a number holds", () => {
+    expect(readBody(bytes('{"id":1234567890123456789}'), "application/json")).toEqual({ id: 1234567890123456789n });
+  });
+
   it("is the text where it is text, JSON or not", () => {
     expect(readBody(bytes("<html>"), "text/html")).toBe("<html>");
     expect(readBody(bytes("not json {"), "application/json")).toBe("not json {");
