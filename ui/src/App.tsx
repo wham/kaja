@@ -19,6 +19,8 @@ import { Braces, FileCode, Folder, FolderOpen, Keyboard, PenLine, Plug, Plus, Sa
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "./cn";
 import { CommandRow } from "./CommandRow";
+import { beenTo, EMPTY_HISTORY, follow, forget, History, isNavigation, leave, Place, placeKey, placeOf, reachable, step, viewAt } from "./history";
+import { HistoryButtons } from "./HistoryButtons";
 import { Console, RunPresentation } from "./Console";
 import { newRunId, Run } from "./runs";
 import { consoles } from "./consoles";
@@ -98,6 +100,7 @@ import {
   followApps,
   showScript,
   showShortcuts,
+  placeIdentity,
   showVariables,
   View,
   viewIdentity,
@@ -282,6 +285,13 @@ export function App() {
   const [zoom, setZoom] = usePersistedState<number>("zoom", DEFAULT_ZOOM);
   useSyncExternalStore(subscribeConsoleFlags, consoleFlagsVersion);
   const [finder, setFinder] = useState<"first" | "previous">();
+  const [history, setHistoryState] = useState(EMPTY_HISTORY);
+  const historyRef = useRef(history);
+  const setHistory = useCallback((next: History) => {
+    historyRef.current = next;
+    setHistoryState(next);
+  }, []);
+  const followPlaces = useCallback((rewrite: (place: Place) => Place) => setHistory(follow(historyRef.current, rewrite)), [setHistory]);
   // The phone's sidebar is a drawer, so it is a passing state rather than a persisted
   // collapse: every launch opens on the page. A reload is not a launch, and a workspace
   // switch is one made from inside the drawer, so the history entry carries it across;
@@ -938,8 +948,9 @@ export function App() {
       // this runs inside the watch stream's callback.
       if (renames.size > 0) setAppsMoved(renames);
       applyViews((views) => followApps(views, renames, new Set(newApps.map((app) => app.name))));
+      followPlaces((place) => (place.type === "app" ? { ...place, appName: renames.get(place.appName) ?? place.appName } : place));
     },
-    [syncAppsFromWorkspace, applyViews],
+    [syncAppsFromWorkspace, applyViews, followPlaces],
   );
 
   useEffect(() => {
@@ -1097,6 +1108,7 @@ export function App() {
     refreshScripts();
   }, [refreshScripts]);
 
+  const goRef = useRef<(direction: "back" | "forward") => Promise<void>>(async () => {});
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (matchesShortcut(e, "toggleSidebar")) {
@@ -1117,6 +1129,11 @@ export function App() {
       if (matchesShortcut(e, "finder")) {
         e.preventDefault();
         setFinder("previous");
+        return;
+      }
+      if (matchesShortcut(e, "goBack") || matchesShortcut(e, "goForward")) {
+        e.preventDefault();
+        void goRef.current(matchesShortcut(e, "goBack") ? "back" : "forward");
         return;
       }
       if (matchesShortcut(e, "newDraft")) {
@@ -1205,22 +1222,11 @@ export function App() {
     }
   }, [apps, createBuffersForApp]);
 
-  const onMethodSelect = useCallback(
-    async (method: Method, service: Service, app: AppModel, mode: "go" | "append" = "go") => {
-      // Formatted before it goes anywhere, since generated code is the one text that is.
-      const code = await formatTypeScript(generateMethodEditorCode(app, service, method));
-      const originAppName = app.configuration.name;
-      recordUse(methodUse(originAppName, service, method));
+  const showCall = useCallback(
+    (code: string, originAppName: string | undefined) => {
       const now = Date.now();
       const current = viewsRef.current[0];
       const currentDraft = current?.type === "draft" ? draftsRef.current.find((s) => s.id === current.draftId) : undefined;
-
-      if (mode === "append" && current?.type === "draft" && currentDraft) {
-        const merged = await formatTypeScript(appendCall(current.buffer.getValue(), code));
-        current.buffer.setValue(merged);
-        updateDraft(currentDraft.id, (draft) => withCode(draft, merged, now));
-        return;
-      }
 
       // Decided before the takeover below, which would otherwise be what made the duplicate.
       const held = findUntouched(draftsRef.current, code, originAppName);
@@ -1245,6 +1251,28 @@ export function App() {
       applyViews((views) => showDraft(views, draft));
     },
     [applyDrafts, applyViews, updateDraft],
+  );
+
+  const onMethodSelect = useCallback(
+    async (method: Method, service: Service, app: AppModel, mode: "go" | "append" = "go") => {
+      // Formatted before it goes anywhere, since generated code is the one text that is.
+      const code = await formatTypeScript(generateMethodEditorCode(app, service, method));
+      const originAppName = app.configuration.name;
+      recordUse(methodUse(originAppName, service, method));
+      const now = Date.now();
+      const current = viewsRef.current[0];
+      const currentDraft = current?.type === "draft" ? draftsRef.current.find((s) => s.id === current.draftId) : undefined;
+
+      if (mode === "append" && current?.type === "draft" && currentDraft) {
+        const merged = await formatTypeScript(appendCall(current.buffer.getValue(), code));
+        current.buffer.setValue(merged);
+        updateDraft(currentDraft.id, (draft) => withCode(draft, merged, now));
+        return;
+      }
+
+      showCall(code, originAppName);
+    },
+    [showCall, updateDraft],
   );
 
   const onDraftSelect = useCallback(
@@ -1313,11 +1341,12 @@ export function App() {
       const shown = viewsRef.current.find((view) => view.type === "draft" && view.draftId === id);
       applyViews((views) => (shown ? dropView(showScript(views, script, content), shown.id) : views));
       applyDrafts((list) => list.filter((candidate) => candidate.id !== id));
+      followPlaces((place) => (place.type === "draft" && place.draftId === id ? { type: "script", script } : place));
       consoles.renameFile(id, script.path);
       renameStoredFile(id, script.path);
       moveRunInput(id, script.path);
     },
-    [applyDrafts, applyViews],
+    [applyDrafts, applyViews, followPlaces],
   );
 
   /**
@@ -1822,11 +1851,12 @@ export function App() {
     (oldPath: string, renamed: Script) => {
       setScripts((prev) => sortScripts((prev ?? []).map((script) => (script.path === oldPath ? renamed : script))));
       applyViews((views) => views.map((view) => (view.type === "script" && view.script.path === oldPath ? { ...view, script: renamed } : view)));
+      followPlaces((place) => (place.type === "script" && place.script.path === oldPath ? { type: "script", script: renamed } : place));
       consoles.renameFile(oldPath, renamed.path);
       renameStoredFile(oldPath, renamed.path);
       moveRunInput(oldPath, renamed.path);
     },
-    [applyViews],
+    [applyViews, followPlaces],
   );
 
   const onConfirmNameSheet = useCallback(async () => {
@@ -1852,6 +1882,7 @@ export function App() {
       if (sheet.draftId) {
         const id = sheet.draftId;
         applyDrafts((list) => list.filter((candidate) => candidate.id !== id));
+        followPlaces((place) => (place.type === "draft" && place.draftId === id ? { type: "script", script } : place));
         consoles.renameFile(id, script.path);
         renameStoredFile(id, script.path);
         moveRunInput(id, script.path);
@@ -1863,7 +1894,7 @@ export function App() {
     } catch (err) {
       setNameSheetError(rpcErrorMessage(err));
     }
-  }, [nameSheet, applyDrafts, applyViews]);
+  }, [nameSheet, applyDrafts, applyViews, followPlaces]);
 
   /**
    * A file's path is its name, so renaming and moving are the same write and the name
@@ -2172,6 +2203,123 @@ export function App() {
   );
 
   const currentView = views[0];
+  const currentPlace = placeOf(currentView, drafts);
+  const currentKey = placeKey(currentPlace);
+  const placeExists = (place: Place): boolean => {
+    switch (place.type) {
+      case "draft":
+        return drafts.some((draft) => draft.id === place.draftId);
+      case "call":
+        return place.originAppName === undefined || apps.some((app) => app.configuration.name === place.originAppName);
+      case "script":
+        return (scripts ?? []).some((script) => script.path === place.script.path) || viewAt(views, drafts, place) !== undefined;
+      case "app":
+        return apps.some((app) => app.configuration.name === place.appName);
+      case "view":
+        return views.some((view) => view.id === place.viewId);
+      default:
+        return true;
+    }
+  };
+  const placeExistsRef = useRef(placeExists);
+  placeExistsRef.current = placeExists;
+
+  const showPlace = useCallback(
+    async (place: Place): Promise<boolean> => {
+      const view = viewAt(viewsRef.current, draftsRef.current, place);
+      if (view) {
+        applyViews((views) => visit(views, view.id));
+        return true;
+      }
+      switch (place.type) {
+        case "draft": {
+          const draft = draftsRef.current.find((candidate) => candidate.id === place.draftId);
+          if (draft) applyViews((views) => showDraft(views, draft));
+          return draft !== undefined;
+        }
+        case "call":
+          showCall(place.code, place.originAppName);
+          return true;
+        case "script":
+          try {
+            const file = await readScriptFile(place.script);
+            if (!file) return false;
+            applyViews((views) => showScript(views, file.script, file.content));
+            return true;
+          } catch {
+            return false;
+          }
+        case "app":
+          applyViews((views) => showApp(views, place.appName, place.appType));
+          return true;
+        case "variables":
+          applyViews(showVariables);
+          return true;
+        case "mcp":
+          applyViews(showMcp);
+          return true;
+        case "shortcuts":
+          applyViews(showShortcuts);
+          return true;
+        default:
+          return false;
+      }
+    },
+    [applyViews, showCall],
+  );
+
+  const shownRef = useRef<{ place: Place; viewId: string; fullScreen: boolean }>(undefined);
+  const travellingRef = useRef<string>(undefined);
+  const restoreScreenRef = useRef(false);
+  const stepping = useRef(false);
+
+  const go = useCallback(
+    async (direction: "back" | "forward") => {
+      if (stepping.current) return;
+      stepping.current = true;
+      try {
+        for (;;) {
+          const shown = shownRef.current;
+          if (!shown) return;
+          const next = step(historyRef.current, { place: shown.place, fullScreen: shown.fullScreen }, direction, placeExistsRef.current);
+          if (!next) return;
+          // Set before the place is shown: the effect that reads them runs inside the click.
+          travellingRef.current = placeKey(next.to.place);
+          restoreScreenRef.current = next.to.fullScreen === true;
+          if (await showPlace(next.to.place)) {
+            setHistory(next.history);
+            return;
+          }
+          travellingRef.current = undefined;
+          restoreScreenRef.current = false;
+          setHistory(forget(historyRef.current, next.to.place));
+        }
+      } finally {
+        stepping.current = false;
+      }
+    },
+    [showPlace, setHistory],
+  );
+  goRef.current = go;
+
+  useEffect(() => {
+    const previous = shownRef.current;
+    shownRef.current = { place: currentPlace, viewId: currentView.id, fullScreen };
+    const travelling = travellingRef.current;
+    travellingRef.current = undefined;
+    // After the console's own effect, which leaves the screen whenever the file changes.
+    if (restoreScreenRef.current) setFullScreen(true);
+    restoreScreenRef.current = false;
+    if (!previous || travelling === currentKey) return;
+    if (!isNavigation(previous.place, previous.viewId, currentPlace, currentView.id)) return;
+    // A place that went away under the window was not left, so what is ahead stays.
+    if (!placeExists(previous.place)) return;
+    setHistory(leave(historyRef.current, { place: previous.place, fullScreen: previous.fullScreen }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentKey, currentView.id]);
+  useEffect(() => {
+    if (shownRef.current) shownRef.current.fullScreen = fullScreen;
+  }, [fullScreen]);
   const reportAppFormSave = useCallback((viewId: string, control: AppFormSaveControl | undefined) => {
     setAppFormSaves(({ [viewId]: _, ...others }) => (control ? { ...others, [viewId]: control } : others));
   }, []);
@@ -2452,8 +2600,10 @@ export function App() {
     // A new app lands on its own page rather than wherever the form was opened from,
     // so the first thing met is what it answers to.
     if (isNewApp) applyViews((views) => showApp(views, app.name, appType(app)));
-    else if (originalName !== app.name)
+    else if (originalName !== app.name) {
       applyViews((views) => followApps(views, new Map([[originalName, app.name]]), new Set(updatedWorkspace.apps.map((a) => a.name))));
+      followPlaces((place) => (place.type === "app" && place.appName === originalName ? { ...place, appName: app.name } : place));
+    }
 
     if (isNewApp) {
       setAutoExpandApp({ name: app.name });
@@ -2616,11 +2766,34 @@ export function App() {
   const scriptPanes = useScriptPanes(currentBuffer, isPhone);
   const panes = !isPhone && fullScreen ? CANVAS_ONLY : scriptPanes;
 
-  const recent: Destination[] = views.map((view) => ({
-    ...viewIdentity(view, drafts),
-    key: view.id,
-    go: () => onGoToView(view.id),
-  }));
+  const walkable = reachable(history, currentPlace, placeExists);
+  const viewDestination = (view: View): Destination => ({ ...viewIdentity(view, drafts), key: view.id, go: () => onGoToView(view.id) });
+  // Where you have been leads, so the row under where you are is where Back goes.
+  const beenRows = beenTo(history, currentPlace, placeExists).flatMap((place, index): Destination[] => {
+    const view = viewAt(views, drafts, place);
+    const identity = view ? viewIdentity(view, drafts) : placeIdentity(place, drafts);
+    if (!identity) return [];
+    return [
+      {
+        ...identity,
+        key: view?.id ?? placeKey(place),
+        status: index === 0 ? { note: "Back" } : undefined,
+        go: index === 0 ? () => void go("back") : () => void showPlace(place),
+      },
+    ];
+  });
+  const beenKeys = new Set(beenRows.map((row) => row.key));
+  const recent: Destination[] = [
+    viewDestination(currentView),
+    ...beenRows,
+    ...views
+      .slice(1)
+      .filter((view) => !beenKeys.has(view.id))
+      .map(viewDestination),
+  ];
+  const forwardTo = walkable.forward[walkable.forward.length - 1]?.place;
+  const forwardView = forwardTo && viewAt(views, drafts, forwardTo);
+  const forwardName = forwardTo && (forwardView ? viewIdentity(forwardView, drafts) : placeIdentity(forwardTo, drafts))?.name;
 
   const elsewhere = useMemo<Destination[]>(() => {
     const shownDrafts = new Set(views.filter((view) => view.type === "draft").map((view) => view.draftId));
@@ -2733,6 +2906,8 @@ export function App() {
     workspaces,
     onOpenWorkspace,
   ]);
+  // A place evicted from the views is listed where it has been, not a second time below.
+  const unseen = beenKeys.size > 0 ? elsewhere.filter((destination) => !beenKeys.has(destination.key)) : elsewhere;
 
   const { running: runningFiles, agent: agentFiles, waiting: waitingFiles } = consoles.flagSets();
 
@@ -3150,12 +3325,7 @@ export function App() {
     <>
       {isPhone ? (
         <>
-          <PhoneFinder
-            recent={recent}
-            elsewhere={elsewhere}
-            open={finder !== undefined}
-            onOpenChange={(open: boolean) => setFinder(open ? "first" : undefined)}
-          />
+          <PhoneFinder recent={recent} elsewhere={unseen} open={finder !== undefined} onOpenChange={(open: boolean) => setFinder(open ? "first" : undefined)} />
           <PhoneFrame
             location={<PhoneLocation current={recent[0]} />}
             drawer={sidebar}
@@ -3229,10 +3399,11 @@ export function App() {
             >
               <CommandRow
                 leftInset={commandRowInset}
+                history={<HistoryButtons backTo={beenRows[0]?.name} forwardTo={forwardName} onGo={go} />}
                 finder={
                   <Finder
                     recent={recent}
-                    elsewhere={elsewhere}
+                    elsewhere={unseen}
                     open={finder !== undefined}
                     onOpenChange={(open: boolean) => setFinder(open ? "first" : undefined)}
                     highlightPrevious={finder === "previous"}
