@@ -35,6 +35,8 @@ export function PhoneFinder({ recent, elsewhere, open, onOpenChange }: PhoneFind
   }, [open]);
 
   const term = query.trim().toLowerCase();
+  // The header already says where you are, so the list starts at where Back goes.
+  const been = recent.length > 1 ? recent.slice(1) : recent;
 
   const results = useMemo(() => {
     if (term === "") return [];
@@ -116,9 +118,9 @@ export function PhoneFinder({ recent, elsewhere, open, onOpenChange }: PhoneFind
                 </>
               ) : (
                 <>
-                  {recent.length > 0 && <SectionHeader>Recent</SectionHeader>}
-                  {recent.map((destination, index) => (
-                    <DestinationRow key={destination.key} destination={destination} current={index === 0} onSelect={() => select(destination)} />
+                  {been.length > 0 && <SectionHeader>Recent</SectionHeader>}
+                  {been.map((destination) => (
+                    <DestinationRow key={destination.key} destination={destination} current={destination === recent[0]} onSelect={() => select(destination)} />
                   ))}
                 </>
               )}

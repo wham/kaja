@@ -7,6 +7,7 @@ import { draftTitleText } from "./draftTitle";
 import type { EditorViewState } from "./Editor";
 import { WorkspaceApp } from "./server/api";
 import { openBuffer, TextBuffer } from "./textBuffer";
+import type { Place } from "./history";
 
 // How many views the pane keeps mounted. There is no "open files" set: this is a
 // cache, so going back to something is instant and keeps its cursor. It has no UI and
@@ -300,6 +301,24 @@ export function viewIdentity(view: View, drafts: Draft[] = []): ViewIdentity {
     // the icon treatment it is not supposed to have.
     case "start":
       return { name: "Start", path: "", origin: "", icon: House };
+  }
+}
+
+// How a place the views no longer hold is named. A form or a definition is only its view.
+export function placeIdentity(place: Place, drafts: Draft[]): ViewIdentity | undefined {
+  switch (place.type) {
+    case "draft":
+      return viewIdentity({ type: "draft", draftId: place.draftId } as DraftView, drafts);
+    case "call":
+      return { name: place.name, path: "Unsaved", origin: place.originAppName ?? "", icon: PenLine, provisional: true };
+    case "script":
+      return viewIdentity({ type: "script", script: place.script } as ScriptView);
+    case "app":
+      return viewIdentity({ type: "app", appName: place.appName, appType: place.appType } as AppView);
+    case "view":
+      return undefined;
+    default:
+      return viewIdentity({ type: place.type } as View);
   }
 }
 

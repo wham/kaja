@@ -17,6 +17,8 @@ export type ShortcutAction =
   | "showApps"
   | "showScripts"
   | "fullScreenRun"
+  | "goBack"
+  | "goForward"
   | "newDraft"
   | "newFolder"
   | "saveAsFile"
@@ -60,12 +62,19 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = ["Window", "Scripts", "Running"]
  * already does with them, so a rebind would make the two builds disagree about keys
  * nobody chose in the first place.
  */
+// The one pair whose keys differ by platform: ⌥← is a word to the left in every Mac text
+// field, and Ctrl+- is a browser's zoom everywhere else.
+const BACK = isMacPlatform() ? "Ctrl+-" : "Alt+ArrowLeft";
+const FORWARD = isMacPlatform() ? "Ctrl+Shift+-" : "Alt+ArrowRight";
+
 export const SHORTCUTS: ShortcutDefinition[] = [
   { action: "finder", label: "Find a call, file or view", group: "Window", defaults: ["Mod+P"], scope: "Anywhere" },
   { action: "toggleSidebar", label: "Show or hide the sidebar", group: "Window", defaults: ["Mod+B"], scope: "Anywhere" },
   { action: "showApps", label: "Show Apps", group: "Window", defaults: ["Mod+1"], scope: "Anywhere" },
   { action: "showScripts", label: "Show Scripts", group: "Window", defaults: ["Mod+2"], scope: "Anywhere" },
   { action: "fullScreenRun", label: "Full screen canvas", group: "Window", defaults: ["Mod+Shift+F"], scope: "In a script" },
+  { action: "goBack", label: "Go back", group: "Window", defaults: [BACK], scope: "Anywhere" },
+  { action: "goForward", label: "Go forward", group: "Window", defaults: [FORWARD], scope: "Anywhere" },
   { action: "newDraft", label: "New script", group: "Scripts", defaults: ["Mod+N"], scope: "Anywhere" },
   { action: "newFolder", label: "New folder", group: "Scripts", defaults: ["Mod+Shift+N"], scope: "In Files", writesFiles: true },
   { action: "saveAsFile", label: "Save as file", group: "Scripts", defaults: ["Mod+S"], scope: "On a draft", writesFiles: true },
@@ -177,6 +186,8 @@ function eventKey(event: KeyboardEvent): string | undefined {
   const code = event.code ?? "";
   if (/^Key[A-Z]$/.test(code)) return code.slice(3);
   if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+  // Shift turns it into an underscore, which is the same key.
+  if (code === "Minus") return "-";
   return normalizeKey(key);
 }
 

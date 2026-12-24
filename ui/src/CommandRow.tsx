@@ -2,6 +2,8 @@ interface CommandRowProps {
   // Room for the sidebar toggle, and the macOS traffic lights before it, when this
   // row is what the window's left corner lands on.
   leftInset: number | string;
+  // Back and forward, ahead of the finder that says where they left you.
+  history?: React.ReactNode;
   // The finder's trigger; it owns its own popover.
   finder: React.ReactNode;
   // Save and discard for the draft being edited, next to its name.
@@ -17,11 +19,11 @@ interface CommandRowProps {
 
 const NO_DRAG = { "--wails-draggable": "no-drag" } as React.CSSProperties;
 
-// The one row over the work area: finder and save/discard, a script's views, its run and
+// The one row over the work area: back and forward, finder and save/discard, a script's views, its run and
 // the action. The sides share what the middle leaves, so the views stay centred until the
 // right side needs more than its half. As it narrows the words go before the buttons do,
 // and the finder truncates through all of it.
-export function CommandRow({ leftInset, finder, fileActions, viewsRef, runRef, action }: CommandRowProps) {
+export function CommandRow({ leftInset, history, finder, fileActions, viewsRef, runRef, action }: CommandRowProps) {
   return (
     <div
       className="group/row @container h-[40px] shrink-0 border-b border-border/70 bg-background"
@@ -32,6 +34,7 @@ export function CommandRow({ leftInset, finder, fileActions, viewsRef, runRef, a
         style={{ paddingLeft: leftInset }}
       >
         <div className="flex min-w-0 items-center gap-1.5 justify-self-start" style={{ ...NO_DRAG, maxWidth: "100%" }}>
+          {history}
           {finder}
           {fileActions}
         </div>
