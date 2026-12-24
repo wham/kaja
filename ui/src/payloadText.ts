@@ -23,7 +23,8 @@ export function printJson(value: unknown): string {
 
 const BIG_INTEGER = "\u0001n";
 const PRINTED_BIG_INTEGER = /"\\u0001n(-?\d+)"/g;
-const JSON_TOKEN = /"[^"\\]*(?:\\.[^"\\]*)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+// A string is matched by its quotes and escapes, since the engine gives up on one long match.
+const JSON_TOKEN = /\\.|"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
 
 /** JSON.stringify for a payload, where an integer past what a number holds is a bigint. */
 export function jsonText(value: unknown, indent?: number): string | undefined {
@@ -46,8 +47,10 @@ export function parsePayload(text: string): unknown {
   const parsed: unknown = JSON.parse(text);
   if (!/\d{16}/.test(text)) return parsed;
   let marked = false;
+  let quoted = false;
   const exact = text.replace(JSON_TOKEN, (token) => {
-    if (!/^-?\d{16,}$/.test(token) || Number.isSafeInteger(Number(token))) return token;
+    if (token === '"') quoted = !quoted;
+    if (quoted || !/^-?\d{16,}$/.test(token) || Number.isSafeInteger(Number(token))) return token;
     marked = true;
     return `"\\u0001n${token}"`;
   });

@@ -42,3 +42,8 @@ test("a payload keeps the integers a number would round", () => {
 test("marking an integer doesn't make bad JSON good", () => {
   expect(() => parsePayload("{1234567890123456789: 1}")).toThrow();
 });
+
+test("an integer after a very long string is still exact", () => {
+  const text = `{"s":"${'\\"'.repeat(2_500_000)}","id":1234567890123456789}`;
+  expect(jsonText(parsePayload(text)) === text).toBe(true);
+});
