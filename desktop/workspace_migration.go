@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/wham/kaja/v2/pkg/api"
@@ -34,6 +35,9 @@ func migrateDefaultWorkspace(kajaDir string, items keychainItems) error {
 	oldPath := filepath.Join(kajaDir, "kaja.json")
 	newDir := defaultWorkspaceDir(kajaDir)
 	newPath := workspaceFileIn(newDir)
+	if err := moveAsideFrom(newDir); err != nil {
+		return err
+	}
 	if _, err := os.Stat(newPath); err == nil {
 		return nil
 	}
@@ -69,6 +73,35 @@ func migrateDefaultWorkspace(kajaDir string, items keychainItems) error {
 	moveStoredValues(workspace.GetVariables(), items, oldPath, newPath)
 	slog.Info("Moved the default workspace", "from", kajaDir, "to", newDir)
 	return nil
+}
+
+// An installation from before the default workspace was a folder can hold a file
+// under that name, and nothing can be made there until it is out of the way. It is
+// renamed rather than removed, since nothing here knows what it was.
+func moveAsideFrom(dir string) error {
+	info, err := os.Lstat(dir)
+	if errors.Is(err, os.ErrNotExist) || (err == nil && info.IsDir()) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for n := 1; ; n++ {
+		aside := dir + ".old"
+		if n > 1 {
+			aside += "." + strconv.Itoa(n)
+		}
+		if _, err := os.Lstat(aside); err == nil {
+			continue
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if err := os.Rename(dir, aside); err != nil {
+			return err
+		}
+		slog.Warn("Moved a file out of the default workspace's way", "from", dir, "to", aside)
+		return nil
+	}
 }
 
 func moveStoredValues(variables map[string]string, items keychainItems, fromFile string, toFile string) {

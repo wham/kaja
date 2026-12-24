@@ -98,6 +98,40 @@ func TestMigrateDefaultWorkspaceLeavesAFreshInstallationAlone(t *testing.T) {
 	}
 }
 
+func TestMigrateDefaultWorkspaceMovesAFileInItsWayAside(t *testing.T) {
+	for _, oldLayout := range []bool{true, false} {
+		kajaDir := t.TempDir()
+		if oldLayout {
+			if err := os.WriteFile(filepath.Join(kajaDir, "kaja.json"), []byte(`{}`), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		newDir := defaultWorkspaceDir(kajaDir)
+		if err := os.WriteFile(newDir, []byte("/elsewhere"), 0644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(newDir+".old", []byte("taken"), 0644); err != nil {
+			t.Fatal(err)
+		}
+
+		if err := migrateDefaultWorkspace(kajaDir, nil); err != nil {
+			t.Fatalf("old layout %v: %v", oldLayout, err)
+		}
+		if err := os.MkdirAll(newDir, 0755); err != nil {
+			t.Fatalf("old layout %v: the default workspace still can't be made: %v", oldLayout, err)
+		}
+		if got, _ := os.ReadFile(newDir + ".old.2"); string(got) != "/elsewhere" {
+			t.Errorf("old layout %v: the file was not kept aside, got %q", oldLayout, got)
+		}
+		if got, _ := os.ReadFile(newDir + ".old"); string(got) != "taken" {
+			t.Errorf("old layout %v: a file already aside was overwritten", oldLayout)
+		}
+		if _, err := os.Stat(workspaceFileIn(newDir)); (err == nil) != oldLayout {
+			t.Errorf("old layout %v: kaja.json moved: %v", oldLayout, err == nil)
+		}
+	}
+}
+
 // A value named by the file's path is filed under the workspace's id, which the
 // workspace is given; one the id already holds is kept over it.
 func TestAdoptStoredValuesFilesThemUnderTheWorkspaceId(t *testing.T) {
