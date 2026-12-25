@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleDot,
+  Code,
   Files,
   Gauge,
   Globe,
@@ -129,7 +130,12 @@ interface CanvasProps {
   onShowPrinted: () => void;
 }
 
-const TOKEN = "inline-flex h-5 max-w-full items-center rounded px-1.5 font-mono text-xs max-sm:h-7 max-sm:text-[13px]";
+const TOKEN =
+  "inline-flex h-5 max-w-full items-center rounded px-1.5 font-mono text-xs max-sm:h-9 max-sm:min-w-11 max-sm:justify-center max-sm:px-2.5 max-sm:text-[14px]";
+// On a phone a call's field is a row of its own, name to the left and value to the right,
+// so typing in one moves no other. Wider, the wrapper is not there at all.
+const FIELD_ROW =
+  "contents max-sm:flex max-sm:min-h-11 max-sm:w-full max-sm:min-w-0 max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:border-b max-sm:border-border/50 max-sm:[&>*]:min-w-0";
 
 // Where each script was left, since taking the screen and giving it back are two mounts.
 const scrolled = new WeakMap<TextBuffer, number>();
@@ -308,7 +314,7 @@ export function Canvas({ script, reading, onRead, group, fullScreen, note, block
         ) : (
           <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
             <span>This script calls no API and draws nothing, so its canvas is empty.</span>
-            <button type="button" className="text-foreground underline underline-offset-2" onClick={() => onShowCode()}>
+            <button type="button" className="text-foreground underline underline-offset-2 max-sm:py-3" onClick={() => onShowCode()}>
               Show code
             </button>
           </div>
@@ -562,13 +568,28 @@ function Railed({ node, children, under }: { node: React.ReactNode; children?: R
 const UNDER_NODE = "ml-[33px] max-sm:ml-[10px]";
 
 function Parts({ step, context, sent }: { step: Step; context: Context; sent?: unknown }) {
+  const drawn = step.parts.map((part, index) => <Part key={index} part={part} context={context} sent={sent} step={step} />);
+  if (step.kind !== "call") return <>{drawn}</>;
   return (
     <>
-      {step.parts.map((part, index) => (
-        <Part key={index} part={part} context={context} sent={sent} step={step} />
+      {fieldRows(step.parts).map(([from, to]) => (
+        <span key={from} className={FIELD_ROW}>
+          {drawn.slice(from, to)}
+        </span>
       ))}
     </>
   );
+}
+
+/** The parts of a call as its fields: each label with what follows it up to the next. */
+export function fieldRows(parts: { role: string }[]): [number, number][] {
+  const rows: [number, number][] = [];
+  parts.forEach((part, index) => {
+    const last = rows[rows.length - 1];
+    if (!last || part.role === "label") rows.push([index, index + 1]);
+    else last[1] = index + 1;
+  });
+  return rows;
 }
 
 function Stopped({ item, onShowCode }: { item: ConsoleItem; onShowCode: () => void }) {
@@ -583,7 +604,7 @@ function Stopped({ item, onShowCode }: { item: ConsoleItem; onShowCode: () => vo
       <button
         type="button"
         onClick={onShowCode}
-        className="self-start text-xs text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5 max-sm:text-[13px]"
+        className="self-start text-xs text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-3 max-sm:text-[14px]"
       >
         Show in code
       </button>
@@ -739,7 +760,7 @@ function LoopRow({ step, loop, context }: { step: Step; loop: number; context: C
 }
 
 const LINK =
-  "self-start text-xs text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1.5 max-sm:text-[13px]";
+  "self-start text-xs text-muted-foreground underline underline-offset-2 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:py-3 max-sm:text-[14px]";
 
 function CallRow({ step, calls, hold, context, dim }: { step: Step; calls: ConsoleItem[]; hold?: ConsoleItem; context: Context; dim: boolean }) {
   const resolved = step.kind === "call" ? findMethod(context.apps, step) : undefined;
@@ -1178,12 +1199,20 @@ function Part({ part, context, sent, step }: { part: StepPart; context: Context;
     // `{ owner }` writes its field's name nowhere else.
     const named = was !== undefined && part.property !== undefined;
     const token = (
-      <span
-        className={cn(TOKEN, "border border-border px-[5px]", was === undefined ? "text-muted-foreground" : "max-w-[32ch] text-foreground")}
-        title={was === undefined ? part.text : `${part.text} = ${was}`}
+      <button
+        type="button"
+        onClick={() => context.onShowCode(part.start ?? step.from)}
+        aria-label={`${part.text}, show in code`}
+        className={cn(
+          TOKEN,
+          "border border-border px-[5px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
+          was === undefined ? "text-muted-foreground" : "max-w-[32ch] text-foreground",
+        )}
+        title={was === undefined ? `${part.text}, written in code` : `${part.text} = ${was}`}
       >
         <span className="truncate">{was === undefined ? part.text : was === "" ? "empty" : was}</span>
-      </span>
+        <Code aria-hidden className="ml-1 hidden size-3.5 shrink-0 opacity-60 max-sm:block" />
+      </button>
     );
     if (!named) return name(token);
     return (
@@ -1195,9 +1224,16 @@ function Part({ part, context, sent, step }: { part: StepPart; context: Context;
   }
   if (!value || !control) {
     return (
-      <span className={cn(TOKEN, "bg-muted text-foreground")} title={part.text}>
+      <button
+        type="button"
+        onClick={() => context.onShowCode(part.start ?? step.from)}
+        aria-label={`${part.text === "" ? "empty" : part.text}, show in code`}
+        className={cn(TOKEN, "bg-muted text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring")}
+        title={part.text}
+      >
         <span className={cn("truncate", part.text === "" && "text-muted-foreground")}>{part.text === "" ? "empty" : part.text}</span>
-      </span>
+        <Code aria-hidden className="ml-1 hidden size-3.5 shrink-0 opacity-60 max-sm:block" />
+      </button>
     );
   }
   return (

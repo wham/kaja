@@ -213,7 +213,7 @@ export function PhoneVariableDetail({
 
       {!readOnly && (
         <PhoneGroup>
-          <PhoneRow title="Delete Variable" tone="destructive" onClick={onDelete} />
+          <PhoneRow title="Delete variable" tone="destructive" onClick={onDelete} />
         </PhoneGroup>
       )}
     </div>

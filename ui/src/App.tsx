@@ -1075,6 +1075,7 @@ export function App() {
     document.documentElement.classList.toggle("dark", colorMode === "night");
     if (isWailsEnvironment()) {
       setWindowBackground(chromeColor(colorMode));
+      emitWailsEvent("appearance:changed", colorMode);
     }
   }, [colorMode]);
 
@@ -2784,7 +2785,7 @@ export function App() {
       {
         ...identity,
         key: view?.id ?? placeKey(place),
-        status: index === 0 ? { note: "Back" } : undefined,
+        status: index === 0 ? { note: "Last open" } : undefined,
         go: index === 0 ? () => void go("back") : () => void showPlace(place),
       },
     ];
@@ -3000,9 +3001,10 @@ export function App() {
           type="button"
           aria-label="Settings"
           onClick={() => onEditApp(currentView.appName)}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full text-foreground outline-none active:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border px-3 text-[15px] text-foreground outline-none active:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Settings2 size={20} />
+          <Settings2 size={16} />
+          Settings
         </button>
       ) : (
         <Button variant="outline" size="sm" onClick={() => onEditApp(currentView.appName)}>
@@ -3052,11 +3054,11 @@ export function App() {
   // type into a buffer that is being rewritten under you.
   const agentNotice =
     currentView?.type === "draft" && agentViewName(currentView.draftId) ? (
-      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border bg-card px-3">
+      <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border bg-card px-3 max-sm:h-auto max-sm:min-h-11 max-sm:py-1.5">
         <Plug size={15} className="shrink-0 text-muted-foreground" />
         <span className="shrink-0 text-sm text-foreground">{agentLabel(agentViewName(currentView.draftId) ?? "")}</span>
-        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">rewrites this each time it runs the call</span>
-        <Button variant="outline" size="sm" className="h-6 shrink-0" onClick={() => onTakeOverAgentDraft(currentView.draftId)}>
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground max-sm:whitespace-normal">rewrites this each time it runs the call</span>
+        <Button variant="outline" size="sm" className="h-6 shrink-0 max-sm:h-9" onClick={() => onTakeOverAgentDraft(currentView.draftId)}>
           Take over
         </Button>
       </div>

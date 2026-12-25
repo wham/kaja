@@ -176,6 +176,12 @@ func (a *App) ServiceStartup(ctx context.Context, options application.ServiceOpt
 		alignTrafficLights(int(math.Round(headerBandHeight * factor)))
 	})
 
+	a.app.Event.On("appearance:changed", func(event *application.CustomEvent) {
+		if mode, ok := event.Data.(string); ok {
+			setAppearance(mode == "night")
+		}
+	})
+
 	// The token is the installation's address rather than the listener's, so it is
 	// minted when kaja starts rather than when its server does: the MCP page names it
 	// and every snippet on it is copyable before the switch has ever been turned on.

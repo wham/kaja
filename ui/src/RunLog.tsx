@@ -225,10 +225,14 @@ export const RunLog = memo(function RunLog({
           style={{ maxHeight: phone || beside ? undefined : MAX_LOG_HEIGHT }}
         >
           {total === 0 && crash ? null : total === 0 ? (
-            <div className="flex h-[24px] items-center px-3 text-xs text-muted-foreground">
+            <div className="flex h-[24px] items-center px-3 text-xs text-muted-foreground max-sm:h-11 max-sm:text-[13px]">
               {/* A run parked on a question is in flight but is not on its way to
                 a call — the tail bar below already says what it is doing. */}
-              {group.running && !waiting ? "Waiting for the first call…" : "No calls."}
+              {group.running && !waiting
+                ? "Waiting for the first call…"
+                : hidden.lines > 0
+                  ? `No calls. The script printed ${hidden.lines === 1 ? "1 line" : `${hidden.lines} lines`}.`
+                  : "No calls."}
             </div>
           ) : (
             <div style={{ height: total * rowHeight }}>
@@ -417,7 +421,12 @@ export function CallPayloadBox({ header, ...payload }: { header?: React.ReactNod
   const [tall, setTall] = useState(false);
   const grow = useCallback(() => setTall(true), []);
   return (
-    <div data-testid="call-box" className="flex flex-col" style={{ height: tall ? TALL_BOX : SHORT_BOX }}>
+    // A phone's long answer takes the screen it would otherwise leave empty under a box scrolled inside the page.
+    <div
+      data-testid="call-box"
+      className={cn("flex flex-col", tall && "max-sm:!h-[max(440px,calc(100dvh-300px))]")}
+      style={{ height: tall ? TALL_BOX : SHORT_BOX }}
+    >
       {header}
       <CallPayload key={payload.item.id} {...payload} onLong={tall ? undefined : grow} />
     </div>
@@ -569,7 +578,7 @@ const TailBar = function ({
     <div
       data-testid="console-tail"
       className={cn(
-        "flex h-[26px] shrink-0 items-center gap-2 border-t px-3 font-mono text-xs",
+        "flex h-[26px] shrink-0 items-center gap-2 border-t px-3 font-mono text-xs max-sm:h-11 max-sm:text-[13px]",
         state === "waiting" && "border-l-2 border-l-amber-500 border-t-border bg-amber-500/10",
         state === "failed" && "border-l-2 border-l-destructive border-t-border bg-destructive/10",
         (state === "running" || state === "counts") && "border-t-border",
@@ -608,11 +617,12 @@ const TailBar = function ({
           <button
             type="button"
             data-testid="console-show-logs"
-            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+            className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground max-sm:h-11 max-sm:text-[13px] max-sm:text-foreground max-sm:underline max-sm:underline-offset-2"
             onClick={onShowLogs}
             title="Mix what the script printed into the calls"
           >
             {hiddenErrors > 0 && <span className="h-1.5 w-1.5 rounded-full bg-destructive" />}
+            <span className="sm:hidden">Show </span>
             {hiddenLines === 1 ? "1 log line" : `${hiddenLines} log lines`}
           </button>
         )}

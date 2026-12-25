@@ -44,7 +44,16 @@ export function ChoiceRow({ selected, disabled, onSelect, icon: Icon, children }
 // borderless rows with a hairline between them.
 export function ChoiceCard({ selected, children, className }: { selected: boolean; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn(selected ? "rounded-lg border-2 border-blue-500 bg-blue-500/10" : "border-b border-border last:border-b-0", className)}>{children}</div>
+    // The outline is a ring, which takes no room, so choosing a row moves none of them.
+    <div
+      className={cn(
+        "border-b",
+        selected ? "rounded-lg border-transparent bg-blue-500/10 ring-2 ring-inset ring-blue-500" : "border-border last:border-transparent",
+        className,
+      )}
+    >
+      {children}
+    </div>
   );
 }
 

@@ -372,6 +372,7 @@ export function OpenApiForm({
                 }}
                 variables={variables}
                 placeholder="https://example.com/openapi.json"
+                inputMode="url"
                 disabled={readOnly}
                 className={clearable ? "pr-9" : known ? "pr-28" : marks ? knownMarksPadding(knownApis.length, phone) : undefined}
                 trailingAction={
@@ -600,7 +601,7 @@ function DocumentSummary({ document, readAt, onRefresh }: { document: OpenApiDoc
     <div className="flex flex-col gap-2">
       <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
         <CircleCheck size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-        <span className="min-w-0 truncate">
+        <span className="min-w-0 truncate max-sm:whitespace-normal">
           <span className="text-foreground">{document.title || "Untitled API"}</span>
           {document.version && ` v${document.version}`}
           {!phone && ` · OpenAPI ${document.openapiVersion}`} · {pluralCount(document.operationCount, "operation")}
@@ -929,7 +930,7 @@ function AuthenticationSection({
                 {/* A phone has no width for the scheme's id beside its label, so it goes under it. */}
                 <span className={cn("flex min-w-0", phone ? "flex-col" : "items-center gap-3")}>
                   <span className={cn("shrink-0", choiceLabel(isSelected))}>{schemeLabel(scheme)}</span>
-                  <span className={cn("truncate text-xs text-muted-foreground", !scheme.signIn && "font-mono")}>
+                  <span className={cn("truncate text-xs text-muted-foreground max-sm:whitespace-normal max-sm:break-words", !scheme.signIn && "font-mono")}>
                     {scheme.signIn ? "Kaja gets the token and keeps it renewed" : schemeIdentity(scheme)}
                     {phone && aside && ` · ${aside}`}
                   </span>

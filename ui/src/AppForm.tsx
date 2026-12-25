@@ -422,8 +422,13 @@ export function AppForm({
                 </FormSection>
               )}
 
+              {phone && mode === "create" && (
+                <Button variant="outline" className="mt-4 h-11 text-[15px]" onClick={handleCancel}>
+                  Cancel
+                </Button>
+              )}
               {phone && mode === "edit" && !readOnly && onDelete && initialData && (
-                <Button variant="outline" className="mt-4 h-10 text-destructive hover:text-destructive" onClick={() => onDelete(initialData.name)}>
+                <Button variant="outline" className="mt-4 h-11 text-[15px] text-destructive hover:text-destructive" onClick={() => onDelete(initialData.name)}>
                   <Trash2 size={16} />
                   Delete app
                 </Button>
@@ -456,7 +461,11 @@ export function AppForm({
 // TypeChoice asks what a new app speaks, as the first question on its form rather than
 // in a dialog in front of it, so the app has one place from the + to Add app.
 function TypeChoice({ type, appsPreviewEnabled, onTypeChange }: { type: string; appsPreviewEnabled: boolean; onTypeChange: (type: string) => void }) {
-  const offered = appTypes.filter((candidate) => !candidate.preview || appsPreviewEnabled);
+  const phone = useMediaQuery(PHONE_QUERY);
+  // A phone folds the list to the type chosen, so the form it opens is on screen rather than under four other types.
+  const [choosing, setChoosing] = useState(!type);
+  const folded = phone && !choosing && Boolean(type);
+  const offered = appTypes.filter((candidate) => (!candidate.preview || appsPreviewEnabled) && (!folded || candidate.type === type));
   return (
     <div className="flex flex-col gap-2">
       <label className="text-sm font-medium text-foreground">Type</label>
@@ -465,13 +474,23 @@ function TypeChoice({ type, appsPreviewEnabled, onTypeChange }: { type: string; 
           const selected = candidate.type === type;
           return (
             <ChoiceCard key={candidate.type} selected={selected}>
-              <ChoiceRow selected={selected} disabled={false} onSelect={() => onTypeChange(candidate.type)} icon={candidate.icon}>
+              <ChoiceRow
+                selected={selected}
+                disabled={false}
+                onSelect={() => {
+                  if (folded) return setChoosing(true);
+                  setChoosing(false);
+                  onTypeChange(candidate.type);
+                }}
+                icon={candidate.icon}
+              >
                 {/* A phone has no width for the sentence beside the name, so it goes under it, whole. */}
                 <span className="flex min-w-0 items-center gap-3 max-sm:flex-1 max-sm:flex-col max-sm:items-start max-sm:gap-0 max-sm:py-1">
                   <span className={cn("shrink-0", choiceLabel(selected))}>{candidate.label}</span>
                   <span className="truncate text-xs text-muted-foreground max-sm:whitespace-normal">{candidate.description}</span>
                 </span>
                 {candidate.preview && <PreviewPill />}
+                {folded && <span className="ml-auto shrink-0 pl-2 text-[15px] text-muted-foreground">Change</span>}
               </ChoiceRow>
             </ChoiceCard>
           );

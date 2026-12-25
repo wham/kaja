@@ -107,7 +107,7 @@ export function OpenAiForm({
                   <ChoiceRow selected={active} disabled={readOnly} onSelect={() => selectChoice(option.key)} icon={CHOICE_ICONS[option.key]}>
                     <span className="flex min-w-0 flex-col">
                       <span className={cn("truncate", choiceLabel(active))}>{option.label}</span>
-                      <span className="truncate text-xs text-muted-foreground">{option.summary}</span>
+                      <span className="truncate text-xs text-muted-foreground max-sm:whitespace-normal max-sm:py-0.5">{option.summary}</span>
                     </span>
                   </ChoiceRow>
                   {active && (
@@ -123,6 +123,7 @@ export function OpenAiForm({
                         }}
                         variables={variables}
                         placeholder={option.endpoint || "https://llm.example.com/v1/chat/completions"}
+                        inputMode="url"
                         disabled={readOnly}
                       />
                       <p className="text-xs text-muted-foreground">Kaja POSTs every call here. Change it for a gateway or a proxy serving the same API.</p>
@@ -193,7 +194,7 @@ function AuthenticationSection({ selected, onSelect, parameters, onParameterChan
               <ChoiceRow selected={active} disabled={readOnly} onSelect={() => onSelect(scheme.key)} icon={scheme.key === AUTH_APIKEY ? Key : KeyRound}>
                 <span className="flex min-w-0 flex-col">
                   <span className={cn("truncate", choiceLabel(active))}>{scheme.label}</span>
-                  <span className="truncate text-xs text-muted-foreground">{scheme.summary}</span>
+                  <span className="truncate text-xs text-muted-foreground max-sm:whitespace-normal max-sm:py-0.5">{scheme.summary}</span>
                 </span>
               </ChoiceRow>
               {active && (
@@ -225,7 +226,9 @@ function AuthenticationSection({ selected, onSelect, parameters, onParameterChan
           <ChoiceRow selected={selected === AUTH_NONE} disabled={readOnly} onSelect={() => onSelect(AUTH_NONE)} icon={ShieldOff}>
             <span className="flex min-w-0 flex-col">
               <span className={cn("truncate", choiceLabel(selected === AUTH_NONE))}>Send no credentials</span>
-              <span className="truncate text-xs text-muted-foreground">For a local model, or an endpoint guarded another way</span>
+              <span className="truncate text-xs text-muted-foreground max-sm:whitespace-normal max-sm:py-0.5">
+                For a local model, or an endpoint guarded another way
+              </span>
             </span>
           </ChoiceRow>
         </ChoiceCard>

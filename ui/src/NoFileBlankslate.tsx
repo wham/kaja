@@ -8,6 +8,11 @@ interface NoFileBlankslateProps {
   phone?: boolean;
 }
 
+/** A phone has no sidebar: its apps are a tab of the drawer. */
+export function pickMethodHint(phone: boolean): string {
+  return phone ? "Pick a method under Apps and Kaja drafts a script." : "Pick a method in the sidebar and Kaja drafts a script.";
+}
+
 /**
  * The first screen of a new install, and where every "nothing open" moment
  * lands. It has one job: say that picking a method in the tree drafts you a
@@ -18,7 +23,7 @@ export function NoFileBlankslate({ onOpenFinder, onNewDraft, phone = false }: No
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-6">
       <div className="flex flex-col items-center gap-2">
         <FileCode size={28} className="text-muted-foreground" />
-        <p className="m-0 text-sm text-foreground">Pick a method in the sidebar and Kaja drafts a script.</p>
+        <p className="m-0 text-sm text-foreground">{pickMethodHint(phone)}</p>
         <p className="m-0 text-xs text-muted-foreground">Edit it, run it, save it as a file.</p>
       </div>
       <BlankslateActions onOpenFinder={onOpenFinder} onNewDraft={onNewDraft} phone={phone} />

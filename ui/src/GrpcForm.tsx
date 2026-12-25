@@ -303,6 +303,7 @@ export function GrpcForm({
               }}
               variables={variables}
               placeholder="dns:example.com:443"
+              inputMode="url"
               disabled={readOnly}
               className={clearable ? "pr-9" : known ? "pr-28" : marks ? knownMarksPadding(knownGrpcServers.length, phone) : undefined}
               trailingAction={
@@ -470,6 +471,7 @@ function SourceStatus({ state, mode, readOnly, onCancel, onRetry, onRefresh, onS
 }
 
 function ServerSummary({ server, onRefresh }: { server: GrpcServer; onRefresh: () => void }) {
+  const phone = useMediaQuery(PHONE_QUERY);
   const clientStreaming = clientStreamingMethods(server);
 
   return (
@@ -487,8 +489,8 @@ function ServerSummary({ server, onRefresh }: { server: GrpcServer; onRefresh: (
             <Info size={15} />
           </div>
           <p className="text-xs leading-5 text-muted-foreground">
-            Client streaming is not supported by Kaja yet, so {clientStreaming === 1 ? "one method is" : `${clientStreaming} methods are`} listed in the sidebar
-            and marked there, but can’t be called. Server streaming works like any other method.
+            Client streaming is not supported by Kaja yet, so {clientStreaming === 1 ? "one method is" : `${clientStreaming} methods are`} listed
+            {phone ? " with the app" : " in the sidebar"} and marked there, but can’t be called. Server streaming works like any other method.
           </p>
         </div>
       )}
@@ -751,8 +753,10 @@ function AuthenticationSection({ selected, onSelect, parameters, onParameterChan
           return (
             <ChoiceCard key={scheme.key} selected={isSelected}>
               <ChoiceRow selected={isSelected} disabled={readOnly} onSelect={() => onSelect(scheme.key)} icon={scheme.key === AUTH_BASIC ? Lock : Key}>
-                <span className={cn("shrink-0", choiceLabel(isSelected))}>{scheme.label}</span>
-                <span className="truncate text-xs text-muted-foreground">{scheme.summary}</span>
+                <span className="flex min-w-0 items-center gap-3 max-sm:flex-col max-sm:items-start max-sm:gap-0">
+                  <span className={cn("shrink-0", choiceLabel(isSelected))}>{scheme.label}</span>
+                  <span className="truncate text-xs text-muted-foreground max-sm:whitespace-normal max-sm:py-0.5">{scheme.summary}</span>
+                </span>
               </ChoiceRow>
               {isSelected && (
                 <SchemeCredentials

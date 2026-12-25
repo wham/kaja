@@ -38,6 +38,7 @@ interface VariableSuggestInputProps {
   onClick?: () => void;
   className?: string;
   type?: string;
+  inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   trailingAction?: React.ReactNode;
   onKeyDown?: (event: React.KeyboardEvent<HTMLInputElement>) => void;
   onFocus?: () => void;
@@ -57,6 +58,7 @@ export function VariableSuggestInput({
   onClick,
   className,
   type,
+  inputMode,
   trailingAction,
   onKeyDown: onKeyDownProp,
   onFocus,
@@ -122,6 +124,7 @@ export function VariableSuggestInput({
           ref={inputRef}
           id={id}
           type={type}
+          inputMode={inputMode}
           value={value}
           onChange={(e) => {
             onValueChange(e.target.value);

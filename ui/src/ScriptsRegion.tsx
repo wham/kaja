@@ -332,7 +332,12 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
                         agent={props.agentFileIds?.has(draft.id)}
                         waiting={props.waitingFileIds?.has(draft.id)}
                       />
-                      <PhoneRowAction icon={Ellipsis} label={`Actions for ${draft.title}`} onClick={(event) => setDraftMenu({ draft, ...menuAt(event) })} />
+                      <PhoneRowAction
+                        menu
+                        icon={Ellipsis}
+                        label={`Actions for ${draft.title}`}
+                        onClick={(event) => setDraftMenu({ draft, ...menuAt(event) })}
+                      />
                     </>
                   }
                 >
@@ -369,6 +374,7 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
             trailing={
               folderHasMenu && (
                 <PhoneRowAction
+                  menu
                   icon={Ellipsis}
                   label={`Actions for ${levelNode.name}`}
                   onClick={(event) => setFolderMenu({ path: levelPath, ...menuAt(event) })}
@@ -404,6 +410,7 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
                     trailing={
                       folderHasMenu && (
                         <PhoneRowAction
+                          menu
                           icon={Ellipsis}
                           label={`Actions for ${node.name}`}
                           onClick={(event) => setFolderMenu({ path: node.path, ...menuAt(event) })}
@@ -455,6 +462,7 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
                         />
                         {(canWrite || props.onCopyScriptLink !== undefined) && (
                           <PhoneRowAction
+                            menu
                             icon={Ellipsis}
                             label={`Actions for ${node.script.name}`}
                             onClick={(event) => setScriptMenu({ script: node.script, ...menuAt(event) })}
@@ -754,7 +762,7 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
         !empty &&
         createPortal(
           props.phone ? (
-            <PhoneRowAction icon={Ellipsis} label="Actions for Files" onClick={openFilesMenu} />
+            <PhoneRowAction menu icon={Ellipsis} label="Actions for Files" onClick={openFilesMenu} />
           ) : (
             <RowAction icon={Ellipsis} label="Actions for Files" onClick={openFilesMenu} />
           ),

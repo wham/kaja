@@ -303,6 +303,7 @@ export function McpForm({
               }}
               variables={variables}
               placeholder="https://example.com/mcp"
+              inputMode="url"
               disabled={readOnly}
               className={clearable ? "pr-9" : known ? "pr-28" : marks ? knownMarksPadding(servers.length, phone) : undefined}
               trailingAction={
@@ -527,7 +528,7 @@ function ChoiceText({ phone, label, selected, caption }: { phone: boolean; label
   return (
     <span className={cn("flex min-w-0", phone ? "flex-col" : "items-center gap-3")}>
       <span className={cn("shrink-0", choiceLabel(selected))}>{label}</span>
-      <span className="truncate text-xs text-muted-foreground">{caption}</span>
+      <span className="truncate text-xs text-muted-foreground max-sm:whitespace-normal max-sm:py-0.5">{caption}</span>
     </span>
   );
 }

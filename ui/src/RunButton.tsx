@@ -1,4 +1,4 @@
-import { ChevronDown, Play } from "lucide-react";
+import { ChevronDown, CopyPlus, FolderOpen, Link, type LucideIcon, Play, SlidersHorizontal, Save, StepForward, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "./cn";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./components/dropdown-menu";
@@ -66,6 +66,8 @@ export function RunButton({
   const aboutTheScript = [onCopyDeeplink, onRevealInFinder, onSaveAsFile, onDiscardDraft, onDuplicateAsDraft].some(Boolean);
   // Mid-run the button is Stop, which is one thing to press and nothing to choose
   // between.
+  // A phone's menu is a sheet of rows, each led by its mark as every other sheet's are.
+  const mark = (Icon: LucideIcon) => large && <Icon size={18} className="text-muted-foreground" />;
   const split = !running && (aboutTheScript || onStepThrough !== undefined || onRunWithParameters !== undefined);
 
   return (
@@ -99,24 +101,27 @@ export function RunButton({
               <button
                 type="button"
                 aria-label="More run options"
-                className={cn("flex items-center justify-center", large ? "w-[32px]" : "w-[22px]", "hover:bg-emerald-700")}
+                className={cn("flex items-center justify-center", large ? "w-11" : "w-[22px]", "hover:bg-emerald-700")}
               >
                 <ChevronDown size={large ? 15 : 13} />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-[260px]">
               <DropdownMenuItem onSelect={() => onRun()}>
+                {mark(Play)}
                 <span className="flex-1">Run</span>
                 <Shortcut label={runLabel} />
               </DropdownMenuItem>
               {onStepThrough && (
                 <DropdownMenuItem onSelect={() => onStepThrough()}>
+                  {mark(StepForward)}
                   <span className="flex-1">Step through</span>
                   <Shortcut label={stepThroughLabel} />
                 </DropdownMenuItem>
               )}
               {onRunWithParameters && (
                 <DropdownMenuItem onSelect={() => onRunWithParameters()}>
+                  {mark(SlidersHorizontal)}
                   <span className="flex-1">Run with parameters…</span>
                   <Shortcut label={runWithParametersLabel} />
                 </DropdownMenuItem>
@@ -126,12 +131,14 @@ export function RunButton({
                   one menu and read as one feature. */}
               {onCopyDeeplink && (
                 <DropdownMenuItem onSelect={() => onCopyDeeplink()}>
+                  {mark(Link)}
                   <span className="flex-1">Copy deeplink…</span>
                   <Shortcut label={copyDeeplinkLabel} />
                 </DropdownMenuItem>
               )}
               {onRevealInFinder && (
                 <DropdownMenuItem onSelect={() => onRevealInFinder()}>
+                  {mark(FolderOpen)}
                   <span className="flex-1">Reveal in Finder</span>
                 </DropdownMenuItem>
               )}
@@ -140,17 +147,20 @@ export function RunButton({
                   fixes that. */}
               {onSaveAsFile && (
                 <DropdownMenuItem onSelect={() => onSaveAsFile()}>
+                  {mark(Save)}
                   <span className="flex-1">Save as file…</span>
                   <Shortcut label={saveAsFileLabel} />
                 </DropdownMenuItem>
               )}
               {onDiscardDraft && (
                 <DropdownMenuItem onSelect={() => onDiscardDraft()}>
+                  {mark(X)}
                   <span className="flex-1">Discard</span>
                 </DropdownMenuItem>
               )}
               {onDuplicateAsDraft && (
                 <DropdownMenuItem onSelect={() => onDuplicateAsDraft()}>
+                  {mark(CopyPlus)}
                   <span className="flex-1">Duplicate as draft</span>
                 </DropdownMenuItem>
               )}

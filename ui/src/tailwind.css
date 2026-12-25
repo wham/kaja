@@ -4,6 +4,10 @@
 
 /* shadcn/ui — stock neutral theme */
 :root {
+  /* What the browser draws itself (a select's menu, a scrollbar, the keyboard on
+     some systems) follows this rather than the system's theme. */
+  color-scheme: light;
+
   --radius: 0.5rem;
 
   --background: oklch(1 0 0);
@@ -52,6 +56,8 @@
 }
 
 .dark {
+  color-scheme: dark;
+
   --background: oklch(0.2 0 0);
   --foreground: oklch(0.955 0 0);
   --card: oklch(0.262 0 0);
