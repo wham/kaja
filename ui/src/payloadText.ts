@@ -26,12 +26,14 @@ const PRINTED_BIG_INTEGER = /"\\u0001n(-?\d+)"/g;
 // A string is matched by its quotes and escapes, since the engine gives up on one long match.
 const JSON_TOKEN = /\\.|"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
 
-/** JSON.stringify for a payload, where an integer past what a number holds is a bigint. */
+/** JSON.stringify for a payload: a bigint is an integer, bytes are base64, and NaN and the infinities are named. */
 export function jsonText(value: unknown, indent?: number): string | undefined {
   let marked = false;
   const text = JSON.stringify(
     value,
     (_key, item) => {
+      if (typeof item === "number") return Number.isFinite(item) ? item : String(item);
+      if (item instanceof Uint8Array) return base64(item);
       if (typeof item !== "bigint") return item;
       marked = true;
       return BIG_INTEGER + item;
@@ -39,6 +41,13 @@ export function jsonText(value: unknown, indent?: number): string | undefined {
     indent,
   );
   return marked ? text.replace(PRINTED_BIG_INTEGER, "$1") : text;
+}
+
+// Bytes and the numbers JSON has no word for, written the way protobuf's JSON writes them.
+function base64(bytes: Uint8Array): string {
+  let binary = "";
+  for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  return btoa(binary);
 }
 
 /** JSON.parse for a payload that is shown: an integer a number would round is a bigint. */

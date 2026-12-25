@@ -36,6 +36,7 @@ const codeKinds: { [code: string]: FailureKind } = {
   unavailable: "TRANSPORT",
   deadline_exceeded: "TRANSPORT",
   cancelled: "TRANSPORT",
+  stopped: "TRANSPORT",
   // What an MCP server refuses a call with, in the names its specification
   // reserves; a tool that ran and reported failure is the server's own verdict.
   invalid_params: "INVALID_REQUEST",

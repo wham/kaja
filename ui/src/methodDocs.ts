@@ -74,3 +74,9 @@ function paragraphs(doc: string): string[] {
     .map((paragraph) => paragraph.trim())
     .filter((paragraph) => paragraph !== "");
 }
+
+/** A method as its proto declares it, by the names the generated code uses. */
+export function methodSignature(info: MethodInfo, method: Method): string {
+  const name = (type: IMessageType<any>) => type.typeName.slice(type.typeName.lastIndexOf(".") + 1);
+  return `(${method.clientStreaming ? "stream " : ""}${name(info.I)}) returns (${method.serverStreaming ? "stream " : ""}${name(info.O)})`;
+}

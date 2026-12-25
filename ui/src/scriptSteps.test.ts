@@ -13,6 +13,14 @@ function outline(steps: Step[] | undefined, depth = 0): string[] {
 }
 
 describe("readSteps", () => {
+  it("places an enum member, so the canvas can offer its choices", () => {
+    const code = `${HEAD}await Things.List({ state: State.OPEN, owner: user.login, who: me });\n`;
+    const [state, owner, who] = readSteps(code)![0].parts.filter((part) => part.role === "name");
+    expect(code.slice(state.start, state.end)).toBe("State.OPEN");
+    expect(code.slice(owner.start, owner.end)).toBe("user.login");
+    expect(who.start).toBeUndefined();
+  });
+
   it("reads a call as its request, literals as values and the rest by name", () => {
     const steps = readSteps(`${HEAD}const found = await Things.List({ owner, state: "open", perPage: 20, filter: { since } });\n`);
     expect(outline(steps)).toEqual(["Things.List <owner> state [open] perPage [20] <filter.since> -> found"]);

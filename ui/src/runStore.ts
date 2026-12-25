@@ -4,6 +4,7 @@ import { consoles } from "./consoles";
 import { unwrapEnvelope } from "./httpEnvelope";
 import { MethodCall, StepRef } from "./kaja";
 import { jsonText } from "./payloadText";
+import { shownMessage } from "./shownMessage";
 import { ConsoleItem, Run, RunStatus } from "./runs";
 import { Log } from "./server/api";
 import { getPersistedValue, setPersistedValue } from "./storage";
@@ -84,9 +85,9 @@ function toStoredCall(call: MethodCall): StoredCall {
     appName: call.appName,
     service: call.service.name,
     method: call.method.name,
-    input: call.input,
-    output: call.output === undefined ? undefined : unwrapEnvelope(call.outputType, call.output),
-    streamOutputs: call.streamOutputs?.map((message) => unwrapEnvelope(call.outputType, message)),
+    input: shownMessage(call.inputType, call.input),
+    output: call.output === undefined ? undefined : unwrapEnvelope(call.outputType, shownMessage(call.outputType, call.output)),
+    streamOutputs: call.streamOutputs?.map((message) => unwrapEnvelope(call.outputType, shownMessage(call.outputType, message))),
     error: call.error === undefined ? undefined : serializableError(call.error),
     requestHeaders: call.requestHeaders,
     responseHeaders: call.responseHeaders,

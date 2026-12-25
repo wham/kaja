@@ -15,6 +15,7 @@ import { ArchivedPayload, readArchivedPayload } from "./payloadArchive";
 import { PayloadFields } from "./PayloadFields";
 import { documentPath, isContainer, nodeAt, Path } from "./payloadRows";
 import { printJson, runsPast } from "./payloadText";
+import { shownMessage } from "./shownMessage";
 import { callStatus, ConsoleItem, ConsoleTab, isScriptError, itemStatus, LogFloor, printedLevel, RunGroup, RunStatus } from "./runs";
 import { useShortcutLabel } from "./shortcuts";
 import { getPersistedValue, setPersistedValue } from "./storage";
@@ -822,7 +823,7 @@ function messagePayload(methodCall: MethodCall, closed: ReadonlySet<string>): Pa
     const marks: EmbeddedMark[] = [];
     let rawText = "";
     methodCall.streamOutputs.forEach((message, index) => {
-      const value = unwrapEnvelope(methodCall.outputType, message);
+      const value = unwrapEnvelope(methodCall.outputType, shownMessage(methodCall.outputType, message));
       const printed = printEmbedded(value, closed, `response/${index}`);
       if (index > 0) rawText += "\n\n";
       marks.push(...printed.marks.map((mark) => ({ ...mark, from: mark.from + rawText.length, to: mark.to + rawText.length })));
@@ -831,7 +832,7 @@ function messagePayload(methodCall: MethodCall, closed: ReadonlySet<string>): Pa
     });
     return { rawText, marks, sent: () => sent.join("\n\n"), text: true, bytes: payloadBytes(undefined, sent.join("\n\n")) };
   }
-  return readPayload(unwrapEnvelope(methodCall.outputType, methodCall.output), closed, "response");
+  return readPayload(unwrapEnvelope(methodCall.outputType, shownMessage(methodCall.outputType, methodCall.output)), closed, "response");
 }
 
 const PayloadPane = function ({ methodCall, activeTab, closedStrings, onTabChange, onToggleString, onRevealVariable, onLong }: PayloadPaneProps) {
@@ -869,7 +870,10 @@ const PayloadPane = function ({ methodCall, activeTab, closedStrings, onTabChang
   // The call is mutated in place as it settles, so what it is read against is the
   // fields that move with it rather than the object alone.
   const { content, rawText, marks, sent, text, bytes } = useMemo(
-    () => (activeTab === "request" ? readPayload(methodCall.input, closedStrings, "request") : responsePayload(methodCall, closedStrings)),
+    () =>
+      activeTab === "request"
+        ? readPayload(shownMessage(methodCall.inputType, methodCall.input), closedStrings, "request")
+        : responsePayload(methodCall, closedStrings),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [methodCall, methodCall.input, methodCall.output, methodCall.error, methodCall.streamOutputs?.length, methodCall.streamComplete, activeTab, closedStrings],
   );
@@ -880,7 +884,7 @@ const PayloadPane = function ({ methodCall, activeTab, closedStrings, onTabChang
   const long = useMemo(
     () =>
       asks &&
-      [readPayload(methodCall.input, NONE_CLOSED, "request"), responsePayload(methodCall, NONE_CLOSED)].some((payload) =>
+      [readPayload(shownMessage(methodCall.inputType, methodCall.input), NONE_CLOSED, "request"), responsePayload(methodCall, NONE_CLOSED)].some((payload) =>
         runsPast(payload.rawText, SHORT_BOX_LINES, phone ? 40 : 100),
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps

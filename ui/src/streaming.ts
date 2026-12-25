@@ -43,3 +43,7 @@ export function unsupportedReason(method: Streams, app?: string): string | undef
 // What the refusal is labelled by. It is Kaja's own, not a status a server sent, so
 // classifyFailure reads it directly rather than off an HTTP status or a gRPC code.
 export const UNSUPPORTED_CODE = "unsupported";
+
+// A call Stop reached before it was answered. Kaja's own too: the server never said it.
+export const STOPPED_CODE = "stopped";
+export const STOPPED_MESSAGE = "Stopped before the server answered.";

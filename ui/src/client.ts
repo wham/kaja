@@ -2,7 +2,7 @@ import { GrpcWebFetchTransport } from "@protobuf-ts/grpcweb-transport";
 import { stackIntercept } from "@protobuf-ts/runtime-rpc";
 import type { RpcMetadata, RpcTransport } from "@protobuf-ts/runtime-rpc";
 import { APP_HEADER, appHeaders, appType, HEADER_META_PREFIX, isAppHeader, isPreviewHeader, mergeHeaders, PREVIEW_HEADER, transportHeaders } from "./appTypes";
-import { Call, CallOptions, callResponseHeaders, Kaja, MethodCall, MethodCallHeaders, StepRef, StreamCall } from "./kaja";
+import { Call, CallOptions, callResponseHeaders, Kaja, MethodCall, MethodCallHeaders, RunStoppedError, StepRef, StreamCall } from "./kaja";
 import { rpcErrorMessage } from "./rpcMessage";
 import { TOOL_ERROR_CODE, ToolFailure, UPSTREAM_TRAILER, decodeTrailerValue, parseUpstream } from "./upstream";
 import { Client, AppRef, Methods, Service } from "./apps";
@@ -13,7 +13,7 @@ import { browserValuesInterceptor, VALUES_TRAILER } from "./browserValues";
 import { MessageFeed } from "./messageFeed";
 import { readsOnly } from "./phone";
 import { getBaseUrlForApp, GRPC_WEB_FORMAT } from "./server/connection";
-import { unsupportedReason, UNSUPPORTED_CODE } from "./streaming";
+import { STOPPED_CODE, STOPPED_MESSAGE, unsupportedReason, UNSUPPORTED_CODE } from "./streaming";
 import { uuidV4 } from "./uuid";
 import { defaultSelection, graphqlFailure, resultType, SELECT_HEADER, wireSelection } from "./graphqlSelect";
 
@@ -172,6 +172,11 @@ export function createClient(
         // the values behind them stay outside the browser.
         const requestHeaders = mergeHeaders(appHeaders(appRef.configuration), callOptions?.headers);
 
+        if (kaja._internal.abortSignal?.aborted) {
+          feed?.end();
+          throw new RunStoppedError();
+        }
+
         // Refused here rather than by the transport, which would describe itself where
         // the limit is Kaja's. It is still a row, because the script did make the call.
         if (unsupported) {
@@ -266,6 +271,9 @@ export function createClient(
           if (feed?.cancelled) {
             methodCall.streamOutputs ??= [];
             methodCall.streamComplete = true;
+          } else if (kaja._internal.abortSignal?.aborted) {
+            // The transport's CANCELLED is how it travelled, not what happened.
+            methodCall.error = { message: STOPPED_MESSAGE, code: STOPPED_CODE };
           } else {
             methodCall.error = callError(error);
             applyErrorMetadata(methodCall, error);

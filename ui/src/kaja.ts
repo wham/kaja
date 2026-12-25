@@ -57,6 +57,15 @@ export class AskCancelledError extends Error {
   }
 }
 
+// Thrown at a call made after Stop, which is what ends a script that would otherwise
+// run on: a failed call yields undefined rather than throwing, so nothing else would.
+export class RunStoppedError extends Error {
+  constructor() {
+    super("Run stopped");
+    this.name = "RunStoppedError";
+  }
+}
+
 // Swallowed too: not approving stops the script rather than failing it.
 export class ApprovalRejectedError extends Error {
   constructor() {

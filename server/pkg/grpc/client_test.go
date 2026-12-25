@@ -126,3 +126,23 @@ func TestRequestURL(t *testing.T) {
 		}
 	}
 }
+
+func TestSentMetadataIsWhatTheServerReceives(t *testing.T) {
+	sent := SentMetadata(map[string]string{"X-Test": "one", "User-Agent": "mine/1", "Grpc-Timeout": "5S", "Authorization": "Bearer abc"})
+	if len(sent) != 2 || sent["x-test"] != "one" || sent["authorization"] != "Bearer abc" {
+		t.Errorf("SentMetadata = %v", sent)
+	}
+}
+
+func TestOutgoingDecodesBinaryMetadata(t *testing.T) {
+	md := outgoing(map[string]string{"X-Trace-Bin": "AQI=", "X-Raw-Bin": "not base64!", "X-Text": "AQI="})
+	if got := md.Get("x-trace-bin"); len(got) != 1 || got[0] != "\x01\x02" {
+		t.Errorf("x-trace-bin = %q", got)
+	}
+	if got := md.Get("x-raw-bin"); len(got) != 1 || got[0] != "not base64!" {
+		t.Errorf("x-raw-bin = %q", got)
+	}
+	if got := md.Get("x-text"); len(got) != 1 || got[0] != "AQI=" {
+		t.Errorf("x-text = %q", got)
+	}
+}
