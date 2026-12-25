@@ -1105,7 +1105,12 @@ export class Kaja {
     let live = false;
 
     if (Array.isArray(rows)) {
-      for (const item of rows) block.rows = [...block.rows, this.#writeRow(blockId, table, block.rows.length, table.toRow(item), false)];
+      // Nothing has been handed these rows yet, so they are pushed rather than copied:
+      // a copy per row is quadratic, and a large table held the window for seconds.
+      for (const item of rows) {
+        const row = this.#writeRow(blockId, table, block.rows.length, table.toRow(item), false);
+        block.rows.push(row);
+      }
     } else if (rows !== undefined) {
       // Declaring the parameter is what asks for the search text: a source that ignores it
       // would otherwise be restarted on every keystroke to fetch the same page back.

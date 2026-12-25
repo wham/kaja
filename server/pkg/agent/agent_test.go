@@ -1009,3 +1009,52 @@ func TestAnAbortWaitsForTheWindow(t *testing.T) {
 		t.Error("the abort was dropped although the window read its messages in time")
 	}
 }
+
+// A file change waits for the window too: the window applies each one to the listing
+// it holds, so one dropped behind a burst is a sidebar that stays wrong.
+func TestAFileChangeWaitsForTheWindow(t *testing.T) {
+	registry := newOwnedRegistry()
+	stream, err := registry.Attach(token)
+	if err != nil {
+		t.Fatalf("attach: %v", err)
+	}
+	session, _ := registry.Session(token)
+	for len(stream.messages) < streamBuffer {
+		stream.send(Message{Type: "activity"})
+	}
+	const changes = 3 * streamBuffer
+	for i := 0; i < changes; i++ {
+		go session.ScriptChanged(ScriptChange{Action: "delete", Path: strconv.Itoa(i)})
+	}
+	seen := map[string]bool{}
+	for len(seen) < changes {
+		if message := next(t, stream); message.Type == "scripts" {
+			seen[message.Change.Path] = true
+		}
+	}
+}
+
+// Browsers attaching at once past the idle bound all stay known: a session is not
+// idle in the moment between being made and being attached to.
+func TestAttachingBrowsersAreNotSwept(t *testing.T) {
+	registry := newRegistry()
+	const browsers = maxSessions - 1
+	tokens := make([]string, browsers)
+	var attaching sync.WaitGroup
+	for i := range tokens {
+		tokens[i] = strings.Repeat("c", 24) + strconv.Itoa(1000+i)
+		attaching.Add(1)
+		go func(token string) {
+			defer attaching.Done()
+			if _, err := registry.Attach(token); err != nil {
+				t.Errorf("attach: %v", err)
+			}
+		}(tokens[i])
+	}
+	attaching.Wait()
+	for _, token := range tokens {
+		if _, ok := registry.Session(token); !ok {
+			t.Fatalf("a browser holding a stream under %s is unknown", token)
+		}
+	}
+}

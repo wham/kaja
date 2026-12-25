@@ -47,10 +47,10 @@ const (
 	// offering itself past it is refused rather than let the registry grow without
 	// end, since every session holds a catalog.
 	maxSessions = 256
-	// abortWait is how long a window is given to take an abort. Unlike the activity
-	// chatter an abort is not something the next message says again, so it waits
-	// rather than being dropped on a full buffer.
-	abortWait = 2 * time.Second
+	// sendWait is how long a window is given to take an abort or a file change. Unlike
+	// the activity chatter neither is something the next message says again, so it
+	// waits rather than being dropped on a full buffer.
+	sendWait = 2 * time.Second
 	// runTimeout is the longest a run may take, matching the desktop's.
 	runTimeout = 2 * time.Minute
 	// streamBuffer is how many messages may be in flight to one window before the
@@ -298,7 +298,7 @@ func (s *Stream) sendWithin(message Message, wait time.Duration) bool {
 // abort tells the window to drop a run, and says so in the log when the window did not
 // take the message in time.
 func (s *Stream) abort(runID string) {
-	if !s.sendWithin(Message{Type: "abort", RunID: runID}, abortWait) {
+	if !s.sendWithin(Message{Type: "abort", RunID: runID}, sendWait) {
 		slog.Warn("The window did not take the abort", "runId", runID, "streamId", s.ID)
 	}
 }
@@ -573,16 +573,26 @@ func (s *Session) Activity(inFlight int) {
 }
 
 // ScriptChanged tells every window what an agent did to a file, so the sidebar and an
-// open editor stay in step with a write nobody in the window made.
+// open editor stay in step with a write nobody in the window made. A window applies
+// each change to the listing it holds, so one dropped behind a burst of writes is a
+// sidebar that stays wrong until it is reloaded.
 func (s *Session) ScriptChanged(change ScriptChange) {
-	s.broadcast(Message{Type: "scripts", Change: &change})
+	message := Message{Type: "scripts", Change: &change}
+	for _, stream := range s.attached() {
+		if !stream.sendWithin(message, sendWait) {
+			slog.Warn("The window did not take the file change", "path", change.Path, "streamId", stream.ID)
+		}
+	}
+}
+
+func (s *Session) attached() []*Stream {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]*Stream(nil), s.streams...)
 }
 
 func (s *Session) broadcast(message Message) {
-	s.mu.Lock()
-	streams := append([]*Stream(nil), s.streams...)
-	s.mu.Unlock()
-	for _, stream := range streams {
+	for _, stream := range s.attached() {
 		stream.send(message)
 	}
 }
@@ -631,6 +641,11 @@ func (r *Registry) Open(token string) (*Session, error) {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.open(token)
+}
+
+// Must be called with mu held.
+func (r *Registry) open(token string) (*Session, error) {
 	r.sweep()
 	if session := r.sessions[token]; session != nil {
 		return session, nil
@@ -658,7 +673,14 @@ func (r *Registry) Open(token string) (*Session, error) {
 
 // Attach opens a window's stream, creating the session if this is the first one.
 func (r *Registry) Attach(token string) (*Stream, error) {
-	session, err := r.Open(token)
+	if err := ValidateToken(token); err != nil {
+		return nil, err
+	}
+	// One hold of the lock for both: a session made but not yet attached to has no
+	// window, and a sweep landing in between forgets it under the stream.
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	session, err := r.open(token)
 	if err != nil {
 		return nil, err
 	}
