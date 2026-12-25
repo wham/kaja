@@ -13,6 +13,10 @@ const (
 	// streamPing keeps the window's stream from looking idle to whatever sits
 	// between the browser and this server.
 	streamPing = 20 * time.Second
+	// iOS's webview hands a fetch each chunk of a stream only once the next has
+	// arrived, so a run sent alone sat unread until the following ping. An empty line
+	// this long after a message is that next chunk; written together they are one.
+	streamNudge = 50 * time.Millisecond
 	// maxCatalog is generous because a catalog carries the declarations of every
 	// type a script can name, which on a large API is most of a megabyte.
 	maxCatalog = 32 << 20
@@ -75,21 +79,28 @@ func (r *Registry) ServeAttach(w http.ResponseWriter, req *http.Request) {
 	encoder := json.NewEncoder(w)
 	ping := time.NewTicker(streamPing)
 	defer ping.Stop()
+	nudge := time.NewTimer(streamNudge)
+	defer nudge.Stop()
 	for {
+		var message Message
 		select {
 		case <-req.Context().Done():
 			return
+		case <-nudge.C:
+			if _, err := w.Write([]byte("\n")); err != nil {
+				return
+			}
+			flusher.Flush()
+			continue
 		case <-ping.C:
-			if encoder.Encode(Message{Type: "ping"}) != nil {
-				return
-			}
-			flusher.Flush()
-		case message := <-stream.Messages():
-			if encoder.Encode(message) != nil {
-				return
-			}
-			flusher.Flush()
+			message = Message{Type: "ping"}
+		case message = <-stream.Messages():
 		}
+		if encoder.Encode(message) != nil {
+			return
+		}
+		flusher.Flush()
+		nudge.Reset(streamNudge)
 	}
 }
 

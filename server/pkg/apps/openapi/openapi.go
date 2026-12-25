@@ -7,12 +7,10 @@ import (
 	"context"
 	_ "embed"
 	"fmt"
-	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/wham/kaja/v2/pkg/apps"
 	"github.com/wham/kaja/v2/pkg/oauth"
@@ -141,7 +139,7 @@ func (a *App) Open(ctx context.Context, parameters map[string]string, protoDir s
 	return &apps.Opened{Compiled: compiled, Instance: &instance{
 		baseURL:    baseURL,
 		methods:    methods,
-		client:     &http.Client{Timeout: 30 * time.Second},
+		client:     apps.NewCallClient(),
 		spec:       s,
 		auth:       authentication,
 		authorizer: a.authorizer,

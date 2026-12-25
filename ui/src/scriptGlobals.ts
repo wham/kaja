@@ -67,6 +67,8 @@ const NO_SUBTLE = "crypto.subtle is a secure-context API, and the page a script 
 export interface ScriptGlobals {
   names: string[];
   values: unknown[];
+  /** Stops the timers the script left going. Called when its run is over. */
+  dispose: () => void;
 }
 
 /**
@@ -79,11 +81,53 @@ export function scriptGlobals(kaja: Kaja, console: Console, taken: (name: string
     ["fetch", (input: RequestInfo | URL, init?: RequestInit) => runFetch(kaja, input, init)],
     ["crypto", scriptCrypto(globalThis.crypto)],
   ];
+  const timers = scriptTimers();
+  bindings.push(["setTimeout", timers.setTimeout], ["setInterval", timers.setInterval]);
   for (const [name, sentence] of Object.entries(REFUSED_GLOBALS)) {
     bindings.push([name, refuse(sentence)]);
   }
   const bound = bindings.filter(([name]) => !taken(name));
-  return { names: bound.map(([name]) => name), values: bound.map(([, value]) => value) };
+  return { names: bound.map(([name]) => name), values: bound.map(([, value]) => value), dispose: timers.dispose };
+}
+
+type TimerId = ReturnType<typeof setTimeout>;
+
+/**
+ * `setTimeout` and `setInterval` that end with the run. The page outlives every run,
+ * so an interval a script never cleared would otherwise tick, log and call for as
+ * long as the window is open, under a run that says it finished. The ids are the real
+ * ones, so the real `clearTimeout` and `clearInterval` take them.
+ */
+function scriptTimers() {
+  const live = new Set<TimerId>();
+  let over = false;
+  const start = (real: typeof setTimeout | typeof setInterval, once: boolean) =>
+    ((handler: unknown, ms?: number, ...args: unknown[]) => {
+      // What runs after the run is a table cell fetched when its row is drawn, and it is
+      // left its timers.
+      if (over) return (real as Function)(handler, ms, ...args);
+      const id: TimerId = (real as Function)(
+        typeof handler === "function"
+          ? () => {
+              if (once) live.delete(id);
+              handler(...args);
+            }
+          : handler,
+        ms,
+      );
+      live.add(id);
+      return id;
+    }) as typeof setTimeout;
+  return {
+    setTimeout: start(setTimeout, true),
+    setInterval: start(setInterval, false),
+    dispose: () => {
+      over = true;
+      // One clear does for both kinds: they share an id space.
+      for (const id of live) clearTimeout(id);
+      live.clear();
+    },
+  };
 }
 
 /**

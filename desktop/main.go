@@ -374,17 +374,7 @@ func revealTarget(path string) string {
 // "[ui]". The webview console is otherwise only reachable through Web Inspector, so
 // this is how a TestFlight user captures frontend errors.
 func (a *App) LogFromUI(level string, message string) error {
-	dir := filepath.Join(a.kajaDir, "logs")
-	if err := os.MkdirAll(dir, 0755); err != nil {
-		return err
-	}
-	line := fmt.Sprintf("%s [ui] [%s] %s\n", time.Now().Format(time.RFC3339), level, message)
-	f, err := os.OpenFile(filepath.Join(dir, "kaja.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	_, err = f.WriteString(line)
+	_, err := fmt.Fprintf(kajaLog, "%s [ui] [%s] %s\n", time.Now().Format(time.RFC3339), level, message)
 	return err
 }
 

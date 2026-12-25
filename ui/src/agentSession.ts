@@ -23,6 +23,7 @@
  * difference: one window attached on the mux the webview already fetches its calls on.
  */
 
+import { MAX_REPORT_CHARS, fitReport } from "./agentReport";
 import { jsonText } from "./payloadText";
 import { getSettings, saveMcpToken, subscribeSettings } from "./settings";
 import { isWailsEnvironment } from "./wails";
@@ -485,7 +486,12 @@ class AgentSession {
     // A run's answer goes out even where the stream this window is holding has
     // dropped: the stream is reopened without anything being said, but the run
     // happened once and there is nothing to run again to get its result back.
-    await this.post("/agent-session/result", jsonText({ runId, result })!, false);
+    let body = jsonText({ runId, result })!;
+    if (body.length > MAX_REPORT_CHARS && result && typeof result === "object") body = jsonText({ runId, result: fitReport(result, jsonText) })!;
+    if (await this.post("/agent-session/result", body, false)) return;
+    // Still refused, so the agent is told now rather than left to time out.
+    const error = "The script ran, but its report was too large to send back. Log less, or make fewer calls in one run.";
+    await this.post("/agent-session/result", JSON.stringify({ runId, result: { console: [], error, methodCalls: [] } }), false);
   }
 
   // markActive lights the plug and holds it a beat past the last request, which makes
@@ -536,17 +542,20 @@ class AgentSession {
    * dropped stream is work for nothing; a run's result is not — it is the answer to
    * something that already happened.
    */
-  private async post(path: string, body: string, whileAttached = true, headers: Record<string, string> = {}): Promise<void> {
+  // Answers whether the server took it.
+  private async post(path: string, body: string, whileAttached = true, headers: Record<string, string> = {}): Promise<boolean> {
     const token = this.currentToken();
-    if (!token || (whileAttached && !this.state.attached)) return;
+    if (!token || (whileAttached && !this.state.attached)) return false;
     try {
-      await fetch(path, {
+      const response = await fetch(path, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", ...headers },
         body,
       });
+      return response.ok;
     } catch {
       // The stream notices the same failure and reconnects.
+      return false;
     }
   }
 

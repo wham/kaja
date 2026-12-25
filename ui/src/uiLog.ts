@@ -60,7 +60,30 @@ export const deviceConsole: Console = bindMembers(console);
  * No-op outside the desktop: `write` is the desktop's alone.
  */
 export function logScriptLine(level: string, message: string): void {
-  write(level, `[script] ${message}`);
+  const now = Date.now();
+  if (now - scriptLines.since >= 1000) {
+    reportSkippedScriptLines();
+    scriptLines.since = now;
+    scriptLines.written = 0;
+  }
+  if (scriptLines.written++ < MAX_SCRIPT_LINES_PER_SECOND) {
+    write(level, `[script] ${message.length > MAX_SCRIPT_LINE_CHARS ? `${message.slice(0, MAX_SCRIPT_LINE_CHARS)}…` : message}`);
+    return;
+  }
+  if (scriptLines.skipped++ === 0) setTimeout(reportSkippedScriptLines, 1000);
+}
+
+// Each line is a call into the desktop process and a write to disk, and a script that
+// logs in a loop makes hundreds of thousands. The run's own log keeps them; the file
+// keeps what a bug report can use.
+const MAX_SCRIPT_LINES_PER_SECOND = 200;
+const MAX_SCRIPT_LINE_CHARS = 4000;
+const scriptLines = { since: 0, written: 0, skipped: 0 };
+
+function reportSkippedScriptLines(): void {
+  if (scriptLines.skipped === 0) return;
+  write("INFO", `[script] … ${scriptLines.skipped} more line(s) not written here`);
+  scriptLines.skipped = 0;
 }
 
 /**

@@ -92,3 +92,30 @@ describe("the crypto a script sees", () => {
     expect(scriptCrypto(globalThis.crypto).subtle).toBe(globalThis.crypto.subtle);
   });
 });
+
+describe("script timers", () => {
+  const bound = (globals: ReturnType<typeof scriptGlobals>, name: string) => globals.values[globals.names.indexOf(name)] as typeof setTimeout;
+
+  it("clears what the script left going when the run is over", async () => {
+    const globals = scriptGlobals({} as never, console, () => false);
+    let ticks = 0;
+    let fired = false;
+    bound(globals, "setInterval")(() => ticks++, 1);
+    bound(globals, "setTimeout")(() => (fired = true), 5);
+    await new Promise((resolve) => setTimeout(resolve, 3));
+    const seen = ticks;
+    expect(seen).toBeGreaterThan(0);
+    globals.dispose();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(ticks).toBe(seen);
+    expect(fired).toBe(false);
+  });
+
+  it("hands out ids the real clearTimeout takes", async () => {
+    const globals = scriptGlobals({} as never, console, () => false);
+    let fired = false;
+    clearTimeout(bound(globals, "setTimeout")(() => (fired = true), 1));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(fired).toBe(false);
+  });
+});

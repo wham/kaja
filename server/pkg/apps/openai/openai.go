@@ -11,12 +11,10 @@ package openai
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/wham/kaja/v2/pkg/apps"
 	"github.com/wham/protoc-go/protoc"
@@ -134,7 +132,7 @@ func (a *App) Open(_ context.Context, parameters map[string]string, protoDir str
 		credential: opened,
 		input:      input,
 		output:     output,
-		client:     &http.Client{Timeout: 120 * time.Second},
+		client:     apps.NewCallClient(),
 	}}, nil
 }
 
