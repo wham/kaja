@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -12,8 +13,10 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"syscall"
 	"time"
 
+	"github.com/wham/kaja/v2/pkg/agent"
 	"github.com/wham/kaja/v2/pkg/mcp"
 )
 
@@ -38,6 +41,8 @@ type MCPInfo struct {
 	URL     string `json:"url"`
 	Token   string `json:"token"`
 	Error   string `json:"error"`
+	// ErrorCommand is what to run in a terminal to see what Error is about.
+	ErrorCommand string `json:"errorCommand"`
 	// Intents is whether the system's App Intents reach the session, which keeps the
 	// window attached with the switch off.
 	Intents bool `json:"intents"`
@@ -116,7 +121,7 @@ func (a *App) RegenerateMCPToken() MCPInfo {
 	if previous != "" {
 		a.agents.Drop(previous)
 	}
-	a.mcpError = ""
+	a.mcpError, a.mcpErrorCommand = "", ""
 	slog.Info("MCP token regenerated")
 	return a.mcpInfoLocked()
 }
@@ -133,6 +138,7 @@ func (a *App) mcpInfoLocked() MCPInfo {
 		URL:                a.mcpURL,
 		Token:              a.readMCPToken(),
 		Error:              a.mcpError,
+		ErrorCommand:       a.mcpErrorCommand,
 		ConfigurationPaths: mcpAgentConfigurationPaths(),
 	}
 }
@@ -195,7 +201,7 @@ func (a *App) startMCPServer() {
 	if a.mcpServer != nil {
 		return
 	}
-	a.mcpError = ""
+	a.mcpError, a.mcpErrorCommand = "", ""
 	if a.mcpToken == "" {
 		a.mcpToken = a.loadOrCreateMCPToken()
 	}
@@ -216,7 +222,7 @@ func (a *App) startMCPServer() {
 	if err != nil {
 		// Don't fall back to a random port — that would silently break the static connection
 		// command the user has configured.
-		a.mcpError = fmt.Sprintf("Port %d is in use. Free it, then restart Kaja.", mcpPort)
+		a.mcpError, a.mcpErrorCommand = listenFailure(err, mcpPort, runtime.GOOS, kajaHoldsPort(mcpPort))
 		slog.Error("Failed to start MCP server", "addr", addr, "error", err)
 		return
 	}
@@ -227,6 +233,39 @@ func (a *App) startMCPServer() {
 	a.mcpURL = fmt.Sprintf("http://%s/mcp", ln.Addr().String())
 	slog.Info("MCP server started", "url", a.mcpURL)
 	go a.serveMCP(srv, ln)
+}
+
+// listenFailure is the sentence for a port that would not open and, where another
+// program holds it, the command that names that program. The sandbox keeps Kaja from
+// looking the holder up itself.
+func listenFailure(err error, port int, goos string, heldByKaja bool) (message, command string) {
+	if !errors.Is(err, syscall.EADDRINUSE) {
+		return fmt.Sprintf("Port %d could not be opened: %s", port, err), ""
+	}
+	if heldByKaja {
+		return fmt.Sprintf("Another copy of Kaja is using port %d. Quit it, then retry.", port), ""
+	}
+	switch goos {
+	case "windows":
+		command = fmt.Sprintf("netstat -ano | findstr :%d", port)
+	case "linux":
+		command = fmt.Sprintf("ss -ltnp 'sport = :%d'", port)
+	default:
+		command = fmt.Sprintf("lsof -nP -iTCP:%d -sTCP:LISTEN", port)
+	}
+	return fmt.Sprintf("Port %d is in use by another program. Quit it, then retry.", port), command
+}
+
+// kajaHoldsPort asks whatever listens on the port whether it is a Kaja, without a token:
+// the refusal still carries the Server header.
+func kajaHoldsPort(port int) bool {
+	client := http.Client{Timeout: time.Second}
+	resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/mcp", port))
+	if err != nil {
+		return false
+	}
+	resp.Body.Close()
+	return resp.Header.Get("Server") == agent.ServerName
 }
 
 // serveMCP serves until the server is shut down. iOS reclaims a listening socket while
@@ -259,7 +298,7 @@ func (a *App) stopMCPServer() {
 	a.mcpMu.Lock()
 	defer a.mcpMu.Unlock()
 	srv := a.mcpServer
-	a.mcpError = ""
+	a.mcpError, a.mcpErrorCommand = "", ""
 	if srv == nil {
 		return
 	}

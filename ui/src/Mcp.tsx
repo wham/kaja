@@ -27,7 +27,7 @@ export function idleUrl(): string {
   return isWailsEnvironment() ? "http://127.0.0.1:41521/mcp" : `${window.location.origin}/mcp`;
 }
 
-type CopyTarget = "url" | "token" | "snippet";
+type CopyTarget = "url" | "token" | "snippet" | "command";
 
 /**
  * The MCP server's page: the server at the top, and under it how an agent reaches it.
@@ -74,6 +74,7 @@ export function Mcp({ info, control, active }: { info?: McpConnection; control: 
   const configurationPath = agent.configurationKey ? info?.configurationPaths?.[agent.configurationKey] : undefined;
   const canReveal = isWailsEnvironment() && !!configurationPath;
   const written = !!endpoint.token;
+  const errorCommand = status.state === "error" ? info?.errorCommand : undefined;
 
   const copy = (target: CopyTarget, text: string) => {
     void copyText(text).then((landed) => {
@@ -135,6 +136,15 @@ export function Mcp({ info, control, active }: { info?: McpConnection; control: 
             </div>
             <Switch checked={control.enabled} onCheckedChange={(checked) => control.setEnabled(checked === true)} aria-label="Enable MCP server" />
           </div>
+          {errorCommand && (
+            <div className="flex min-h-14 items-center gap-2 px-4 py-2">
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] text-muted-foreground">Find it with</div>
+                <div className="font-mono text-[13px] break-all">{errorCommand}</div>
+              </div>
+              {copyButton("command", "command", errorCommand)}
+            </div>
+          )}
           <div className="flex min-h-14 items-center gap-2 px-4 py-2">
             <div className="min-w-0 flex-1">
               <div className="text-[13px] text-muted-foreground">Endpoint</div>
@@ -231,7 +241,7 @@ export function Mcp({ info, control, active }: { info?: McpConnection; control: 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       <section aria-label="MCP server" className="flex shrink-0 flex-wrap items-center gap-x-6 gap-y-2 border-b border-border px-5 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className={cn("flex min-w-0 items-center gap-2", errorCommand && "w-full flex-wrap")}>
           <Switch checked={control.enabled} onCheckedChange={(checked) => control.setEnabled(checked === true)} aria-label="Enable MCP server" />
           {/* Held even when the glow has taken the dot's job, so the headline never steps sideways. */}
           <span className={cn("size-[7px] shrink-0 rounded-full", mcpDotClass(status.state) ?? "bg-transparent")} />
@@ -239,7 +249,19 @@ export function Mcp({ info, control, active }: { info?: McpConnection; control: 
             {status.headline}
           </span>
           {status.note && (
-            <span className={cn("min-w-0 truncate text-xs", status.tone === "destructive" ? "text-destructive" : "text-muted-foreground")}>{status.note}</span>
+            <span className={cn("min-w-0 text-xs", !errorCommand && "truncate", status.tone === "destructive" ? "text-destructive" : "text-muted-foreground")}>
+              {status.note}
+            </span>
+          )}
+          {errorCommand && (
+            <Field
+              label="Find it with"
+              value={errorCommand}
+              lit
+              copied={copied === "command"}
+              copyLabel="command"
+              onCopy={() => copy("command", errorCommand)}
+            />
           )}
           {status.state === "error" && <Verb icon={RotateCw} label="Retry" onClick={() => control.setEnabled(true)} />}
         </div>
@@ -331,7 +353,21 @@ function where(agent: McpAgent): string {
 }
 
 // One of the two strings you have to move by hand.
-function Field({ label, value, lit, copied, onCopy }: { label: string; value: string; lit: boolean; copied: boolean; onCopy?: () => void }) {
+function Field({
+  label,
+  value,
+  lit,
+  copied,
+  copyLabel = label.toLowerCase(),
+  onCopy,
+}: {
+  label: string;
+  value: string;
+  lit: boolean;
+  copied: boolean;
+  copyLabel?: string;
+  onCopy?: () => void;
+}) {
   return (
     <div className="flex min-w-0 items-center gap-1.5">
       <span className="shrink-0 text-xs text-muted-foreground">{label}</span>
@@ -342,7 +378,7 @@ function Field({ label, value, lit, copied, onCopy }: { label: string; value: st
           variant="ghost"
           tooltip="native"
           icon={copied ? Check : Copy}
-          aria-label={copied ? `Copied the ${label.toLowerCase()}` : `Copy the ${label.toLowerCase()}`}
+          aria-label={copied ? `Copied the ${copyLabel}` : `Copy the ${copyLabel}`}
           className={cn("h-5 w-5 [&_svg]:size-3", copied && "text-emerald-600 dark:text-emerald-400")}
           onClick={onCopy}
         />
