@@ -3,6 +3,7 @@ import { abandoned, Block } from "./blocks";
 import { consoles } from "./consoles";
 import { unwrapEnvelope } from "./httpEnvelope";
 import { MethodCall, StepRef } from "./kaja";
+import { jsonText } from "./payloadText";
 import { ConsoleItem, Run, RunStatus } from "./runs";
 import { Log } from "./server/api";
 import { getPersistedValue, setPersistedValue } from "./storage";
@@ -224,7 +225,7 @@ function storedBlock(block: Block | undefined): Block | undefined {
 
 function payloadBytes(item: StoredItem): number {
   try {
-    return JSON.stringify(item).length;
+    return jsonText(item)!.length;
   } catch {
     return MAX_PAYLOAD_BYTES + 1;
   }

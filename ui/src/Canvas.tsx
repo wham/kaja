@@ -33,10 +33,11 @@ import { DEPRECATION_NOTE } from "./deprecation";
 import { freshReveal, Reveal, REVEAL_LIT_MS } from "./consoles";
 import { InlineText, MarkdownText } from "./InlineText";
 import { callDurationMs } from "./kaja";
-import { methodTag } from "./phone";
+import { parsePayload } from "./payloadText";
+import { isIPhone, methodTag } from "./phone";
 import { fieldDocs, methodDoc, ResolvedMethod } from "./methodDocs";
 import { addableFields, addField, callsLackingFields, fieldKind, fieldTakes, messageAt, opens, removeField } from "./requestFields";
-import { controlFor, RequestValue, requestValues, TextControl, ValueControl } from "./requestValues";
+import { controlFor, numberKeyboard, RequestValue, requestValues, TextControl, ValueControl } from "./requestValues";
 import { CallPayloadBox, CallPayloadProps } from "./RunLog";
 import { ConsoleItem, isScriptError, itemStatus, RunGroup, worstStatus } from "./runs";
 import { hasSteps, Marks, placedMarks, readMarks, readSteps, Step, stepHint, StepPart } from "./scriptSteps";
@@ -825,7 +826,7 @@ function CallRow({ step, calls, hold, context, dim }: { step: Step; calls: Conso
 function heldInput(hold: ConsoleItem): unknown {
   if (hold.block?.kind !== "approve" || hold.block.method.includes(" ")) return undefined;
   try {
-    return JSON.parse(hold.block.request);
+    return parsePayload(hold.block.request);
   } catch {
     return undefined;
   }
@@ -1486,7 +1487,7 @@ function ValueField({ label, blank, control, onDone }: { label: string; blank: s
         {...PLAIN_TEXT}
         autoFocus
         aria-label={label}
-        inputMode={control.kind === "number" ? "decimal" : undefined}
+        {...(control.kind === "number" ? { step: "any", ...numberKeyboard(control, isIPhone()) } : undefined)}
         list={control.suggestions.length > 0 ? listId : undefined}
         placeholder={blank}
         value={draft}

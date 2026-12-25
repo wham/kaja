@@ -1,3 +1,4 @@
+import { jsonText } from "./payloadText";
 import { UNSUPPORTED_CODE } from "./streaming";
 
 // What went wrong with a call, in the one distinction a caller can act on:
@@ -81,7 +82,7 @@ function failureMessage(error: unknown): string {
   const message = stringField(error, "message");
   if (message) return message;
   try {
-    return JSON.stringify(error);
+    return jsonText(error) ?? "";
   } catch {
     return String(error);
   }

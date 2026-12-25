@@ -196,6 +196,15 @@ describe("RateLimiter", () => {
     expect(it.waiting).toBe(0);
   });
 
+  it("keeps the limit and the reset when a response says only what is left", () => {
+    const { limiter: it } = limiter();
+    it.settle({ "x-ratelimit-limit": "100", "x-ratelimit-remaining": "10", "x-ratelimit-reset": "60" }, false);
+    it.settle({ "x-ratelimit-remaining": "0" }, false);
+    expect(it.budget.limit).toBe(100);
+    expect(it.resetInMs).toBe(60_000);
+    expect(it.state).toBe("held");
+  });
+
   it("stops waiting when the run is aborted", async () => {
     const { limiter: it, clock } = limiter();
     it.settle({ "x-ratelimit-remaining": "0", "x-ratelimit-reset": "600" }, false);

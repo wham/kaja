@@ -1,3 +1,5 @@
+import { parsePayload } from "./payloadText";
+
 /**
  * What an HTTP call a script made itself looks like to everything that reads a call.
  *
@@ -223,7 +225,7 @@ function parseJson(text: string): unknown {
   const trimmed = text.trim();
   if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) return undefined;
   try {
-    return JSON.parse(trimmed);
+    return parsePayload(trimmed);
   } catch {
     return undefined;
   }

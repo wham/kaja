@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
-import { readRunReferences, remapRunReferences, runNameAt, unresolvedIn } from "./scriptRuns";
+import { readRunReferences, remapRunReferences as remap, runNameAt, unresolvedIn } from "./scriptRuns";
 
 const unresolvedRuns = (code: string, scripts: string[]) => unresolvedIn(readRunReferences(code) ?? [], scripts);
+
+const remapRunReferences = (code: string, renames: Map<string, string>, scripts: string[] = []) => remap(code, renames, scripts);
 
 const IMPORT = 'import { kaja } from "kaja";\n';
 
@@ -135,6 +137,20 @@ describe("remapRunReferences", () => {
   it("leaves a bare name alone when the file only changed folders", () => {
     const code = `${IMPORT}kaja.run("churn");`;
     expect(remapRunReferences(code, new Map([["churn.ts", "reports/churn.ts"]]))).toBe(code);
+  });
+
+  it("leaves a bare name that reached another folder's script alone", () => {
+    const code = `${IMPORT}kaja.run("churn");`;
+    const renames = new Map([["reports/churn.ts", "reports/weekly.ts"]]);
+    expect(remapRunReferences(code, renames, ["churn.ts", "reports/churn.ts"])).toBe(code);
+    expect(remapRunReferences(code, renames, ["billing/churn.ts", "reports/weekly.ts"])).toBe(code);
+  });
+
+  it("follows a bare name another script would now answer to", () => {
+    const code = `${IMPORT}kaja.run("churn");`;
+    const scripts = ["churn.ts", "billing/churn.ts"];
+    expect(remapRunReferences(code, new Map([["churn.ts", "weekly.ts"]]), scripts)).toBe(`${IMPORT}kaja.run("weekly");`);
+    expect(remapRunReferences(code, new Map([["churn.ts", "reports/churn.ts"]]), scripts)).toBe(`${IMPORT}kaja.run("reports/churn");`);
   });
 
   it("leaves a name no rename touched alone", () => {

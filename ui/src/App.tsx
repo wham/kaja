@@ -137,7 +137,7 @@ import {
   renameScriptFolder,
   writeScriptFile,
 } from "./scriptFiles";
-import { AddAppLink, hasKajaLink, isLinkedScript, linkName, noSuchScript, parseLink } from "./scriptLink";
+import { AddAppLink, compareScriptNames, hasKajaLink, isLinkedScript, linkName, noSuchScript, parseLink } from "./scriptLink";
 import { remapRunReferences } from "./scriptRuns";
 import { scriptFacts } from "./scriptFacts";
 import { setScriptListing, setScriptSource } from "./scriptParameters";
@@ -214,7 +214,7 @@ interface NameSheet {
  * into a sentence prints `Error: …` inside it or, worse, `[object Object]`.
  */
 function sortScripts(scripts: Script[]): Script[] {
-  return [...scripts].sort((a, b) => a.folder.localeCompare(b.folder) || a.name.localeCompare(b.name));
+  return [...scripts].sort((a, b) => compareScriptNames(scriptName(a), scriptName(b)));
 }
 
 interface RunCollector {
@@ -1801,7 +1801,8 @@ export function App() {
    */
   const followRenamesOnce = useCallback(
     async (renames: Map<string, string>) => {
-      const remap = (code: string) => remapRunReferences(code, renames);
+      const names = (scriptsRef.current ?? []).map(scriptName);
+      const remap = (code: string) => remapRunReferences(code, renames, names);
 
       // Nothing here is work: the code and the generated form it is compared against move
       // together, so a browsing buffer stays untouched, unswept and takeable over.

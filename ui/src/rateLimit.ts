@@ -99,7 +99,12 @@ export function readBudget(headers: Headers, now: number): Budget | undefined {
   else if (reset !== undefined) resetAt = resetMoment(reset, now);
 
   if (limit === undefined && remaining === undefined && resetAt === undefined) return undefined;
-  return { limit, remaining, resetAt };
+  const budget: Budget = {};
+  // Only what was said, since this is merged over what is already known.
+  if (limit !== undefined) budget.limit = limit;
+  if (remaining !== undefined) budget.remaining = remaining;
+  if (resetAt !== undefined) budget.resetAt = resetAt;
+  return budget;
 }
 
 // The three as they are written, before `reset` is resolved to a moment.

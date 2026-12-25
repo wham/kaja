@@ -1,7 +1,8 @@
 import { EditorState, Extension, Range, StateEffect, StateEffectType, StateField, Transaction } from "@codemirror/state";
 import { Decoration, DecorationSet, EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
 import { App } from "./apps";
-import { Choice, controlFor, RequestValue, requestValues, TextControl, ValueControl } from "./requestValues";
+import { isIPhone } from "./phone";
+import { Choice, controlFor, numberKeyboard, RequestValue, requestValues, TextControl, ValueControl } from "./requestValues";
 
 /**
  * A phone edits a script's data in the code: the values its requests send stand out,
@@ -185,15 +186,24 @@ class ValueWidget extends WidgetType {
       panel.replaceChildren();
       const input = document.createElement("input");
       input.className = "cm-value-input";
+      if (text.kind === "number") {
+        const { type, inputMode } = numberKeyboard(text, isIPhone());
+        input.type = type;
+        input.step = "any";
+        if (inputMode) input.inputMode = inputMode;
+      } else {
+        input.inputMode = /^https?:/.test(text.value) ? "url" : "text";
+      }
       input.value = text.value;
-      input.inputMode = text.kind === "number" ? (text.value.includes(".") ? "decimal" : "numeric") : /^https?:/.test(text.value) ? "url" : "text";
       input.enterKeyHint = this.index < this.total - 1 ? "next" : "done";
       input.autocapitalize = "off";
       input.spellcheck = false;
       input.setAttribute("autocorrect", "off");
       input.setAttribute("autocomplete", "off");
-      input.size = Math.max(input.value.length, 2);
-      input.addEventListener("input", () => (input.size = Math.max(input.value.length, 2)));
+      // A number field ignores `size`.
+      const fit = () => (input.style.width = `calc(${Math.max(input.value.length, 2)}ch + 8px)`);
+      fit();
+      input.addEventListener("input", fit);
       typed = () => text.write(input.value);
       input.addEventListener("keydown", (event) => {
         if (event.key !== "Enter") return;
