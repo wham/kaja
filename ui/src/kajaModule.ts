@@ -47,7 +47,8 @@ function header(): string {
 // whose requests are rows in that log like an app's calls — so kaja.approve and
 // kaja.rateLimit work on one, and nothing else about writing fetch changes.
 // \`crypto.randomUUID()\` works here too, which it does not in every page Kaja
-// runs in.
+// runs in. A timer still going when the script ends is cleared with it: a run
+// is over when its last statement is, so await what has to finish.
 //
 // These do not work where a script runs, and say so rather than failing at the
 // line that uses them:

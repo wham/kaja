@@ -22,12 +22,68 @@ func setupLogging(kajaDir string) {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return
 	}
-	f, err := os.OpenFile(filepath.Join(dir, "kaja.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	kajaLog.open(filepath.Join(dir, "kaja.log"))
+	w := io.MultiWriter(os.Stderr, kajaLog)
+	slog.SetDefault(slog.New(newServerLogHandler(w, slog.LevelInfo)))
+}
+
+// maxLogBytes is where kaja.log is moved aside to kaja.log.1, replacing the one before
+// it. Nothing else ever empties the file, and a phone's storage is what it fills.
+const maxLogBytes = 5 << 20
+
+// kajaLog is the one writer of kaja.log, for the server's lines and the UI's alike:
+// two handles on the file could not move it aside without one writing on into the copy.
+var kajaLog = &logFile{}
+
+type logFile struct {
+	mu   sync.Mutex
+	path string
+	file *os.File
+	size int64
+}
+
+func (l *logFile) open(path string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.path = path
+	l.reopen()
+}
+
+func (l *logFile) reopen() {
+	if l.file != nil {
+		l.file.Close()
+		l.file = nil
+	}
+	f, err := os.OpenFile(l.path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	if err != nil {
 		return
 	}
-	w := io.MultiWriter(os.Stderr, f)
-	slog.SetDefault(slog.New(newServerLogHandler(w, slog.LevelInfo)))
+	l.file, l.size = f, 0
+	if info, err := f.Stat(); err == nil {
+		l.size = info.Size()
+	}
+}
+
+func (l *logFile) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.path == "" {
+		return 0, os.ErrNotExist
+	}
+	if l.file == nil || l.size+int64(len(p)) > maxLogBytes {
+		if l.file != nil {
+			l.file.Close()
+			l.file = nil
+			_ = os.Rename(l.path, l.path+".1")
+		}
+		l.reopen()
+		if l.file == nil {
+			return 0, os.ErrNotExist
+		}
+	}
+	n, err := l.file.Write(p)
+	l.size += int64(n)
+	return n, err
 }
 
 // serverLogHandler writes single-line records as "<time> [server] [LEVEL] msg

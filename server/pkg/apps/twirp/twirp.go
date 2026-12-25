@@ -17,7 +17,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/wham/kaja/v2/pkg/apps"
 )
@@ -52,7 +51,7 @@ func (a *App) Open(_ context.Context, parameters map[string]string, protoDir str
 
 	return &apps.Opened{
 		ProtoDir: dir,
-		Instance: &instance{baseURL: baseURL(url), client: &http.Client{Timeout: 120 * time.Second}},
+		Instance: &instance{baseURL: baseURL(url), client: apps.NewCallClient()},
 	}, nil
 }
 

@@ -175,23 +175,30 @@ export function runScript(code: string, kaja: Kaja, apps: App[], onError: (error
   kaja._internal.abortSignal = signal;
 
   let result: any;
+  let dispose = () => {};
   try {
     const { args, runCode, marks } = prepareTask(code, kaja, apps);
     const runtime = scriptGlobals(kaja, scriptConsole(kaja._internal.onLog, deviceConsole), (name) => name in args);
+    dispose = runtime.dispose;
+    // A stopped script may never settle: it is sleeping on the timer this clears.
+    signal?.addEventListener("abort", dispose, { once: true });
     result = launch(kaja, args, runtime, runCode, marks);
   } catch (err) {
+    dispose();
     onError(err);
     return Promise.resolve();
   }
-  return Promise.resolve(result).then(
-    () => {},
-    (err: unknown) => {
-      // A cancelled prompt, a call that wasn't approved, or an aborted run simply stops the
-      // script; surface everything else.
-      if (err instanceof AskCancelledError || err instanceof ApprovalRejectedError || signal?.aborted) return;
-      onError(err);
-    },
-  );
+  return Promise.resolve(result)
+    .then(
+      () => {},
+      (err: unknown) => {
+        // A cancelled prompt, a call that wasn't approved, or an aborted run simply stops the
+        // script; surface everything else.
+        if (err instanceof AskCancelledError || err instanceof ApprovalRejectedError || signal?.aborted) return;
+        onError(err);
+      },
+    )
+    .finally(dispose);
 }
 
 export interface CapturedRun {
@@ -214,9 +221,12 @@ export async function runScriptCaptured(code: string, kaja: Kaja, apps: App[], s
     kaja._internal.onLog(level, message);
   }, deviceConsole);
 
+  let dispose = () => {};
   try {
     const { args, runCode, marks } = prepareTask(code, kaja, apps);
     const runtime = scriptGlobals(kaja, captureConsole, (name) => name in args);
+    dispose = runtime.dispose;
+    signal?.addEventListener("abort", dispose, { once: true });
     const result = await launch(kaja, args, runtime, runCode, marks);
     return { console: lines, result };
   } catch (err) {
@@ -227,5 +237,7 @@ export async function runScriptCaptured(code: string, kaja: Kaja, apps: App[], s
       return { console: lines, error: `Script stopped: ${err.message}.` };
     }
     return { console: lines, error: err instanceof Error ? err.message : String(err) };
+  } finally {
+    dispose();
   }
 }
