@@ -130,7 +130,12 @@ interface CanvasProps {
   onShowPrinted: () => void;
 }
 
-const TOKEN = "inline-flex h-5 max-w-full items-center rounded px-1.5 font-mono text-xs max-sm:h-7 max-sm:text-[13px]";
+const TOKEN =
+  "inline-flex h-5 max-w-full items-center rounded px-1.5 font-mono text-xs max-sm:h-9 max-sm:min-w-11 max-sm:justify-center max-sm:px-2.5 max-sm:text-[14px]";
+// On a phone a call's field is a row of its own, name to the left and value to the right,
+// so typing in one moves no other. Wider, the wrapper is not there at all.
+const FIELD_ROW =
+  "contents max-sm:flex max-sm:min-h-11 max-sm:w-full max-sm:min-w-0 max-sm:items-center max-sm:justify-between max-sm:gap-3 max-sm:border-b max-sm:border-border/50 max-sm:[&>*]:min-w-0";
 
 // Where each script was left, since taking the screen and giving it back are two mounts.
 const scrolled = new WeakMap<TextBuffer, number>();
@@ -563,13 +568,28 @@ function Railed({ node, children, under }: { node: React.ReactNode; children?: R
 const UNDER_NODE = "ml-[33px] max-sm:ml-[10px]";
 
 function Parts({ step, context, sent }: { step: Step; context: Context; sent?: unknown }) {
+  const drawn = step.parts.map((part, index) => <Part key={index} part={part} context={context} sent={sent} step={step} />);
+  if (step.kind !== "call") return <>{drawn}</>;
   return (
     <>
-      {step.parts.map((part, index) => (
-        <Part key={index} part={part} context={context} sent={sent} step={step} />
+      {fieldRows(step.parts).map(([from, to]) => (
+        <span key={from} className={FIELD_ROW}>
+          {drawn.slice(from, to)}
+        </span>
       ))}
     </>
   );
+}
+
+/** The parts of a call as its fields: each label with what follows it up to the next. */
+export function fieldRows(parts: { role: string }[]): [number, number][] {
+  const rows: [number, number][] = [];
+  parts.forEach((part, index) => {
+    const last = rows[rows.length - 1];
+    if (!last || part.role === "label") rows.push([index, index + 1]);
+    else last[1] = index + 1;
+  });
+  return rows;
 }
 
 function Stopped({ item, onShowCode }: { item: ConsoleItem; onShowCode: () => void }) {
@@ -1463,9 +1483,10 @@ function ValueToken({
           else if (event.target.value !== "") onWrite(control.choices[Number(event.target.value)].text);
         }}
         // A select is as wide as its longest option unless it is told what it is showing.
-        style={{ width: `${(selected === -1 ? text || blank : control.choices[selected].label).length + 2}ch` }}
+        style={{ "--shown": (selected === -1 ? text || blank : control.choices[selected].label).length } as React.CSSProperties}
         className={cn(
           TOKEN,
+          "w-[calc(var(--shown)*1ch+2ch)] max-sm:w-[calc(var(--shown)*1ch+1.75rem)]",
           "cursor-pointer appearance-none bg-muted pr-1.5 text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
           text === "" && "text-muted-foreground/70",
         )}
