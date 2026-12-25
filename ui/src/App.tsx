@@ -105,6 +105,7 @@ import {
   View,
   viewIdentity,
   visit,
+  withoutMissingScripts,
 } from "./views";
 import { Variables, VariablesSave } from "./Variables";
 import { KeyboardShortcuts, type ResetAllControl } from "./KeyboardShortcuts";
@@ -264,6 +265,7 @@ export function App() {
   const generationRef = useRef<string>(undefined);
   const [drafts, setDrafts] = useState<Draft[]>(() => persistedDrafts());
   const [views, setViews] = useState<View[]>(() => restoreViews(getPersistedValue<PersistedViewState>("views"), persistedDrafts()));
+  const restoredViewIds = useRef<ReadonlySet<string>>(new Set(views.map((view) => view.id)));
   const [sidebarWidth, setSidebarWidth] = usePersistedState("sidebarWidth", 240);
   const [sidebarCollapsed, setSidebarCollapsed] = usePersistedState("sidebarCollapsed", false);
   const sidebarCollapsedRef = useRef(sidebarCollapsed);
@@ -1093,7 +1095,10 @@ export function App() {
 
   const refreshScripts = useCallback(() => {
     listScriptFiles()
-      .then((list) => setScripts(sortScripts(list)))
+      .then((list) => {
+        setScripts(sortScripts(list));
+        applyViews((views) => withoutMissingScripts(views, restoredViewIds.current, list));
+      })
       .catch((err) => {
         console.error("Failed to list scripts", err);
         setScripts([]);
@@ -1102,7 +1107,7 @@ export function App() {
     listScriptFolders()
       .then((list) => setScriptFolders(list))
       .catch(() => setScriptFolders([]));
-  }, []);
+  }, [applyViews]);
 
   useEffect(() => {
     refreshScripts();

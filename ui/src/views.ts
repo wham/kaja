@@ -141,6 +141,15 @@ export function dropView(views: View[], id: string): View[] {
   return views.filter((view) => view.id !== id);
 }
 
+// A file deleted while the window was closed leaves the view it was restored into,
+// which would otherwise stand for a script the workspace no longer has. Only the
+// restored views are asked: one opened since is newer than the listing.
+export function withoutMissingScripts(views: View[], restored: ReadonlySet<string>, listed: Script[]): View[] {
+  const paths = new Set(listed.map((script) => script.path));
+  const kept = views.filter((view) => !(view.type === "script" && restored.has(view.id) && !paths.has(view.script.path)));
+  return kept.length === views.length ? views : kept;
+}
+
 function update<T extends View>(views: View[], id: string, type: T["type"], changes: Partial<T>): View[] {
   return views.map((view) => (view.id === id && view.type === type ? ({ ...view, ...changes } as View) : view));
 }
