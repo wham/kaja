@@ -1483,9 +1483,10 @@ function ValueToken({
           else if (event.target.value !== "") onWrite(control.choices[Number(event.target.value)].text);
         }}
         // A select is as wide as its longest option unless it is told what it is showing.
-        style={{ width: `${(selected === -1 ? text || blank : control.choices[selected].label).length + 2}ch` }}
+        style={{ "--shown": (selected === -1 ? text || blank : control.choices[selected].label).length } as React.CSSProperties}
         className={cn(
           TOKEN,
+          "w-[calc(var(--shown)*1ch+2ch)] max-sm:w-[calc(var(--shown)*1ch+1.75rem)]",
           "cursor-pointer appearance-none bg-muted pr-1.5 text-foreground outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
           text === "" && "text-muted-foreground/70",
         )}
