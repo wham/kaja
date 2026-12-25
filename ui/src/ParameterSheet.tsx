@@ -7,7 +7,7 @@ import { Dialog } from "./components/dialog";
 import { IconButton } from "./components/icon-button";
 import { Input } from "./components/input";
 import { FileName } from "./FileName";
-import { PHONE_QUERY } from "./phone";
+import { PHONE_QUERY, isIPhone } from "./phone";
 import { LINK_SCHEME, scriptLinkParts } from "./scriptLink";
 import { useMediaQuery } from "./useMediaQuery";
 
@@ -19,7 +19,16 @@ import { useMediaQuery } from "./useMediaQuery";
  */
 export type ParameterDoor = "copy" | "arrived" | "run";
 
-export interface ParameterSheetProps {
+export // WebKit takes only an http address as a `url`, so a kaja:// one goes as text.
+function shareLink(link: string): void {
+  const asUrl = { url: link };
+  const data = navigator.canShare?.(asUrl) ? asUrl : { text: link };
+  navigator.share(data).catch((error) => {
+    if ((error as Error)?.name !== "AbortError") console.error("Failed to share the deeplink", error);
+  });
+}
+
+interface ParameterSheetProps {
   door: ParameterDoor;
   /** What the sheet is about, named the way every other surface names it. */
   fileName: string;
@@ -117,7 +126,7 @@ export function ParameterSheet({ door, fileName, address, parameters, values, on
         { content: "Cancel", variant: "ghost", onClick: onClose },
         // A phone's own sheet is where a link goes on to Shortcuts or to another device. Only a secure page has it.
         ...(door === "copy" && phone && typeof navigator.share === "function"
-          ? [{ content: "Share…", variant: "outline" as const, onClick: () => void navigator.share({ url: link }).catch(() => {}) }]
+          ? [{ content: "Share…", variant: "outline" as const, onClick: () => shareLink(link) }]
           : []),
         { content: door === "copy" ? "Copy deeplink" : "Run", variant: "default", onClick: submit },
       ]}
@@ -200,8 +209,14 @@ export function ParameterSheet({ door, fileName, address, parameters, values, on
             // A script that takes nothing still gets the sheet: the URL is the whole point of it.
             <p className="m-0 text-xs leading-[1.6] text-muted-foreground">
               This script takes no parameters. Anything that opens a URL can run it: a{" "}
-              {schemeLink ? "Raycast quicklink, an Alfred workflow, a Shortcut" : "bookmark, a Raycast quicklink, a link in a document"}, or{" "}
-              <span className="font-mono text-foreground">open</span> in a shell.
+              {isIPhone() ? (
+                "Shortcut, a link in a note, a QR code."
+              ) : (
+                <>
+                  {schemeLink ? "Raycast quicklink, an Alfred workflow, a Shortcut" : "bookmark, a Raycast quicklink, a link in a document"}, or{" "}
+                  <span className="font-mono text-foreground">open</span> in a shell.
+                </>
+              )}
             </p>
           ))}
       </div>

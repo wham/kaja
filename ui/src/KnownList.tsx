@@ -46,7 +46,7 @@ export function KnownList({ heading, note, entries, query, highlight, onHighligh
             // A tapped row is the field filled in, so a phone's keyboard has nothing left to type.
             if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
           }}
-          className={cn("flex h-8 w-full items-center gap-2 px-3 text-left", index === highlight ? "bg-accent" : "hover:bg-accent/50")}
+          className={cn("flex h-8 w-full items-center gap-2 px-3 text-left max-sm:h-11", index === highlight ? "bg-accent" : "hover:bg-accent/50")}
         >
           <span className="flex size-[18px] shrink-0 items-center justify-center text-foreground">
             <entry.mark size={16} />
@@ -112,7 +112,7 @@ export function KnownMarks({ entries, inputId, open, onOpen }: KnownMarksProps) 
         document.getElementById(inputId)?.focus();
         onOpen();
       }}
-      className="flex h-7 items-center gap-2 rounded-sm px-2 text-muted-foreground hover:text-foreground"
+      className="flex h-7 items-center gap-2 rounded-sm px-2 text-muted-foreground hover:text-foreground max-sm:h-10"
     >
       {shown.map((entry) => (
         <entry.mark key={entry.name} size={14} />

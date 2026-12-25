@@ -3,6 +3,7 @@ import { X } from "lucide-react";
 import * as React from "react";
 
 import { cn } from "../cn";
+import { SHEET_GRABBER, useSheetDrag } from "../sheetDrag";
 import { Button, type ButtonProps } from "./button";
 
 const widthClass = {
@@ -38,11 +39,13 @@ const phonePopupClass =
 
 // Open while mounted; closes through onClose.
 function Dialog({ title, width = "default", onClose, footerButtons, initialFocusRef, children }: DialogProps) {
+  const sheetRef = useSheetDrag<HTMLDivElement>(onClose);
   return (
     <BaseDialog.Root open onOpenChange={(open) => !open && onClose()}>
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className={backdropClass} />
-        <BaseDialog.Popup initialFocus={initialFocusRef} className={cn(popupClass, widthClass[width], phonePopupClass)}>
+        <BaseDialog.Popup ref={sheetRef} initialFocus={initialFocusRef} className={cn(popupClass, widthClass[width], phonePopupClass)}>
+          <div aria-hidden className={cn(SHEET_GRABBER, "-mb-2")} />
           <div className="flex items-center justify-between border-b border-border px-4 py-3 max-sm:min-h-14 max-sm:border-b-0">
             <BaseDialog.Title className="text-sm font-semibold text-foreground max-sm:text-[17px]">{title}</BaseDialog.Title>
             <BaseDialog.Close className="rounded-sm text-muted-foreground max-sm:-mr-1 max-sm:flex max-sm:size-11 max-sm:items-center max-sm:justify-center max-sm:rounded-full max-sm:border max-sm:border-border max-sm:bg-background max-sm:text-foreground max-sm:opacity-100 opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">

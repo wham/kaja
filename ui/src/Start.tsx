@@ -10,7 +10,7 @@ import { FileName } from "./FileName";
 import { FirstAppBlankslate } from "./FirstAppBlankslate";
 import { PhoneFirstApp } from "./PhoneFirstApp";
 import type { WorkspaceApp } from "./server/api";
-import { BlankslateActions, NoFileBlankslate } from "./NoFileBlankslate";
+import { BlankslateActions, NoFileBlankslate, pickMethodHint } from "./NoFileBlankslate";
 import { readScriptFile } from "./scriptFiles";
 import { scriptFacts } from "./scriptFacts";
 import { ScriptKind, ScriptShape, topScripts } from "./scriptShape";
@@ -89,7 +89,7 @@ export function Start({
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-background">
       <div className={cn("flex flex-col gap-6 py-[18px]", phone ? "px-4" : "px-5")}>
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <p className={cn("m-0 text-muted-foreground", phone ? "text-[15px]" : "text-xs")}>Pick a method in the sidebar and Kaja drafts a script.</p>
+          <p className={cn("m-0 text-muted-foreground", phone ? "text-[15px]" : "text-xs")}>{pickMethodHint(phone)}</p>
           <BlankslateActions onOpenFinder={onOpenFinder} onNewDraft={onNewDraft} phone={phone} />
         </div>
         <section aria-label="Scripts" className="flex flex-col gap-2">

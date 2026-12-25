@@ -6,6 +6,7 @@ import { PLAIN_TEXT } from "./components/input";
 import { FileName } from "./FileName";
 import { Destination, matchesDestination } from "./Finder";
 import { matchParts, methodTag } from "./phone";
+import { SHEET_GRABBER, useSheetDrag } from "./sheetDrag";
 import { useMediaQuery } from "./useMediaQuery";
 
 interface PhoneFinderProps {
@@ -55,19 +56,23 @@ export function PhoneFinder({ recent, elsewhere, open, onOpenChange }: PhoneFind
     onOpenChange(false);
   };
 
+  const sheetRef = useSheetDrag<HTMLDivElement>(() => onOpenChange(false));
+
   return (
     <>
       <BaseDialog.Root open={open} onOpenChange={onOpenChange}>
         <BaseDialog.Portal>
           <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-black/55 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
           <BaseDialog.Popup
+            ref={sheetRef}
             id="phone-finder"
             aria-label="Go to a file, call or view"
             initialFocus={touch ? false : inputRef}
             style={{ top: "calc(env(safe-area-inset-top) + 40px)" }}
             className="fixed inset-x-0 bottom-0 z-50 flex flex-col rounded-t-[14px] border-t border-border bg-popover text-popover-foreground shadow-lg outline-none transition-transform duration-200 data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full"
           >
-            <div className="flex shrink-0 items-center gap-2 px-4 pb-2 pt-4">
+            <div aria-hidden className={SHEET_GRABBER} />
+            <div className="flex shrink-0 items-center gap-2 px-4 pb-2 pt-2">
               <div className="flex h-[44px] min-w-0 flex-1 items-center gap-2 rounded-full border border-input bg-background px-4">
                 <Search size={16} className="shrink-0 text-muted-foreground" />
                 <input

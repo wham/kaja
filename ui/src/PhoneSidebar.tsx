@@ -393,7 +393,7 @@ function AppMenu({
           <button
             type="button"
             aria-label={`Actions for ${appName}`}
-            className="flex size-9 items-center justify-center rounded-full text-muted-foreground active:bg-accent"
+            className="-mr-1.5 flex size-11 items-center justify-center rounded-full text-muted-foreground active:bg-accent"
           >
             <Ellipsis size={18} />
           </button>

@@ -9,6 +9,7 @@ import { Switch } from "./components/switch";
 import { DEFAULT_ZOOM, type ZoomGesture } from "./zoom";
 import { cn } from "./cn";
 import { isIPhone } from "./phone";
+import { SHEET_GRABBER, useSheetDrag } from "./sheetDrag";
 
 export type ColorMode = "day" | "night";
 
@@ -234,6 +235,7 @@ function PhoneSettings({
   onToggleFeaturePreview,
   onShowShortcuts,
 }: PhoneSettingsProps) {
+  const sheetRef = useSheetDrag<HTMLDivElement>(() => onOpenChange(false));
   return (
     // The desktop's pill, but standing in a band of its own under the list rather than
     // floating over it: a pill over a list a thumb is scrolling sits on whichever row is under it.
@@ -247,10 +249,12 @@ function PhoneSettings({
           <BaseDialog.Portal>
             <BaseDialog.Backdrop className="fixed inset-0 z-50 bg-black/55 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0" />
             <BaseDialog.Popup
+              ref={sheetRef}
               aria-label="Settings"
               initialFocus={false}
               className="fixed inset-x-0 bottom-0 z-50 flex max-h-[calc(100dvh-env(safe-area-inset-top)-40px)] flex-col rounded-t-[14px] border-t border-border bg-popover text-popover-foreground shadow-lg outline-none transition-transform duration-200 data-[ending-style]:translate-y-full data-[starting-style]:translate-y-full"
             >
+              <div aria-hidden className={cn(SHEET_GRABBER, "-mb-2")} />
               <div className="relative flex h-14 shrink-0 items-center justify-center px-4">
                 <BaseDialog.Title className="text-[17px] font-semibold">Settings</BaseDialog.Title>
                 <BaseDialog.Close

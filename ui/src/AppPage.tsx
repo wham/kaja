@@ -12,6 +12,7 @@ import { Button } from "./components/button";
 import { Spinner } from "./components/spinner";
 import { agentLabel, Draft, shortAge } from "./drafts";
 import { FileName } from "./FileName";
+import { pickMethodHint } from "./NoFileBlankslate";
 import { pluralCount } from "./plural";
 import { lastRunTimes, storedRuns } from "./runStore";
 import { topScripts } from "./scriptShape";
@@ -184,7 +185,7 @@ export function AppPage({
         {unused && ready && (
           <section aria-label="Start" className="flex flex-col gap-3">
             <p className={cn("m-0 text-muted-foreground", phone ? "text-[15px]" : "text-sm")}>
-              Nothing has called {appName} yet. Pick a method in the sidebar and Kaja drafts a script.
+              Nothing has called {appName} yet. {pickMethodHint(phone ?? false)}
             </p>
             {prompts.length > 0 && (
               <div className="flex max-w-[680px] flex-col gap-1.5">

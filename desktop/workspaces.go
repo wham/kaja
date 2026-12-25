@@ -167,7 +167,7 @@ func (a *App) workspacesLocked() WorkspacesInfo {
 	known := describeWorkspaces(a.workspaces.defaultDir, a.workspaces.known())
 	home, _ := homeDir()
 	for i := range known {
-		known[i].Location = homeRelative(home, known[i].Dir)
+		known[i].Location = workspaceLocation(home, known[i].Dir)
 	}
 	info := WorkspacesInfo{Known: known}
 	for _, workspace := range known {

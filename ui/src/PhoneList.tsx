@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
-import { forwardRef } from "react";
+import { forwardRef, useRef } from "react";
 import { cn } from "./cn";
 
 // A phone's sidebar is read at arm's length and tapped with a thumb, so a row is the
@@ -8,13 +8,26 @@ export const PHONE_ROW = "flex min-h-11 w-full cursor-pointer select-none items-
 export const PHONE_ICON = 20;
 
 // The verbs at a row's right edge: a target a thumb finds without covering the name.
-export const PHONE_ROW_ACTION = "flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-accent [&_svg]:size-[18px]";
+export const PHONE_ROW_ACTION =
+  "-mr-1.5 flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground active:bg-accent [&_svg]:size-[18px]";
 
-export function PhoneRowAction({ icon: Icon, label, onClick }: { icon: LucideIcon; label: string; onClick: (event: React.MouseEvent) => void }) {
+export function PhoneRowAction({
+  icon: Icon,
+  label,
+  menu,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  // The row's own menu, which holding the row opens too.
+  menu?: boolean;
+  onClick: (event: React.MouseEvent) => void;
+}) {
   return (
     <button
       type="button"
       aria-label={label}
+      aria-haspopup={menu ? "menu" : undefined}
       className={PHONE_ROW_ACTION}
       onClick={(event) => {
         event.stopPropagation();
@@ -25,6 +38,9 @@ export function PhoneRowAction({ icon: Icon, label, onClick }: { icon: LucideIco
     </button>
   );
 }
+
+const LONG_PRESS_MS = 450;
+const LONG_PRESS_SLOP = 10;
 
 interface PhoneRowProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "onClick"> {
   icon?: React.ReactNode;
@@ -39,13 +55,49 @@ export const PhoneRow = forwardRef<HTMLDivElement, PhoneRowProps>(function Phone
   { icon, current, opens, trailing, onClick, className, children, ...rest },
   ref,
 ) {
+  const press = useRef<{ timer: number; x: number; y: number } | undefined>(undefined);
+  const held = useRef(false);
+  const release = () => {
+    if (press.current) window.clearTimeout(press.current.timer);
+    press.current = undefined;
+  };
   return (
     <div
       ref={ref}
       role="button"
       tabIndex={0}
       aria-current={current || undefined}
-      onClick={onClick}
+      // Held, a row opens the menu its own button opens, which is where iOS keeps a row's verbs.
+      onTouchStart={(event) => {
+        release();
+        held.current = false;
+        const row = event.currentTarget;
+        const menu = row.querySelector<HTMLElement>('[aria-haspopup="menu"]');
+        if (!menu || event.touches.length !== 1 || menu.contains(event.target as Node)) return;
+        const { clientX: x, clientY: y } = event.touches[0];
+        const timer = window.setTimeout(() => {
+          press.current = undefined;
+          held.current = true;
+          menu.click();
+        }, LONG_PRESS_MS);
+        press.current = { timer, x, y };
+      }}
+      onTouchMove={(event) => {
+        const started = press.current;
+        if (!started) return;
+        const touch = event.touches[0];
+        if (Math.hypot(touch.clientX - started.x, touch.clientY - started.y) > LONG_PRESS_SLOP) release();
+      }}
+      onTouchEnd={release}
+      onTouchCancel={release}
+      onClick={(event) => {
+        // The finger that opened the menu also lifts, and that is not a tap on the row.
+        if (held.current) {
+          held.current = false;
+          return;
+        }
+        onClick?.(event);
+      }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
         event.preventDefault();

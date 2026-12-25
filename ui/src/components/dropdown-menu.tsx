@@ -2,6 +2,7 @@ import { Menu } from "@base-ui/react/menu";
 import * as React from "react";
 
 import { cn, cnState } from "../cn";
+import { SHEET_GRABBER, useSheetDrag } from "../sheetDrag";
 
 const DropdownMenu = Menu.Root;
 
@@ -25,6 +26,11 @@ interface DropdownMenuContentProps extends React.ComponentPropsWithoutRef<typeof
 }
 
 function DropdownMenuContent({ className, align = "center", side = "bottom", sideOffset = 4, anchor, children, ...props }: DropdownMenuContentProps) {
+  const popupRef = React.useRef<HTMLDivElement | null>(null);
+  // The menu's open state is its root's, and Escape is the one way in from here.
+  const dragRef = useSheetDrag<HTMLDivElement>(() =>
+    popupRef.current?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
+  );
   return (
     <Menu.Portal>
       <Menu.Backdrop className="fixed inset-0 z-50 bg-black/55 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 sm:hidden" />
@@ -37,6 +43,10 @@ function DropdownMenuContent({ className, align = "center", side = "bottom", sid
         anchor={anchor}
       >
         <Menu.Popup
+          ref={(node) => {
+            popupRef.current = node;
+            dragRef(node);
+          }}
           className={cnState(
             cn(
               "min-w-[10rem] origin-[var(--transform-origin)] overflow-hidden rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-md transition-[transform,opacity] data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
@@ -46,6 +56,7 @@ function DropdownMenuContent({ className, align = "center", side = "bottom", sid
           )}
           {...props}
         >
+          <div aria-hidden className={cn(SHEET_GRABBER, "mt-0 mb-2")} />
           {children}
         </Menu.Popup>
       </Menu.Positioner>

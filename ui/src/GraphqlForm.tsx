@@ -215,6 +215,7 @@ export function GraphqlForm({
               }}
               variables={variables}
               placeholder="https://example.com/graphql"
+              inputMode="url"
               disabled={readOnly}
               className={clearable ? "pr-9" : known ? "pr-28" : marks ? knownMarksPadding(servers.length, phone) : undefined}
               trailingAction={

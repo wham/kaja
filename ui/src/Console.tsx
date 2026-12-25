@@ -778,7 +778,8 @@ Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, c
         </div>
         {onClear && (
           <DropdownMenuItem
-            className="h-8 gap-2 rounded-none border-t border-border px-3 text-xs text-muted-foreground"
+            variant="danger"
+            className="h-8 gap-2 rounded-none border-t border-border px-3 text-xs"
             onSelect={() => {
               onClear();
               setOpen(false);
