@@ -18,6 +18,8 @@ export interface McpConnection {
   url: string;
   token: string;
   error: string;
+  /** What to run in a terminal to see what the error is about. */
+  errorCommand?: string;
   configurationPaths?: Record<string, string | undefined>;
 }
 

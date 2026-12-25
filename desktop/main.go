@@ -113,12 +113,13 @@ type App struct {
 
 	// The switchboard an agent reaches this window through, and the optional loopback
 	// listener that puts it in front of a process that is not this one. Guarded by mcpMu.
-	agents    *agent.Registry
-	mcpMu     sync.Mutex
-	mcpServer *http.Server
-	mcpURL    string
-	mcpToken  string
-	mcpError  string
+	agents          *agent.Registry
+	mcpMu           sync.Mutex
+	mcpServer       *http.Server
+	mcpURL          string
+	mcpToken        string
+	mcpError        string
+	mcpErrorCommand string
 }
 
 func NewApp(apiService *api.ApiService, bookmarkStore *BookmarkStore, settings *settingsStore, kajaDir string, workspaceDir string) *App {

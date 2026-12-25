@@ -17,6 +17,11 @@ export class MCPInfo {
     "error": string;
 
     /**
+     * ErrorCommand is what to run in a terminal to see what Error is about.
+     */
+    "errorCommand": string;
+
+    /**
      * Intents is whether the system's App Intents reach the session, which keeps the
      * window attached with the switch off.
      */
@@ -42,6 +47,9 @@ export class MCPInfo {
         if (!("error" in $$source)) {
             this["error"] = "";
         }
+        if (!("errorCommand" in $$source)) {
+            this["errorCommand"] = "";
+        }
         if (!("intents" in $$source)) {
             this["intents"] = false;
         }
@@ -56,10 +64,10 @@ export class MCPInfo {
      * Creates a new MCPInfo instance from a string or object.
      */
     static createFrom($$source: any = {}): MCPInfo {
-        const $$createField5_0 = $$createType0;
+        const $$createField6_0 = $$createType0;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("configurationPaths" in $$parsedSource) {
-            $$parsedSource["configurationPaths"] = $$createField5_0($$parsedSource["configurationPaths"]);
+            $$parsedSource["configurationPaths"] = $$createField6_0($$parsedSource["configurationPaths"]);
         }
         return new MCPInfo($$parsedSource as Partial<MCPInfo>);
     }

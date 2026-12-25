@@ -19,9 +19,9 @@ describe("mcpStatus", () => {
   });
 
   test("a server that couldn't start says so wherever the switch is", () => {
-    const status = mcpStatus({ ...running, enabled: false, error: "Port 41521 is in use." });
+    const status = mcpStatus({ ...running, enabled: false, error: "Port 41521 is in use by another program. Quit it, then retry." });
     expect(status.state).toBe("error");
-    expect(status.note).toBe("Port 41521 is in use.");
+    expect(status.note).toBe("Port 41521 is in use by another program. Quit it, then retry.");
     expect(status.tone).toBe("destructive");
   });
 

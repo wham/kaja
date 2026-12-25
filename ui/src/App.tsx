@@ -358,6 +358,7 @@ export function App() {
           url: "",
           token: "",
           error: rpcErrorMessage(err),
+          errorCommand: "",
           intents: current?.intents ?? false,
           configurationPaths: current?.configurationPaths ?? {},
         }));

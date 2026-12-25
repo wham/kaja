@@ -154,6 +154,10 @@ func (r *Registry) ServeAppForm(w http.ResponseWriter, req *http.Request) {
 // taken only from the window on duty; one without it is taken as it always was.
 const StreamHeader = "X-Kaja-Stream"
 
+// ServerName is the Server header on the MCP endpoint, which is how a Kaja that finds
+// its port taken knows another Kaja took it.
+const ServerName = "Kaja"
+
 // ServeCatalog takes the services picture from the window. The body is the
 // catalog itself. A push from a window not on duty is answered with 409, so the
 // window knows the picture it holds is not the one the agent reads.
@@ -218,6 +222,7 @@ func (r *Registry) ServeProgress(w http.ResponseWriter, req *http.Request) {
 // attached with is unknown, which is what makes a session something a browser
 // offers rather than something this server hands out.
 func (r *Registry) ServeMCP(w http.ResponseWriter, req *http.Request) {
+	w.Header().Set("Server", ServerName)
 	// Ahead of the token, not after it: a token looked up first is a token a
 	// cross-origin page can probe, since a refusal that knows the answer reads
 	// differently from one that doesn't.
