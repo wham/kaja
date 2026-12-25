@@ -355,7 +355,7 @@ func TestAForwardedCallReportsItsExchange(t *testing.T) {
 			if want := "POST " + address + "/" + method; envelope["request"] != want {
 				t.Errorf("request = %#v, want %q", envelope["request"], want)
 			}
-			if headersOf(t, envelope, "requestHeaders")["Authorization"] != "Bearer ${TOKEN}" {
+			if headersOf(t, envelope, "requestHeaders")["authorization"] != "Bearer ${TOKEN}" {
 				t.Errorf("requestHeaders = %#v, want the reference the client sent", envelope["requestHeaders"])
 			}
 			if headersOf(t, envelope, "responseHeaders")["x-served-by"] != "upstream" {
