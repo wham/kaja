@@ -15,6 +15,7 @@ import {
   View,
   viewIdentity,
   visit,
+  withoutMissingScripts,
 } from "./views";
 import { buildApp } from "./appTypes";
 
@@ -194,5 +195,20 @@ describe("serializeViews", () => {
   it("uses live editor view state over stored view state", () => {
     const live = { cursorState: [{ position: { lineNumber: 5 } }] } as any;
     expect((serializeViews([draftView("draft-1", "s1")], () => live).views[0] as any).viewState).toBe(live);
+  });
+});
+
+describe("A restored view of a file that is gone", () => {
+  const scriptView = (id: string, path: string): View => ({ type: "script", id, seq: 1, script: { path, name: path, folder: "" }, buffer: {} as any });
+
+  it("is dropped once the workspace has listed its scripts", () => {
+    const views = [scriptView("a", "kept.ts"), scriptView("b", "gone.ts"), startView()];
+    const kept = withoutMissingScripts(views, new Set(["a", "b"]), [{ path: "kept.ts", name: "kept.ts", folder: "" }]);
+    expect(kept.map((v) => v.id)).toEqual(["a", views[2].id]);
+  });
+
+  it("leaves a view opened since the listing was asked for", () => {
+    const views = [scriptView("new", "new.ts"), startView()];
+    expect(withoutMissingScripts(views, new Set(), [])).toBe(views);
   });
 });
