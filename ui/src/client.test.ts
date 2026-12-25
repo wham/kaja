@@ -6,7 +6,7 @@ import { Kaja, KajaHost, MethodCall } from "./kaja";
 import { LogLevel } from "./server/api";
 import { classifyFailure } from "./callFailure";
 import { buildReflection } from "./protoReflection";
-import { UNSUPPORTED_CODE } from "./streaming";
+import { STOPPED_CODE, UNSUPPORTED_CODE } from "./streaming";
 
 // The client asks where the page is served from when it builds its transport, which
 // is the one thing about a browser these tests need to be in.
@@ -112,7 +112,7 @@ function client(host = new KajaHost()) {
     onLog: (_level: LogLevel, _message: string) => {},
   });
   const appRef = createAppRef(app as never);
-  return { methods: createClient(service, reflection, appRef, transport).methodsFor(kaja), calls };
+  return { methods: createClient(service, reflection, appRef, transport).methodsFor(kaja), calls, kaja };
 }
 
 const meta = () => sent[0].options.meta as Record<string, string>;
@@ -242,5 +242,33 @@ describe("what a server said about a call", () => {
     const headers = calls[calls.length - 1].responseHeaders ?? {};
     expect(headers["x-label"]).toBe("řada 1");
     expect(headers["grpc-status-details-bin"]).toContain("RATE_LIMITED");
+  });
+});
+
+describe("a stopped run", () => {
+  it("throws at the next call rather than making it, so a loop ends", async () => {
+    const { methods, calls, kaja } = client();
+    const stop = new AbortController();
+    kaja._internal.abortSignal = stop.signal;
+    await methods.ListForUser({});
+    stop.abort();
+    let thrown: unknown;
+    await methods.ListForUser({}).then(undefined, (error: unknown) => (thrown = error));
+    expect((thrown as Error).name).toBe("RunStoppedError");
+    expect(sent).toHaveLength(1);
+    expect(calls.filter((call) => call.error)).toHaveLength(0);
+  });
+
+  it("says the call in flight was stopped, not that the transport cancelled", async () => {
+    const { methods, calls, kaja } = client();
+    const stop = new AbortController();
+    kaja._internal.abortSignal = stop.signal;
+    refuse = Object.assign(new Error("aborted"), { code: "CANCELLED" });
+    const call = methods.ListForUser({}).start();
+    stop.abort();
+    expect(await call).toBeUndefined();
+    const failed = calls[calls.length - 1];
+    expect(failed.error.code).toBe(STOPPED_CODE);
+    expect(classifyFailure(failed.error).kind).toBe("TRANSPORT");
   });
 });

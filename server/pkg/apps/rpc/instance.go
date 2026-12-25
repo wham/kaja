@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"maps"
 
 	"github.com/wham/kaja/v2/pkg/apps"
 	"github.com/wham/kaja/v2/pkg/grpc"
@@ -40,7 +39,7 @@ func (in *instance) Invoke(ctx context.Context, call *apps.Call) (apps.Stream, e
 	return &forwarded{
 		stream:  stream,
 		request: "POST " + client.RequestURL(call.Method),
-		sent:    maps.Clone(call.Headers),
+		sent:    grpc.SentMetadata(call.Headers),
 	}, nil
 }
 

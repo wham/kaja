@@ -165,9 +165,15 @@ func (r *Resolver) Redact(reported map[string]string, sent map[string]string) ma
 	if len(reported) == 0 || len(r.hidden) == 0 {
 		return reported
 	}
+	// By lowercase name: an app reports a header under the name it travelled by, which
+	// for gRPC is not the one the client wrote.
+	written := make(map[string]string, len(sent))
+	for key, value := range sent {
+		written[strings.ToLower(key)] = value
+	}
 	redacted := make(map[string]string, len(reported))
 	for key, value := range reported {
-		if original, ok := sent[key]; ok && r.Expand(original) == value {
+		if original, ok := written[strings.ToLower(key)]; ok && r.Expand(original) == value {
 			redacted[key] = original
 			continue
 		}

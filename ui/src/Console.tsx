@@ -696,7 +696,8 @@ interface RunSelectProps {
 Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, compact, asking }: RunSelectProps) {
   const [open, setOpen] = useState(false);
   const summary = selectedGroup ? runSummary(selectedGroup, groups, now) : undefined;
-  const failed = summary?.failed;
+  // A phone's row is shared with the view tabs, so the count goes without its total.
+  const failed = compact ? summary?.failed?.replace(/ of \d+/, "") : summary?.failed;
   // When it ran is the menu's to say.
   const outcome = asking || compact ? undefined : summary?.outcome;
   const [word, number] = summary?.name.split(" ") ?? [];
@@ -715,7 +716,7 @@ Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, c
             summary?.waiting ? "border-amber-500/60" : "border-transparent",
             selectedGroup?.run.stale && "opacity-75",
           )}
-          aria-label={summary && [summary.name, summary.detail, failed].filter(Boolean).join(" ")}
+          aria-label={summary && [summary.name, summary.detail, summary.failed].filter(Boolean).join(" ")}
           title={summary && `${summary.name} · ${summary.time}`}
         >
           {/* The mark is not here: it is three times the width of the dot it

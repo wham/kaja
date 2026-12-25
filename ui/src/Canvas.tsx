@@ -35,7 +35,8 @@ import { InlineText, MarkdownText } from "./InlineText";
 import { callDurationMs } from "./kaja";
 import { parsePayload } from "./payloadText";
 import { isIPhone, methodTag } from "./phone";
-import { fieldDocs, methodDoc, ResolvedMethod } from "./methodDocs";
+import { appType } from "./appTypes";
+import { fieldDocs, methodDoc, methodSignature, ResolvedMethod } from "./methodDocs";
 import { addableFields, addField, callsLackingFields, fieldKind, fieldTakes, messageAt, opens, removeField } from "./requestFields";
 import { controlFor, numberKeyboard, RequestValue, requestValues, TextControl, ValueControl } from "./requestValues";
 import { CallPayloadBox, CallPayloadProps } from "./RunLog";
@@ -1170,7 +1171,9 @@ function Part({ part, context, sent, step }: { part: StepPart; context: Context;
       shown
     );
   if (part.role === "label") return name(label);
-  if (part.role === "name") {
+  const value = part.start === undefined ? undefined : context.values.get(part.start);
+  const control = value && controlFor(value, context.code);
+  if (part.role === "name" && !control) {
     const was = part.key !== undefined && sent !== undefined ? sentValue(sent, part.key) : undefined;
     // `{ owner }` writes its field's name nowhere else.
     const named = was !== undefined && part.property !== undefined;
@@ -1190,8 +1193,6 @@ function Part({ part, context, sent, step }: { part: StepPart; context: Context;
       </>
     );
   }
-  const value = part.start === undefined ? undefined : context.values.get(part.start);
-  const control = value && controlFor(value, context.code);
   if (!value || !control) {
     return (
       <span className={cn(TOKEN, "bg-muted text-foreground")} title={part.text}>
@@ -1272,6 +1273,7 @@ function FieldAbout({ path, resolved }: { path: string[]; resolved?: ResolvedMet
 }
 
 const CARD_X = "px-2 max-sm:px-4";
+const PROTO_APPS = new Set(["grpc", "twirp"]);
 // How much of a description is read at once, the rest being asked for.
 const LEAD_PARAGRAPHS = 2;
 
@@ -1280,11 +1282,14 @@ function About({ title, resolved }: { title: string; resolved: ResolvedMethod })
   const [whole, setWhole] = useState(false);
   const doc = useMemo(() => methodDoc(resolved), [resolved.app, resolved.service, method]);
   const shown = whole ? doc : doc.slice(0, LEAD_PARAGRAPHS);
+  // Only a proto has a declaration to quote: the other apps' type names are Kaja's own.
+  const signature = PROTO_APPS.has(appType(resolved.app.configuration)) && resolved.info ? methodSignature(resolved.info, method) : undefined;
   return (
     <>
       <div className={cn(CARD_X, "flex flex-col gap-1.5 pb-2 pt-1.5")} data-testid="method-about">
         <div className="break-words font-mono text-[13px] max-sm:text-[15px]">{title}</div>
         {method.http && <div className="break-all font-mono text-xs text-muted-foreground">{method.http}</div>}
+        {signature && <div className="break-all font-mono text-xs text-muted-foreground">{signature}</div>}
         {method.deprecated && <div className="text-xs text-muted-foreground">{DEPRECATION_NOTE}</div>}
         {shown.length > 0 && (
           <div className="break-words text-[13px] leading-[19px] text-foreground/85 max-sm:text-[15px] max-sm:leading-[21px]">

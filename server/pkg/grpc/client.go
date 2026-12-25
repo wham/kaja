@@ -3,6 +3,7 @@ package grpc
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -258,6 +259,52 @@ func ResponseMetadata(header, trailer metadata.MD) map[string]string {
 	return flattened
 }
 
+// transportHeader is a name grpc-go writes itself: one set on a call is dropped rather
+// than sent, so the server sees the transport's value or none.
+func transportHeader(name string) bool {
+	switch name {
+	case "content-type", "user-agent", "grpc-message-type", "grpc-encoding", "grpc-message", "grpc-status", "grpc-timeout", "grpc-status-details-bin", "te":
+		return true
+	}
+	return strings.HasPrefix(name, ":")
+}
+
+// SentMetadata is a call's headers as the server receives them: under the lowercase
+// names HTTP/2 carries, and without the ones the transport keeps for itself.
+func SentMetadata(headers map[string]string) map[string]string {
+	sent := make(map[string]string, len(headers))
+	for name, value := range headers {
+		name = strings.ToLower(name)
+		if !transportHeader(name) {
+			sent[name] = value
+		}
+	}
+	return sent
+}
+
+// outgoing is the metadata a call carries. A -bin name holds bytes, which a header
+// can only be written as base64, so its value is decoded here and encoded again by
+// the transport. One that is not base64 is sent as the bytes it was written with.
+func outgoing(headers map[string]string) metadata.MD {
+	md := metadata.MD{}
+	for name, value := range SentMetadata(headers) {
+		if strings.HasSuffix(name, "-bin") {
+			value = decodeBinary(value)
+		}
+		md.Set(name, value)
+	}
+	return md
+}
+
+func decodeBinary(value string) string {
+	for _, encoding := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
+		if decoded, err := encoding.DecodeString(value); err == nil {
+			return string(decoded)
+		}
+	}
+	return value
+}
+
 // ServerStream is a call whose responses arrive one message at a time. A unary
 // method is a stream of one — the frames on the wire are the same either way — so a
 // caller that forwards whatever arrives never has to know which kind it is holding.
@@ -280,7 +327,7 @@ func (c *Client) OpenServerStream(ctx context.Context, method string, request []
 	}
 
 	if len(headers) > 0 {
-		ctx = metadata.NewOutgoingContext(ctx, metadata.New(headers))
+		ctx = metadata.NewOutgoingContext(ctx, outgoing(headers))
 	}
 
 	stream, err := conn.NewStream(ctx, &grpc.StreamDesc{ServerStreams: true}, method)

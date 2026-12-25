@@ -572,7 +572,11 @@ function requestParts(node: Node, reading: Reading, prefix: string): StepPart[] 
 
 function valuePart(node: Node, reading: Reading): StepPart {
   const value = unwrap(node);
-  if (!isLiteral(value)) return { role: "name", text: short(text(value, reading)) };
+  if (!isLiteral(value)) {
+    // `Enum.MEMBER` is placed too, since the canvas offers it as a choice where the field is an enum.
+    const member = value.type === "MemberExpression" && !value.computed && value.object.type === "Identifier" && value.property.type === "Identifier";
+    return { role: "name", text: short(text(value, reading)), ...(member && { start: value.start!, end: value.end! }) };
+  }
   return { role: "value", text: literalText(value) ?? text(value, reading), start: value.start!, end: value.end! };
 }
 
