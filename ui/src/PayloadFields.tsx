@@ -130,7 +130,7 @@ function FieldRow({ field, onOpen, mono = false }: { field: Field; onOpen: () =>
 
   const body = (
     <div className="min-w-0 flex-1">
-      <div className={cn("truncate text-xs", copied ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground")}>{copied ? "Copied" : field.key}</div>
+      <div className={cn("truncate text-xs", copied ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>{copied ? "Copied" : field.key}</div>
       <div className={cn("wrap-anywhere", mono ? "font-mono text-xs" : "text-[15px]", long && !unfolded && "line-clamp-4")}>
         <Value value={value} />
       </div>

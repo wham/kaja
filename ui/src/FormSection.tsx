@@ -48,7 +48,7 @@ export function FormSection({ fields = [], lead = false, children }: FormSection
             const pending = hintPending(hint, context.known.has(key) ? context.parameters[key] : undefined);
             return (
               <div key={field} className="flex items-start gap-2 text-xs">
-                <span className={cn("shrink-0", pending ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
+                <span className={cn("shrink-0", pending ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
                   <span className="@min-[52rem]:hidden">↑</span>
                   <span className="hidden @min-[52rem]:inline">←</span>
                 </span>

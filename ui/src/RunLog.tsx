@@ -45,7 +45,7 @@ const BAR_WIDTH = 88;
 const DURATION_COLUMN_CLASS = "w-[9ch] shrink-0 truncate text-right font-mono text-xs tabular-nums text-muted-foreground";
 
 const payloadTabClass =
-  "cursor-pointer select-none whitespace-nowrap text-xs text-muted-foreground hover:text-foreground max-sm:flex max-sm:h-11 max-sm:items-center max-sm:text-[15px]";
+  "cursor-pointer select-none whitespace-nowrap rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring max-sm:flex max-sm:h-11 max-sm:items-center max-sm:text-[15px]";
 const payloadTabActiveClass = "font-medium text-foreground";
 // Same weight as the console header's utilities: no resting chrome.
 const utilityButtonClass = "h-6 w-6 rounded-md hover:bg-accent hover:text-foreground max-sm:h-9 max-sm:w-9";
@@ -511,7 +511,7 @@ function logLevelClass(level: LogLevel): string {
 
 function logLevelTextClass(level: LogLevel): string {
   if (level === LogLevel.LEVEL_ERROR) return "text-destructive";
-  if (level === LogLevel.LEVEL_WARN) return "text-amber-600 dark:text-amber-400";
+  if (level === LogLevel.LEVEL_WARN) return "text-amber-700 dark:text-amber-400";
   return "text-muted-foreground";
 }
 
@@ -587,7 +587,7 @@ const TailBar = function ({
       {state === "waiting" && (
         <>
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
-          <span className="text-amber-600 dark:text-amber-400">Waiting for an answer</span>
+          <span className="text-amber-700 dark:text-amber-400">Waiting for an answer</span>
         </>
       )}
       {state === "failed" && (
@@ -608,7 +608,7 @@ const TailBar = function ({
           <span className="text-muted-foreground">
             {calls === 1 ? "1 call" : `${calls} calls`} · {formatElapsed(elapsedMs)}
           </span>
-          {held > 0 && <span className="text-amber-600 dark:text-amber-400">{held === 1 ? "1 call held" : `${held} calls held`}</span>}
+          {held > 0 && <span className="text-amber-700 dark:text-amber-400">{held === 1 ? "1 call held" : `${held} calls held`}</span>}
         </>
       )}
       {(state === "running" || state === "counts") && rowsBelow > 0 && <span className="text-muted-foreground">{rowsBelow} more</span>}
@@ -641,7 +641,7 @@ const TailBar = function ({
         {onGoToQuestion && state === "waiting" && (
           <button
             type="button"
-            className="rounded-full border border-amber-500 px-2 py-0.5 text-xs text-amber-600 dark:text-amber-400"
+            className="rounded-full border border-amber-500 px-2 py-0.5 text-xs text-amber-700 dark:text-amber-400"
             onClick={onGoToQuestion}
           >
             Answer
@@ -1014,9 +1014,14 @@ const PayloadTabs = function ({ methodCall, activeTab, onTabChange }: PayloadTab
   const streamCount = isStreaming ? methodCall.streamOutputs!.length : 0;
 
   const tab = (id: ConsoleTab, label: string) => (
-    <span className={cn(payloadTabClass, activeTab === id && payloadTabActiveClass)} onClick={() => onTabChange(id)}>
+    <button
+      type="button"
+      aria-pressed={activeTab === id}
+      className={cn(payloadTabClass, activeTab === id && payloadTabActiveClass)}
+      onClick={() => onTabChange(id)}
+    >
       {label}
-    </span>
+    </button>
   );
 
   return (
@@ -1150,7 +1155,7 @@ const HeadersContent = function ({ methodCall }: HeadersContentProps) {
 };
 
 const statusToneClass: { [tone in StatusTone]: string } = {
-  success: "border-emerald-600/40 bg-emerald-500/10 text-emerald-600 dark:border-emerald-400/40 dark:text-emerald-400",
+  success: "border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/40 dark:text-emerald-400",
   redirect: "border-border bg-muted text-muted-foreground",
   error: "border-destructive bg-destructive/10 text-destructive",
 };

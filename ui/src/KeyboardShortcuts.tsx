@@ -405,7 +405,7 @@ function ShortcutRow({
                 "inline-flex justify-center rounded-md border px-1.5 py-0.5 font-mono text-xs",
                 recording.flashing
                   ? "border-destructive/40 bg-destructive/10 text-destructive"
-                  : "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+                  : "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
               )}
               // A minimum, so the chip does not grow as the modifiers arrive.
               style={{ minWidth: 52 }}
@@ -461,8 +461,8 @@ function ShortcutRow({
       {caption !== undefined && <span className={cn("text-xs", recording?.refusal ? "text-destructive" : "text-muted-foreground")}>{caption}</span>}
       {caption === undefined && takeover && (
         <div ref={notice} className="flex items-center gap-2">
-          <CircleAlert size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
-          <span className="min-w-0 truncate text-xs text-amber-600 dark:text-amber-400">
+          <CircleAlert size={14} className="shrink-0 text-amber-700 dark:text-amber-400" />
+          <span className="min-w-0 truncate text-xs text-amber-700 dark:text-amber-400">
             Taken from {joinLabels(takeover.from)}, which now {takeover.from.length === 1 ? "has" : "have"} no shortcut.
           </span>
           <button type="button" className="shrink-0 text-xs font-medium text-foreground hover:underline" onClick={onUndoTakeover}>

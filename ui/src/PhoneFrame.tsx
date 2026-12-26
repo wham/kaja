@@ -251,6 +251,7 @@ export function PhoneFrame({
         {drawer}
       </nav>
       <div
+        role="main"
         inert={drawerOpen}
         className={cn("absolute inset-0 flex flex-col overflow-hidden bg-background shadow-[0_0_24px_rgba(0,0,0,0.25)]", slide)}
         style={{

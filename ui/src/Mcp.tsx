@@ -115,7 +115,7 @@ export function Mcp({ info, control, active }: { info?: McpConnection; control: 
         onClick={() => copy(target, text)}
         className={cn(
           "-mr-2 flex size-11 shrink-0 items-center justify-center rounded-full active:bg-accent",
-          copied === target ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground",
+          copied === target ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground",
         )}
       >
         {copied === target ? <Check size={18} /> : <Copy size={18} />}
@@ -128,7 +128,7 @@ export function Mcp({ info, control, active }: { info?: McpConnection; control: 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-[16px] font-medium">
                 <span className={cn("size-[7px] shrink-0 rounded-full", mcpDotClass(status.state) ?? "bg-muted-foreground/40")} />
-                <span className={cn(status.tone === "emerald" && "text-emerald-600 dark:text-emerald-400")}>{status.headline}</span>
+                <span className={cn(status.tone === "emerald" && "text-emerald-700 dark:text-emerald-400")}>{status.headline}</span>
               </div>
               {status.note && (
                 <div className={cn("text-[13px] break-words", status.tone === "destructive" ? "text-destructive" : "text-muted-foreground")}>{status.note}</div>
@@ -245,7 +245,7 @@ export function Mcp({ info, control, active }: { info?: McpConnection; control: 
           <Switch checked={control.enabled} onCheckedChange={(checked) => control.setEnabled(checked === true)} aria-label="Enable MCP server" />
           {/* Held even when the glow has taken the dot's job, so the headline never steps sideways. */}
           <span className={cn("size-[7px] shrink-0 rounded-full", mcpDotClass(status.state) ?? "bg-transparent")} />
-          <span className={cn("shrink-0 text-xs font-semibold", status.tone === "emerald" ? "text-emerald-600 dark:text-emerald-400" : "text-foreground")}>
+          <span className={cn("shrink-0 text-xs font-semibold", status.tone === "emerald" ? "text-emerald-700 dark:text-emerald-400" : "text-foreground")}>
             {status.headline}
           </span>
           {status.note && (
@@ -379,7 +379,7 @@ function Field({
           tooltip="native"
           icon={copied ? Check : Copy}
           aria-label={copied ? `Copied the ${copyLabel}` : `Copy the ${copyLabel}`}
-          className={cn("h-5 w-5 [&_svg]:size-3", copied && "text-emerald-600 dark:text-emerald-400")}
+          className={cn("h-5 w-5 [&_svg]:size-3", copied && "text-emerald-700 dark:text-emerald-400")}
           onClick={onCopy}
         />
       )}

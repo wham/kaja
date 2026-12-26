@@ -769,6 +769,7 @@ export function Editor({
         // scrolling is the cost of that; horizontal scrolling would be worse, so a line
         // too long to fit wraps instead.
         EditorView.lineWrapping,
+        EditorView.contentAttributes.of({ "aria-label": "Script" }),
         javascript({ typescript: true }),
         codeTheme,
         codeHighlighting,

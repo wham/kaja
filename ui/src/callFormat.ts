@@ -82,7 +82,7 @@ export function statusClass(status: RunStatus): string {
   return {
     pending: "text-muted-foreground",
     streaming: "text-primary",
-    success: "text-emerald-600 dark:text-emerald-400",
+    success: "text-emerald-700 dark:text-emerald-400",
     error: "text-destructive",
   }[status];
 }

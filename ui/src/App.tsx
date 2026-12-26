@@ -23,6 +23,8 @@ import { beenTo, EMPTY_HISTORY, follow, forget, History, isNavigation, leave, Pl
 import { HistoryButtons } from "./HistoryButtons";
 import { Console, RunPresentation } from "./Console";
 import { newRunId, Run } from "./runs";
+import { announce, runAnnouncement } from "./announce";
+import { Announcer } from "./Announcer";
 import { consoles } from "./consoles";
 import { dropStoredFile, flushDeferredSaves, loadRuns, renameStoredFile, saveRunsLater } from "./runStore";
 import { Definition } from "./Definition";
@@ -2381,12 +2383,22 @@ export function App() {
    * where the settle check looks, so a record taken off it without a duration is a run
    * nothing can settle — and one without a duration reads as still running.
    */
-  const endRuns = useCallback((over: LiveRun[], now: number) => {
+  const endRuns = useCallback((over: LiveRun[], now: number, stopped = false) => {
     if (over.length === 0) return;
     for (const { run, kaja } of over) {
       kaja._endStepping();
       if (!run.fileId) continue;
       if (!consoles.settleRun(run.fileId, run.id, now - run.startedAt, now)) continue;
+      const group = consoles.file(run.fileId).group(run.id);
+      announce(
+        runAnnouncement({
+          title: run.title,
+          stopped,
+          scriptFailed: group?.scriptFailed ?? false,
+          calls: group?.calls.length ?? 0,
+          failures: group?.tally.failures ?? 0,
+        }),
+      );
       // Walking every item the file holds is work for the idle time after a run, not
       // for the frame it ends on.
       saveRunsLater(run.fileId);
@@ -2432,7 +2444,7 @@ export function App() {
         if (ids.has(pending.runId)) onCancelAsk(blockId);
       }
       for (const live of stopping) live.controller.abort();
-      endRuns(stopping, Date.now());
+      endRuns(stopping, Date.now(), true);
     },
     [onCancelAsk, endRuns],
   );
@@ -3399,10 +3411,11 @@ export function App() {
                 {sidebar}
               </div>
             )}
-            <Splitter orientation="vertical" quiet onResize={onSidebarResize} hitAreaSize={sidebarCollapsed ? 12 : undefined} />
+            <Splitter orientation="vertical" label="Resize the sidebar" quiet onResize={onSidebarResize} hitAreaSize={sidebarCollapsed ? 12 : undefined} />
             {/* The work area is a sheet laid on the frame: rounded where it meets the
                 sidebar, and set apart from it by tone alone. */}
             <div
+              role="main"
               className={cn("overflow-hidden bg-background", !sidebarCollapsed && "rounded-l-[10px]")}
               style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: mainMinWidth, minHeight: 0 }}
             >
@@ -3706,6 +3719,7 @@ export function App() {
           onClose={() => setRunPrompt(null)}
         />
       )}
+      <Announcer />
       {/* A floating surface, so it is opaque: at 10% the destructive tint let the
           console header read straight through the message it was covering. */}
       {fileError && (

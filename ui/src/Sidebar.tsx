@@ -764,7 +764,7 @@ export function AppCompileMarker({ app, size = 12 }: { app: App; size?: number }
       <span
         role="img"
         aria-label={`${app.configuration.name}: ${label}`}
-        className={cn("ml-1 inline-flex shrink-0 items-center", failed ? "text-destructive" : "text-amber-600 dark:text-amber-400")}
+        className={cn("ml-1 inline-flex shrink-0 items-center", failed ? "text-destructive" : "text-amber-700 dark:text-amber-400")}
       >
         {failed ? <CircleX size={size} /> : <TriangleAlert size={size} />}
       </span>
@@ -792,7 +792,7 @@ export function AppVariableMarker({
       type="button"
       title={label}
       aria-label={`${appName}: ${label}. Show variables`}
-      className="ml-1 inline-flex shrink-0 items-center text-amber-600 dark:text-amber-400"
+      className="ml-1 inline-flex shrink-0 items-center text-amber-700 dark:text-amber-400"
       onClick={(e: React.MouseEvent) => {
         e.stopPropagation();
         onReveal(missing[0].name);

@@ -589,7 +589,7 @@ export function Variables({
           {undefinedReferences.map((name) => (
             <PhoneRow
               key={name}
-              icon={<CircleAlert size={16} className="text-amber-600 dark:text-amber-400" />}
+              icon={<CircleAlert size={16} className="text-amber-700 dark:text-amber-400" />}
               title={"${" + name + "}"}
               mono
               subtitle={<span className="truncate">Used by {[...new Set(uses.get(name)?.map((use) => use.app))].join(", ")}</span>}
@@ -904,7 +904,7 @@ function VariableRowEditor({
                   <span
                     className={cn(
                       "pointer-events-none shrink-0 pr-2.5 text-xs",
-                      status.source === VariableSource.UNSET ? "text-amber-600 dark:text-amber-400" : "text-emerald-600 dark:text-emerald-400",
+                      status.source === VariableSource.UNSET ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400",
                     )}
                   >
                     {status.source === VariableSource.UNSET ? "not set" : "resolved"}
@@ -1150,8 +1150,8 @@ function SignInRow({
       ) : (
         <ValueField alone warn error={false} clickable={canSignIn} onClick={canSignIn ? onSignIn : undefined}>
           <span className="flex min-w-0 flex-1 items-center gap-2 px-2.5">
-            <CircleAlert size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
-            <span className="truncate text-xs text-amber-600 dark:text-amber-400">
+            <CircleAlert size={14} className="shrink-0 text-amber-700 dark:text-amber-400" />
+            <span className="truncate text-xs text-amber-700 dark:text-amber-400">
               Not signed in to {host} {storedWhere()}
             </span>
             {canSignIn && (
@@ -1265,8 +1265,8 @@ function StoredValueCell({ storedEnv, source, held, storeAvailable }: { storedEn
   if (!held) {
     return (
       <span className="flex min-w-0 flex-1 items-center gap-2 px-2.5">
-        <CircleAlert size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
-        <span className="truncate text-xs text-amber-600 dark:text-amber-400">Not set</span>
+        <CircleAlert size={14} className="shrink-0 text-amber-700 dark:text-amber-400" />
+        <span className="truncate text-xs text-amber-700 dark:text-amber-400">Not set</span>
         {storeAvailable && action}
       </span>
     );
@@ -1364,7 +1364,7 @@ function VariableRowStatic({ row, status, usedBy }: { row: VariableRow; status?:
         {kind === "value" ? (
           <span className="font-mono">{row.value}</span>
         ) : source === VariableSource.UNSET ? (
-          <span className="text-amber-600 dark:text-amber-400">
+          <span className="text-amber-700 dark:text-amber-400">
             <code>{envName}</code> not set
           </span>
         ) : source === VariableSource.KEYCHAIN ? (

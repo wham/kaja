@@ -140,7 +140,7 @@ function sentence(text: string): string {
 
 export function SignedInPill() {
   return (
-    <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 py-px pl-1.5 pr-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+    <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 py-px pl-1.5 pr-2 text-xs font-medium text-emerald-700 dark:text-emerald-400">
       <Check size={12} strokeWidth={2.5} />
       Signed in
     </span>

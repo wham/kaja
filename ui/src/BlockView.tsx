@@ -210,7 +210,7 @@ BlockView.Perf = function ({ block, onOpenStats }: { block: PerfBlock; onOpenSta
     {
       label: "error rate",
       value: formatErrorRate(block.errorRate, block.failures),
-      className: block.failures > 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400",
+      className: block.failures > 0 ? "text-destructive" : "text-emerald-700 dark:text-emerald-400",
     },
     { label: "mean rps", value: formatRps(block.meanRps) },
     { label: "p50", value: formatMs(block.p50) },
@@ -752,7 +752,7 @@ BlockView.Ask = function ({ id, block, onAnswer, onCancelAsk }: AskProps) {
 
   return (
     <div className="flex flex-col gap-2 rounded-md bg-amber-500/10 px-3 py-2.5">
-      <div className="whitespace-pre-wrap break-words text-amber-600 dark:text-amber-400">{block.question}</div>
+      <div className="whitespace-pre-wrap break-words text-amber-700 dark:text-amber-400">{block.question}</div>
       {isSelect(block.answerType) ? (
         <BlockView.AskChoices
           choices={block.choices ?? []}
@@ -861,7 +861,7 @@ BlockView.Approve = function ({ id, block, onDecide, onFullScreen }: ApproveProp
 
   return (
     <div data-testid="canvas-approve" className={cn("flex max-w-[620px] flex-col gap-2 rounded-md px-3 py-2.5", waiting ? "bg-amber-500/10" : "bg-card")}>
-      <div className={cn("flex items-center gap-2", waiting ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
+      <div className={cn("flex items-center gap-2", waiting ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
         <ShieldQuestionMark size={14} className="shrink-0" />
         <span className="min-w-0 truncate">{waiting ? `${block.method} is about to run` : block.method}</span>
         <span className="ml-auto flex shrink-0 items-center gap-1.5 tabular-nums">
@@ -1339,7 +1339,7 @@ BlockView.AskChoices = function ({ choices, other, many, onAnswer, onCancel }: A
         <div className="flex min-h-7 flex-wrap items-center gap-3 text-muted-foreground" data-testid="canvas-ask-set">
           {collecting ? (
             <>
-              <span className="text-amber-600 dark:text-amber-400">{picked.size + typed.length} picked</span>
+              <span className="text-amber-700 dark:text-amber-400">{picked.size + typed.length} picked</span>
               {!phone && <span>⏎ answer · esc clear</span>}
               <span className="flex-1" />
               <Button

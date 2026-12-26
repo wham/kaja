@@ -197,6 +197,7 @@ export function JsonViewer({ rawText, marks = NO_MARKS, onToggleMark, payload, f
             domEventHandlers: { click: (view, line, event) => (event as MouseEvent).altKey && foldInside(view, line) },
           }),
           EditorView.lineWrapping,
+          EditorView.contentAttributes.of({ "aria-label": "Payload" }),
           hangingIndent,
           // Ahead of the shared theme, which it overrides.
           viewerTheme,

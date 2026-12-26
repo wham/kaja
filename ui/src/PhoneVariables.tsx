@@ -78,7 +78,7 @@ export function UnsetMark({ children }: { children: ReactNode }) {
   return (
     <>
       <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-amber-500" />
-      <span className="truncate text-amber-600 dark:text-amber-400">{children}</span>
+      <span className="truncate text-amber-700 dark:text-amber-400">{children}</span>
     </>
   );
 }

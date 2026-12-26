@@ -94,7 +94,7 @@ export const SidebarFoot = memo(function SidebarFoot({
               Settings
             </button>
           </PopoverTrigger>
-          <PopoverContent align="start" side="top" sideOffset={8} className="w-[256px] rounded-xl p-1.5 shadow-xl">
+          <PopoverContent aria-label="Settings" align="start" side="top" sideOffset={8} className="w-[256px] rounded-xl p-1.5 shadow-xl">
             <div className={label}>Theme</div>
             <SegmentedControl aria-label="Theme" className="flex w-full">
               {(["day", "night"] as const).map((mode) => (

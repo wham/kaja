@@ -600,7 +600,7 @@ function DocumentSummary({ document, readAt, onRefresh }: { document: OpenApiDoc
   return (
     <div className="flex flex-col gap-2">
       <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-        <CircleCheck size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <CircleCheck size={15} className="shrink-0 text-emerald-700 dark:text-emerald-400" />
         <span className="min-w-0 truncate max-sm:whitespace-normal">
           <span className="text-foreground">{document.title || "Untitled API"}</span>
           {document.version && ` v${document.version}`}
@@ -655,7 +655,7 @@ function ProblemBanner({ problem, parameters, variables, readOnly, onUploadInste
     return (
       <div className="rounded-md border border-amber-500/40 bg-amber-500/10">
         <div className="flex items-start gap-2 px-3 py-2">
-          <div className="pt-0.5 text-amber-600 dark:text-amber-400">
+          <div className="pt-0.5 text-amber-700 dark:text-amber-400">
             <Lock size={15} />
           </div>
           <div className="flex flex-col gap-0.5">
@@ -698,7 +698,7 @@ function ProblemBanner({ problem, parameters, variables, readOnly, onUploadInste
         warning ? "border-amber-500/40 bg-amber-500/10" : "border-destructive/40 bg-destructive/10",
       )}
     >
-      <div className={cn("pt-0.5", warning ? "text-amber-600 dark:text-amber-400" : "text-destructive")}>
+      <div className={cn("pt-0.5", warning ? "text-amber-700 dark:text-amber-400" : "text-destructive")}>
         <Icon size={15} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">

@@ -146,6 +146,7 @@ export function Finder({ recent, elsewhere, open, onOpenChange, highlightPreviou
       </PopoverTrigger>
       <PopoverContent
         id="finder"
+        aria-label="Go to a file or call"
         align="start"
         sideOffset={2}
         // Movement makes fast repeated ⌘P feel unstable, so it only fades.
@@ -162,12 +163,16 @@ export function Finder({ recent, elsewhere, open, onOpenChange, highlightPreviou
             }}
             onKeyDown={onKeyDown}
             placeholder="Go to a file or call…"
+            role="combobox"
+            aria-expanded
+            aria-controls="finder-list"
+            aria-autocomplete="list"
             aria-label="Go to a file or call"
             aria-activedescendant={rows.length > 0 ? `finder-row-${highlight}` : undefined}
             className="min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
           />
         </div>
-        <div ref={listRef} role="listbox" aria-label="Files" className="min-h-0 flex-1 overflow-y-auto" style={{ maxHeight: LIST_MAX_HEIGHT }}>
+        <div ref={listRef} id="finder-list" role="listbox" aria-label="Files" className="min-h-0 flex-1 overflow-y-auto" style={{ maxHeight: LIST_MAX_HEIGHT }}>
           {rows.length === 0 && <div className="px-3 py-3 text-sm text-muted-foreground">Nothing matches “{query}”.</div>}
           {recentRows.length > 0 && <GroupHeader>Recent</GroupHeader>}
           {recentRows.map((destination, index) => (

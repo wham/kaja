@@ -477,7 +477,7 @@ function ServerSummary({ server, onRefresh }: { server: GrpcServer; onRefresh: (
   return (
     <div className="flex flex-col gap-2">
       <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-        <CircleCheck size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+        <CircleCheck size={15} className="shrink-0 text-emerald-700 dark:text-emerald-400" />
         <span className="min-w-0 truncate text-foreground">
           {pluralCount(server.services.length, "service")} · {pluralCount(server.methodCount, "method")}
         </span>
@@ -540,7 +540,7 @@ function ProblemBanner({ problem, mode, readOnly, onRetry, onSwitchMode }: Probl
         warning ? "border-amber-500/40 bg-amber-500/10" : "border-destructive/40 bg-destructive/10",
       )}
     >
-      <div className={cn("pt-0.5", warning ? "text-amber-600 dark:text-amber-400" : "text-destructive")}>
+      <div className={cn("pt-0.5", warning ? "text-amber-700 dark:text-amber-400" : "text-destructive")}>
         <Icon size={15} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -687,7 +687,7 @@ function CertificatesSection({ open, onOpenChange, parameters, onParameterChange
             />
             <span className="flex flex-col gap-0.5">
               <span className="text-sm text-foreground">Accept any certificate this server presents</span>
-              <span className={cn("text-xs", skipping ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
+              <span className={cn("text-xs", skipping ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
                 For a development server with a self-signed certificate. Nothing verifies who you are talking to.
               </span>
             </span>
