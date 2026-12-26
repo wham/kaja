@@ -1,0 +1,4 @@
+{
+  "prompt": "Teach me the Swagger Petstore API with Kaja. Its OpenAPI document is at https://petstore3.swagger.io/api/v3/openapi.json",
+  "choose": ["Send no credentials"]
+}
