@@ -13,6 +13,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -30,8 +31,16 @@ import (
 // mcpPort is the fixed loopback port the MCP server binds to. Fixed rather than
 // OS-assigned so the connection command shown to the user stays valid across restarts.
 // It sits next to kaja's web port (41520) in the registered range, so the OS won't
-// hand it out as an ephemeral port.
-const mcpPort = 41521
+// hand it out as an ephemeral port. KAJA_MCP_PORT moves it for a second Kaja started
+// beside the person's own, which is how scripts/eval runs one.
+var mcpPort = mcpPortFrom(os.Getenv("KAJA_MCP_PORT"))
+
+func mcpPortFrom(value string) int {
+	if port, err := strconv.Atoi(value); err == nil && port > 0 && port < 65536 {
+		return port
+	}
+	return 41521
+}
 
 // MCPInfo is reported to the UI so it can show and control the MCP server and attach
 // its window to the session that server reaches. Error is set when the server couldn't

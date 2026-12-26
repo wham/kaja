@@ -4,6 +4,7 @@ An API client: a Go backend, a React UI, and a desktop and iOS build of the same
 
 ```
 desktop/          Desktop and iOS app
+evals/            Whether an agent can teach an API with Kaja, run by scripts/eval
 protoc-gen-kaja/  Protoc plugin for TypeScript codegen (own go.mod)
 server/           Backend, serves the web and is embedded in the desktop
 ui/               Frontend
@@ -140,6 +141,7 @@ The desktop's page is served from `wails://` and a kaja may be served over plain
 - iOS moves the app's container on update, so the default workspace is recorded as no path. It also reclaims listening sockets while suspended, so the MCP listener binds again.
 - Pass iOS signing variables on the command line: a var given to a Task task doesn't reach the tasks it calls.
 - An App Intent is an MCP tool call (`intents_ios.go`); add the tool, not a second dispatcher.
+- **An eval run is its own Kaja**: the tree's build under a home folder, a bundle id and an MCP port (`KAJA_MCP_PORT`) of its own, so the person's Kaja is never touched. Its user is an XCUITest (`desktop/uitests`), whose runner is sandboxed and reaches the harness only over loopback. The checks read what the MCP proxy recorded, never the agent's own transcript.
 - `scripts/demo` and `scripts/demo-ios` take the App Store screenshots, the README's included. Don't photograph them by hand.
 
 ## Demo workspace

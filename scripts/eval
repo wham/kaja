@@ -1,0 +1,33 @@
+#!/bin/bash
+# Asks an agent to teach an API with Kaja and grades what it did, against the desktop
+# app built from this tree.
+#
+#   scripts/eval [CASE...] [--runs N] [--model MODEL] [--minutes N] [--judge] [--no-build]
+#
+# A case is a file in evals/cases; with none named, all of them run. Each run starts
+# its own Kaja under a home folder of its own and on a port of its own, so the Kaja
+# you use is not touched. It does take the screen: the window has to be in front to
+# be clicked and photographed, so leave the Mac alone while it runs.
+#
+# The agent is Claude Code (`claude -p`), and every run is paid for by whoever is
+# signed in to it. Results land in evals/runs/<time>/index.html.
+set -e
+
+source "$(dirname "$0")/common"
+cd "$(dirname "$0")/.."
+
+BUILD=true
+ARGS=()
+for arg in "$@"; do
+    if [ "$arg" = "--no-build" ]; then BUILD=false; else ARGS+=("$arg"); fi
+done
+
+for tool in bun claude xcodebuild; do
+    command -v "$tool" > /dev/null || { echo "error: $tool is not installed" >&2; exit 1; }
+done
+
+if $BUILD; then
+    scripts/desktop-build > /dev/null
+fi
+
+exec bun evals/run.ts "${ARGS[@]}"
