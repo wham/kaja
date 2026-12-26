@@ -579,8 +579,8 @@ const TailBar = function ({
       data-testid="console-tail"
       className={cn(
         "flex h-[26px] shrink-0 items-center gap-2 border-t px-3 font-mono text-xs max-sm:h-11 max-sm:text-[13px]",
-        state === "waiting" && "border-l-2 border-l-amber-500 border-t-border bg-amber-500/10",
-        state === "failed" && "border-l-2 border-l-destructive border-t-border bg-destructive/10",
+        state === "waiting" && "border-t-border bg-amber-500/10",
+        state === "failed" && "border-t-border bg-destructive/10",
         (state === "running" || state === "counts") && "border-t-border",
       )}
     >
@@ -656,7 +656,7 @@ const TailBar = function ({
 function ScriptErrorPane({ message }: { message: string }) {
   return (
     <div data-testid="console-script-error" className="min-h-0 flex-1 overflow-y-auto font-mono text-xs">
-      <div className="whitespace-pre-wrap break-words border-l-2 border-destructive bg-destructive/10 px-3 py-2.5 text-destructive">{message}</div>
+      <div className="whitespace-pre-wrap break-words bg-destructive/10 px-3 py-2.5 text-destructive">{message}</div>
     </div>
   );
 }
@@ -1182,7 +1182,7 @@ const HeaderGroupBar = function ({ label, headers, status, durationMs, size, pen
 
   return (
     <div className={cn("mb-1.5 flex items-center gap-2.5", className)} style={{ gridColumn: "1/-1" }}>
-      <span className="shrink-0 text-[11px] uppercase tracking-[0.07em] text-muted-foreground">{label}</span>
+      <span className="shrink-0 text-[11px] text-muted-foreground">{label}</span>
       {status && (
         <span className={cn("flex h-5 min-w-0 items-center gap-1.5 rounded-md border px-1.5 text-[11px]", statusToneClass[status.tone])}>
           <span className="font-medium">{status.code}</span>

@@ -252,7 +252,7 @@ BlockView.Text = function ({ block, fullScreen }: { block: TextBlock; fullScreen
 BlockView.Code = function ({ block }: { block: CodeBlock }) {
   return (
     <div className="overflow-hidden rounded-md border border-border bg-card">
-      {block.language && <div className="border-b border-border px-2.5 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">{block.language}</div>}
+      {block.language && <div className="border-b border-border px-2.5 py-1 text-[11px] text-muted-foreground">{block.language}</div>}
       <pre className="overflow-x-auto px-2.5 py-2 leading-relaxed text-foreground">{block.code}</pre>
     </div>
   );
@@ -498,7 +498,7 @@ BlockView.Table = function ({ id, block, view, onView, onPull, onCells, onRun }:
                   <th
                     key={index}
                     className={cn(
-                      "h-7 whitespace-nowrap border-b border-border px-3 text-left font-medium uppercase text-muted-foreground",
+                      "h-7 whitespace-nowrap border-b border-border px-3 text-left font-medium text-muted-foreground",
                       numeric[index] && "text-right",
                     )}
                   >
@@ -751,7 +751,7 @@ BlockView.Ask = function ({ id, block, onAnswer, onCancelAsk }: AskProps) {
   if (!waiting) return <BlockView.AskSettled block={block} />;
 
   return (
-    <div className="flex flex-col gap-2 rounded-r-md border-l-2 border-amber-500 bg-amber-500/10 py-2.5 pl-3 pr-3">
+    <div className="flex flex-col gap-2 rounded-md bg-amber-500/10 px-3 py-2.5">
       <div className="whitespace-pre-wrap break-words text-amber-600 dark:text-amber-400">{block.question}</div>
       {isSelect(block.answerType) ? (
         <BlockView.AskChoices
@@ -860,13 +860,7 @@ BlockView.Approve = function ({ id, block, onDecide, onFullScreen }: ApproveProp
   }, [waiting, scopeOpen, id, onDecide]);
 
   return (
-    <div
-      data-testid="canvas-approve"
-      className={cn(
-        "flex max-w-[620px] flex-col gap-2 rounded-r-md border-l-2 py-2.5 pl-3 pr-3",
-        waiting ? "border-amber-500 bg-amber-500/10" : "border-border bg-card",
-      )}
-    >
+    <div data-testid="canvas-approve" className={cn("flex max-w-[620px] flex-col gap-2 rounded-md px-3 py-2.5", waiting ? "bg-amber-500/10" : "bg-card")}>
       <div className={cn("flex items-center gap-2", waiting ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
         <ShieldQuestionMark size={14} className="shrink-0" />
         <span className="min-w-0 truncate">{waiting ? `${block.method} is about to run` : block.method}</span>

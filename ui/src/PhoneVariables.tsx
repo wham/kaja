@@ -15,7 +15,7 @@ export const KIND_ICON: Record<VariableKind, LucideIcon> = {
 export function PhoneGroup({ heading, footer, children }: { heading?: ReactNode; footer?: ReactNode; children: ReactNode }) {
   return (
     <section className="flex shrink-0 flex-col pb-6">
-      {heading && <h2 className="px-4 pb-1.5 text-xs uppercase tracking-wide text-muted-foreground">{heading}</h2>}
+      {heading && <h2 className="px-4 pb-1.5 text-xs text-muted-foreground">{heading}</h2>}
       <div className="overflow-hidden rounded-xl border border-border bg-card dark:border-transparent">{children}</div>
       {footer && <p className="px-4 pt-1.5 text-xs text-muted-foreground">{footer}</p>}
     </section>
@@ -155,7 +155,7 @@ export function PhoneVariableDetail({
       </PhoneGroup>
 
       <section className="flex shrink-0 flex-col pb-6">
-        <h2 className="px-4 pb-1.5 text-xs uppercase tracking-wide text-muted-foreground">Source</h2>
+        <h2 className="px-4 pb-1.5 text-xs text-muted-foreground">Source</h2>
         <SegmentedControl aria-label="Where the value comes from" className="flex w-full rounded-lg p-0.5">
           {sources.map((source) => (
             <SegmentedControl.Button

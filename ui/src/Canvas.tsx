@@ -1198,11 +1198,12 @@ function Part({ part, context, sent, step }: { part: StepPart; context: Context;
     const was = part.key !== undefined && sent !== undefined ? sentValue(sent, part.key) : undefined;
     // `{ owner }` writes its field's name nowhere else.
     const named = was !== undefined && part.property !== undefined;
+    // Inside the name's own menu button it can't be a second button.
+    const Token = removable && !named ? "span" : "button";
     const token = (
-      <button
-        type="button"
+      <Token
+        {...(Token === "button" && { type: "button", "aria-label": `${part.text}, show in code` })}
         onClick={() => context.onShowCode(part.start ?? step.from)}
-        aria-label={`${part.text}, show in code`}
         className={cn(
           TOKEN,
           "border border-border px-[5px] outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring",
@@ -1212,7 +1213,7 @@ function Part({ part, context, sent, step }: { part: StepPart; context: Context;
       >
         <span className="truncate">{was === undefined ? part.text : was === "" ? "empty" : was}</span>
         <Code aria-hidden className="ml-1 hidden size-3.5 shrink-0 opacity-60 max-sm:block" />
-      </button>
+      </Token>
     );
     if (!named) return name(token);
     return (

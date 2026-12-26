@@ -170,7 +170,7 @@ function Row({ className, children, ...props }: React.ButtonHTMLAttributes<HTMLB
 }
 
 function SectionHeader({ children }: { children: React.ReactNode }) {
-  return <div className="px-4 pb-1 pt-1 text-xs uppercase tracking-[0.06em] text-muted-foreground">{children}</div>;
+  return <div className="px-4 pb-1 pt-1 text-xs text-muted-foreground">{children}</div>;
 }
 
 function Matched({ text, query }: { text: string; query: string }) {
