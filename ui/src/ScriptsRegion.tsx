@@ -22,6 +22,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuCursorAnchor, DropdownMe
 import { PLAIN_TEXT } from "./components/input";
 import { Spinner } from "./components/spinner";
 import { SimpleTooltip } from "./components/tooltip";
+import { useTreeKeys } from "./components/tree-view";
 import { Script } from "./apps";
 import { SidebarBlankslate } from "./SidebarBlankslate";
 import { agentLabel, BROWSING_NOTE, isAgentDraft, isUntouched, recentDrafts, shortAge, Draft, VISIBLE_DRAFTS } from "./drafts";
@@ -86,7 +87,8 @@ const RENAME_CLICK_MS = 450;
 // without letting go.
 const SPRING_MS = 600;
 
-const ROW = "group flex h-7 cursor-pointer select-none items-center gap-1.5 rounded-md pr-2 text-sm outline-none focus-visible:bg-accent/40";
+const ROW =
+  "group flex h-7 cursor-pointer select-none items-center gap-1.5 rounded-md pr-2 text-sm outline-none focus-visible:bg-accent/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 // What a row under a drag looks like.
 const DROPPING = "bg-accent/60 text-accent-foreground ring-1 ring-inset ring-ring";
 const DRAG_TYPE = "application/x-kaja-script";
@@ -138,6 +140,8 @@ export interface ScriptsRegionProps {
 }
 
 export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionProps) {
+  const draftKeys = useTreeKeys();
+  const fileKeys = useTreeKeys();
   const { scripts, folders, drafts, canWrite } = props;
   const [openFolders, setOpenFolders] = usePersistedState<string[]>("openScriptFolders", []);
   const [showAllDrafts, setShowAllDrafts] = useState(false);
@@ -569,7 +573,7 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
                   <RowAction icon={Trash2} label="Discard all unsaved" onClick={props.onDiscardAllDrafts} />
                 </span>
               </div>
-              <ul role="tree" aria-label="Unsaved" className="select-none">
+              <ul role="tree" aria-label="Unsaved" className="select-none" {...draftKeys}>
                 {draftsShown.map((draft) => (
                   <DraftRow
                     key={draft.id}
@@ -597,6 +601,7 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
                 {hiddenDrafts > 0 && (
                   <li role="treeitem">
                     <div
+                      data-tree-row
                       onClick={() => setShowAllDrafts(true)}
                       style={{ paddingLeft: LEAF_INDENT - TRAY_INSET }}
                       className={cn(ROW, "text-muted-foreground opacity-75 hover:bg-accent/40 hover:text-foreground")}
@@ -610,6 +615,7 @@ export const ScriptsRegion = memo(function ScriptsRegion(props: ScriptsRegionPro
           )}
 
           <ul
+            {...fileKeys}
             role="tree"
             aria-label="Files"
             // Room under the last row while something is dragged: with no header over the
@@ -976,7 +982,7 @@ function DraftRow({
   return (
     <li role="treeitem" aria-current={current || undefined}>
       <div
-        tabIndex={0}
+        data-tree-row
         style={{ paddingLeft: LEAF_INDENT - TRAY_INSET, paddingRight: 8 - TRAY_INSET }}
         className={cn(
           ROW,
@@ -1131,7 +1137,7 @@ function FolderRow({
       ) : (
         <div
           ref={rename.row}
-          tabIndex={0}
+          data-tree-row
           style={{ paddingLeft: ROW_INDENT + node.depth * DEPTH_INDENT }}
           className={cn(ROW, "text-foreground hover:bg-accent/40", dropping && DROPPING)}
           onClick={onToggle}
@@ -1419,7 +1425,7 @@ function FileRow({
     <li role="treeitem" aria-current={current || undefined}>
       <div
         ref={rename.row}
-        tabIndex={0}
+        data-tree-row
         draggable={draggable}
         style={{ paddingLeft: indent }}
         className={cn(ROW, current ? "bg-accent/60 text-accent-foreground" : "text-foreground hover:bg-accent/40", dragging && "opacity-40")}

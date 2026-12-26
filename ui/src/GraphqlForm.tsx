@@ -365,7 +365,7 @@ function ServerSummary({ server, onRefresh }: { server: GraphqlServer; onRefresh
   const parts = [`${server.queryCount} ${server.queryCount === 1 ? "query" : "queries"}`, pluralCount(server.mutationCount, "mutation")];
   return (
     <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-      <CircleCheck size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+      <CircleCheck size={15} className="shrink-0 text-emerald-700 dark:text-emerald-400" />
       <span className="min-w-0 truncate">
         <span className="text-foreground">{parts.join(" · ")}</span> read by introspection
         {server.subscriptionCount > 0 && ` · ${pluralCount(server.subscriptionCount, "subscription")}`}
@@ -396,7 +396,7 @@ function ProblemBanner({ problem, readOnly, onRetry }: { problem: GraphqlProblem
         step ? "border-border bg-card" : warning ? "border-amber-500/40 bg-amber-500/10" : "border-destructive/40 bg-destructive/10",
       )}
     >
-      <div className={cn("pt-0.5", step ? "text-muted-foreground" : warning ? "text-amber-600 dark:text-amber-400" : "text-destructive")}>
+      <div className={cn("pt-0.5", step ? "text-muted-foreground" : warning ? "text-amber-700 dark:text-amber-400" : "text-destructive")}>
         <Icon size={15} />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">

@@ -667,7 +667,7 @@ function GroupRow({ step, context, came }: { step: Step; context: Context; came:
             type="button"
             aria-expanded={!folded}
             onClick={() => context.toggle(key)}
-            className="flex max-w-full items-center gap-1.5 self-start rounded opacity-60 outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1"
+            className="flex max-w-full items-center gap-1.5 self-start rounded opacity-70 outline-none hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring max-sm:py-1"
           >
             {folded ? <ChevronRight className="size-3 shrink-0" /> : <ChevronDown className="size-3 shrink-0" />}
             <GroupLabel step={step} />
@@ -742,7 +742,7 @@ function LoopRow({ step, loop, context }: { step: Step; loop: number; context: C
     return (
       <>
         {name}
-        <div className={cn(NESTED, "opacity-50")}>
+        <div className={cn(NESTED, "opacity-70")}>
           <StepList steps={children} context={context} />
         </div>
       </>
@@ -805,7 +805,7 @@ function CallRow({ step, calls, hold, context, dim }: { step: Step; calls: Conso
         className={cn(
           "group/row flex min-w-0 items-start gap-x-2.5 gap-y-1 rounded-md outline outline-1 outline-offset-4 transition-[outline-color] duration-500 @max-[520px]/canvas:flex-wrap max-sm:flex-wrap",
           shown !== undefined && (context.lit === shown.id || context.marked === shown.id) ? "outline-ring" : "outline-transparent",
-          dim && "opacity-50",
+          dim && "opacity-70",
         )}
       >
         <span
@@ -816,7 +816,7 @@ function CallRow({ step, calls, hold, context, dim }: { step: Step; calls: Conso
         >
           {resolved ? <MethodName title={step.title} resolved={resolved} /> : <span className="truncate">{step.title}</span>}
           {verb && writes && (
-            <span className="rounded border border-amber-500/50 px-1 text-[10px] font-semibold leading-[14px] tracking-wide text-amber-600 dark:text-amber-400">
+            <span className="rounded border border-amber-500/50 px-1 text-[10px] font-semibold leading-[14px] tracking-wide text-amber-700 dark:text-amber-400">
               {verb}
             </span>
           )}
@@ -950,7 +950,7 @@ function DrawnStep({ step, blocks, context, dim }: { step: Step; blocks: Console
     return (
       <>
         {blocks.length === 0 && (
-          <div className={cn(dim && "opacity-50")}>
+          <div className={cn(dim && "opacity-70")}>
             <VerbLine verb="perfTest" name="Load test">
               <Parts step={step} context={context} />
             </VerbLine>
@@ -967,7 +967,7 @@ function DrawnStep({ step, blocks, context, dim }: { step: Step; blocks: Console
       {blocks.length > 0 ? (
         drawn
       ) : (
-        <div className={cn(dim && "opacity-50")}>
+        <div className={cn(dim && "opacity-70")}>
           <Blank step={step} context={context} />
         </div>
       )}
@@ -1044,7 +1044,7 @@ function InputRow({ step, blocks, context, dim }: { step: Step; blocks: ConsoleI
   const given = context.ran?.group.run.input?.[key.text];
   if (blocks.length > 0) return <DrawnStep step={step} blocks={blocks} context={context} dim={dim} />;
   return (
-    <div className={cn(dim && "opacity-50")}>
+    <div className={cn(dim && "opacity-70")}>
       <VerbLine
         verb="input"
         name={
@@ -1416,7 +1416,7 @@ function AddFieldItems({
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
               <span className="flex min-w-0 items-baseline gap-2">
                 <span className="min-w-0 truncate font-mono text-[13px] max-sm:text-[15px]">{field.localName}</span>
-                {field.options?.[HTTP_REQUIRED_OPTION] === true && <span className="shrink-0 text-xs text-amber-600 dark:text-amber-400">required</span>}
+                {field.options?.[HTTP_REQUIRED_OPTION] === true && <span className="shrink-0 text-xs text-amber-700 dark:text-amber-400">required</span>}
                 <span className="ml-auto min-w-0 max-w-[60%] truncate pl-2 text-xs text-muted-foreground max-sm:text-[13px]">{fieldTakes(field)}</span>
               </span>
               {doc && (

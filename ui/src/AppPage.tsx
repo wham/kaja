@@ -203,7 +203,7 @@ export function AppPage({
                   >
                     <span className="min-w-0 flex-1">{prompt}</span>
                     {copied === prompt ? (
-                      <Check size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <Check size={14} className="shrink-0 text-emerald-700 dark:text-emerald-400" />
                     ) : (
                       <Copy size={14} className="shrink-0 text-muted-foreground" />
                     )}

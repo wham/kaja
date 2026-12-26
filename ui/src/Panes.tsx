@@ -72,12 +72,16 @@ export function PaneGrid({ panes, logPlace, fullScreen, children }: PaneGridProp
       {children}
       {on.slice(1).map((pane, index) => (
         <div key={pane} style={{ gridArea: `split${index + 1}` }}>
-          <Splitter orientation="vertical" onResize={(delta) => onResize(on, index, delta)} />
+          <Splitter
+            orientation="vertical"
+            label={`Resize ${PANE_LABELS[on[index]]} and ${PANE_LABELS[pane]}`}
+            onResize={(delta) => onResize(on, index, delta)}
+          />
         </div>
       ))}
       {under && (
         <div style={{ gridArea: "seam" }}>
-          <Splitter orientation="horizontal" onResize={onResizeLog} />
+          <Splitter orientation="horizontal" label="Resize the log" onResize={onResizeLog} />
         </div>
       )}
     </div>

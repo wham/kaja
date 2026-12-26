@@ -6,9 +6,9 @@ export const KIND_ICONS: Record<string, LucideIcon> = { code: Braces, table: Tab
 
 const TONES = {
   idle: "border-foreground/15 text-muted-foreground",
-  success: "border-emerald-500/50 from-emerald-500/10 to-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+  success: "border-emerald-500/50 from-emerald-500/10 to-emerald-500/10 text-emerald-700 dark:text-emerald-400",
   error: "border-destructive/50 from-destructive/10 to-destructive/10 text-destructive",
-  waiting: "border-amber-500/50 from-amber-500/10 to-amber-500/10 text-amber-600 dark:text-amber-400",
+  waiting: "border-amber-500/50 from-amber-500/10 to-amber-500/10 text-amber-700 dark:text-amber-400",
 };
 
 export type Tone = keyof typeof TONES;

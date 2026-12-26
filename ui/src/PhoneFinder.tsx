@@ -192,7 +192,7 @@ function Matched({ text, query }: { text: string; query: string }) {
 function MethodMark({ tag, uncallable }: { tag?: "write" | "stream"; uncallable?: boolean }) {
   return (
     <>
-      {tag === "write" && <span className="shrink-0 font-mono text-xs text-amber-600 dark:text-amber-400">write</span>}
+      {tag === "write" && <span className="shrink-0 font-mono text-xs text-amber-700 dark:text-amber-400">write</span>}
       {tag === "stream" && <span className="shrink-0 font-mono text-xs text-muted-foreground">stream</span>}
       {uncallable && <Ban size={14} className="shrink-0 text-muted-foreground" />}
     </>

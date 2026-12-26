@@ -526,7 +526,7 @@ function FolderWarning({ problem, picked }: { problem: FolderProblem; picked: bo
   const message =
     picked && problem.kind === FolderProblemKind.FOLDER_PROBLEM_REFUSED ? "Kaja has no access to this folder yet. Pick it to grant access." : problem.message;
   return (
-    <span className="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
+    <span className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
       <CircleAlert size={14} className="mt-0.5 shrink-0" />
       {message}
     </span>

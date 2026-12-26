@@ -114,7 +114,7 @@ export function mcpPlugClass(state: McpState): string | undefined {
     case "error":
       return "text-destructive";
     case "active":
-      return "text-emerald-600 dark:text-emerald-400";
+      return "text-emerald-700 dark:text-emerald-400";
     default:
       return undefined;
   }

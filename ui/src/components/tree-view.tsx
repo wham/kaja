@@ -13,6 +13,78 @@ import { cn } from "../cn";
 // of leaves drops the chevron slot its rows would never fill.
 const LeafContext = React.createContext(false);
 
+const ROW_SELECTOR = "[data-tree-row]";
+
+// One row is the tree's tab stop and the arrows walk the rest. Which row that is
+// lives on the nodes, not in state: rows come and go with every fold, and a
+// thousand of them re-rendering to move one tabindex is the cost it avoids.
+function useTreeKeys() {
+  // A callback ref, because a tree that is mounted later than its owner still has
+  // to be watched.
+  const [root, ref] = React.useState<HTMLUListElement | null>(null);
+
+  React.useEffect(() => {
+    if (!root) return;
+    const sync = () => {
+      const rows = [...root.querySelectorAll<HTMLElement>(ROW_SELECTOR)];
+      const stop = rows.find((row) => row.tabIndex === 0) ?? rows.find((row) => row.parentElement?.hasAttribute("aria-current")) ?? rows[0];
+      for (const row of rows) row.tabIndex = row === stop ? 0 : -1;
+    };
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [root]);
+
+  const onFocus = (event: React.FocusEvent) => {
+    const row = event.target as HTMLElement;
+    if (!row.matches(ROW_SELECTOR)) return;
+    for (const other of event.currentTarget.querySelectorAll<HTMLElement>(ROW_SELECTOR)) other.tabIndex = other === row ? 0 : -1;
+  };
+
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    const row = event.target as HTMLElement;
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || !row.matches(ROW_SELECTOR)) return;
+    const rows = [...event.currentTarget.querySelectorAll<HTMLElement>(ROW_SELECTOR)];
+    const index = rows.indexOf(row);
+    const item = row.parentElement;
+    const expanded = item?.getAttribute("aria-expanded");
+    let next: HTMLElement | null | undefined;
+    switch (event.key) {
+      case "ArrowDown":
+        next = rows[index + 1];
+        break;
+      case "ArrowUp":
+        next = rows[index - 1];
+        break;
+      case "Home":
+        next = rows[0];
+        break;
+      case "End":
+        next = rows[rows.length - 1];
+        break;
+      case "ArrowRight":
+        if (expanded === "false") row.click();
+        else if (expanded === "true" && item?.contains(rows[index + 1] ?? null)) next = rows[index + 1];
+        break;
+      case "ArrowLeft":
+        if (expanded === "true") row.click();
+        else next = item?.parentElement?.closest('[role="treeitem"]')?.querySelector<HTMLElement>(`:scope > ${ROW_SELECTOR}`);
+        break;
+      case "Enter":
+      case " ":
+        row.click();
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    next?.focus();
+  };
+
+  return { ref, onFocus, onKeyDown };
+}
+
 const NESTED = "pl-3.5";
 const LEAF = "pl-5";
 
@@ -30,8 +102,9 @@ function TreeView({
   leaf?: boolean;
   "aria-label"?: string;
 }) {
+  const keys = useTreeKeys();
   return (
-    <ul role="tree" className={cn("select-none", nested && NESTED, leaf && LEAF)} {...props}>
+    <ul role="tree" className={cn("select-none", nested && NESTED, leaf && LEAF)} {...keys} {...props}>
       <LeafContext.Provider value={!!leaf}>{children}</LeafContext.Provider>
     </ul>
   );
@@ -49,7 +122,7 @@ interface ItemProps {
   // Double click, the editor gesture for "I mean it": a single click opens a
   // preview, this opens for good.
   onActivate?: () => void;
-  // Makes the row focusable, for the rows that answer to a key of their own.
+  // Runs before the tree's own keys, which leave alone what this prevents.
   onKeyDown?: (event: React.KeyboardEvent) => void;
   children: React.ReactNode;
 }
@@ -79,14 +152,14 @@ const Item = React.forwardRef<HTMLDivElement, ItemProps>(({ id, current, expande
       <div
         ref={ref}
         id={id}
-        tabIndex={onKeyDown ? 0 : undefined}
+        data-tree-row
         onKeyDown={onKeyDown}
         onClick={(event) => (hasSubtree ? onExpandedChange?.(!expanded, event) : onSelect?.(event))}
         onDoubleClick={hasSubtree ? undefined : onActivate}
         className={cn(
           "group flex h-7 cursor-pointer items-center gap-1.5 rounded-md pl-2 pr-2 text-sm outline-none",
           current ? "bg-accent/60 text-accent-foreground" : cn(leaf ? "text-foreground/90" : "text-foreground", "hover:bg-accent/40"),
-          "focus-visible:bg-accent/40",
+          "focus-visible:bg-accent/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         )}
       >
         {!leaf && (
@@ -157,4 +230,5 @@ TreeView.SubTree = SubTree;
 TreeView.LeadingVisual = LeadingVisual;
 TreeView.TrailingVisual = TrailingVisual;
 
+export { useTreeKeys };
 export { TreeView };

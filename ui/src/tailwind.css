@@ -21,14 +21,14 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.52 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --ring: oklch(0.556 0 0);
 
   /* The frame around the content: the sidebar and the band behind the traffic
      lights. The work area sits on --background, a step away from it, and the
@@ -49,10 +49,10 @@
      errors. */
   --code-text: #3f3f46;
   --code-type: #35558a;
-  --code-keyword: #71717a;
+  --code-keyword: #52525b;
   --code-string: #047857;
   --code-number: #a15c07;
-  --code-punctuation: #a1a1aa;
+  --code-punctuation: #666670;
 }
 
 .dark {
@@ -82,10 +82,10 @@
 
   --code-text: #d4d4d4;
   --code-type: #7fa6cf;
-  --code-keyword: #9a9a9a;
+  --code-keyword: #a8a8a8;
   --code-string: #35b981;
   --code-number: #d19a4a;
-  --code-punctuation: #6b6b6b;
+  --code-punctuation: #868686;
 }
 
 @theme inline {

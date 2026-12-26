@@ -75,13 +75,13 @@ export function RunButton({
       className={cn(
         "flex shrink-0 items-stretch overflow-hidden",
         large ? "h-[36px] rounded-md" : "h-7 rounded-[7px]",
-        running ? "border border-border bg-secondary text-secondary-foreground" : "bg-emerald-600 text-white",
+        running ? "border border-border bg-secondary text-secondary-foreground" : "bg-emerald-700 text-white",
       )}
     >
       <button
         type="button"
         onClick={() => (running ? onStop() : onRun())}
-        className={cn("flex items-center", large ? "gap-2 px-4" : "gap-1.5 px-2.5", !running && "hover:bg-emerald-700")}
+        className={cn("flex items-center", large ? "gap-2 px-4" : "gap-1.5 px-2.5", !running && "hover:bg-emerald-800")}
       >
         {running ? <Spinner className={cn("text-muted-foreground", large ? "size-[15px]" : "size-[13px]")} /> : <Play size={large ? 15 : 13} />}
         <span className={cn("font-medium", large ? "text-sm" : "text-xs")}>{running ? "Stop" : "Run"}</span>
@@ -90,7 +90,7 @@ export function RunButton({
         ) : (
           // The hint is the first thing to go as the command row narrows: the screens that
           // narrow it that far have no keyboard to press.
-          !large && runLabel !== "" && <span className="font-mono text-xs opacity-70 @max-[760px]:hidden">{runLabel}</span>
+          !large && runLabel !== "" && <span className="font-mono text-xs opacity-90 @max-[760px]:hidden">{runLabel}</span>
         )}
       </button>
       {split && (
@@ -101,7 +101,7 @@ export function RunButton({
               <button
                 type="button"
                 aria-label="More run options"
-                className={cn("flex items-center justify-center", large ? "w-11" : "w-[22px]", "hover:bg-emerald-700")}
+                className={cn("flex items-center justify-center", large ? "w-11" : "w-[22px]", "hover:bg-emerald-800")}
               >
                 <ChevronDown size={large ? 15 : 13} />
               </button>

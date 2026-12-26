@@ -127,7 +127,7 @@ Stats.Tiles = function ({ group, stats, single }: { group: RunGroup; stats: RunS
         {
           label: "outcome",
           value: only.call?.error !== undefined ? "failed" : "ok",
-          className: only.call?.error !== undefined ? "text-destructive" : "text-emerald-600 dark:text-emerald-400",
+          className: only.call?.error !== undefined ? "text-destructive" : "text-emerald-700 dark:text-emerald-400",
         },
       ]
     : [
@@ -135,7 +135,7 @@ Stats.Tiles = function ({ group, stats, single }: { group: RunGroup; stats: RunS
         {
           label: "error rate",
           value: formatErrorRate(stats.errorRate, stats.failures),
-          className: stats.failures > 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400",
+          className: stats.failures > 0 ? "text-destructive" : "text-emerald-700 dark:text-emerald-400",
         },
         { label: "mean rps", value: formatRps(stats.meanRps) },
         { label: "p50", value: formatMs(stats.p50) },

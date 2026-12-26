@@ -588,7 +588,7 @@ export function Console({
       data-testid="console-waiting"
       aria-label="Waiting for you"
       onClick={() => selectedGroup.awaiting && showOnCanvas(selectedGroup.awaiting)}
-      className="flex h-[26px] shrink-0 items-center gap-1.5 rounded-md bg-amber-500/[0.12] px-2.5 text-xs text-amber-600 outline-none hover:bg-amber-500/20 focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400 max-sm:h-8"
+      className="flex h-[26px] shrink-0 items-center gap-1.5 rounded-md bg-amber-500/[0.12] px-2.5 text-xs text-amber-700 outline-none hover:bg-amber-500/20 focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400 max-sm:h-8"
     >
       <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
       <span className="@max-[400px]:hidden">
@@ -747,7 +747,7 @@ Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, c
             <span
               className={cn(
                 "shrink-0 font-mono text-xs tabular-nums @max-[760px]:hidden",
-                summary?.waiting ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground",
+                summary?.waiting ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground",
               )}
             >
               {outcome}
@@ -819,7 +819,7 @@ Console.RunRow = memo(function RunRow({ name, detail, failed, input, dotClass: d
         )}
       </div>
       {agent && <Bot size={14} className="shrink-0 text-muted-foreground" aria-label="Run by an agent" />}
-      <span className={cn("shrink-0 truncate font-mono text-xs", waiting ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")} title={detail}>
+      <span className={cn("shrink-0 truncate font-mono text-xs", waiting ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")} title={detail}>
         {detail}
       </span>
       {failed && <span className="-ml-1 shrink-0 font-mono text-xs text-destructive">{failed}</span>}
