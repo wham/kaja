@@ -52,11 +52,3 @@ func TestKajaHoldsPort(t *testing.T) {
 		t.Fatal("another program was taken for a Kaja")
 	}
 }
-
-func TestMCPPortFrom(t *testing.T) {
-	for value, want := range map[string]int{"": 41521, "41531": 41531, "0": 41521, "70000": 41521, "port": 41521} {
-		if got := mcpPortFrom(value); got != want {
-			t.Errorf("mcpPortFrom(%q) = %d, want %d", value, got, want)
-		}
-	}
-}

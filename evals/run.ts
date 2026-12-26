@@ -1,7 +1,6 @@
 // Runs the eval: for each case, a fresh Kaja built from this tree, an agent told to
 // teach an API with it, and a stand-in user at the window. Started by scripts/eval.
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, appendFileSync } from "node:fs";
-import { createServer } from "node:net";
 import { basename, join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import { grade, type Grade } from "./grade";
@@ -24,6 +23,7 @@ const uitests = join(root, "desktop/uitests");
 const derived = join(import.meta.dir, "runs/.xcode");
 // Its own identifier, so XCUITest attaches to this Kaja and not the person's.
 const bundleId = "tools.kaja.Kaja.eval";
+const mcpPort = 41521;
 
 const flags = { runs: 1, model: "", minutes: 20, judge: false };
 const names: string[] = [];
@@ -43,14 +43,9 @@ const chosen = names.length ? names : readdirSync(casesDir).map((file) => basena
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const within = <T>(promise: Promise<T>, ms: number): Promise<T | undefined> => Promise.race([promise, sleep(ms).then(() => undefined)]);
 
-function freePort(): Promise<number> {
-  return new Promise((done) => {
-    const server = createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const port = (server.address() as { port: number }).port;
-      server.close(() => done(port));
-    });
-  });
+// The desktop's MCP port is fixed, so a Kaja that already holds it has to go first.
+function portHolder(): string {
+  return Bun.spawnSync(["lsof", "-nP", `-iTCP:${mcpPort}`, "-sTCP:LISTEN", "-Fpc"]).stdout.toString().trim().split("\n").map((field) => field.slice(1)).join(" ");
 }
 
 async function listening(url: string): Promise<boolean> {
@@ -131,18 +126,17 @@ async function runCase(name: string, dir: string, app: string): Promise<Grade> {
 
   const token = randomBytes(24).toString("hex");
   writeFileSync(join(kajaDir, "settings.json"), JSON.stringify({ mcp: { enabled: true, token } }));
-  const port = await freePort();
   const startedAt = Date.now();
-  const kaja = Bun.spawn([join(app, "Contents/MacOS/Kaja")], { env: { ...process.env, HOME: home, KAJA_MCP_PORT: String(port) }, stdout: Bun.file(join(dir, "kaja.log")), stderr: Bun.file(join(dir, "kaja.log")) });
+  const kaja = Bun.spawn([join(app, "Contents/MacOS/Kaja")], { env: { ...process.env, HOME: home }, stdout: Bun.file(join(dir, "kaja.log")), stderr: Bun.file(join(dir, "kaja.log")) });
   let harness: ReturnType<typeof startHarness> | undefined;
   let standIn: ReturnType<typeof Bun.spawn> | undefined;
   let standingIn: Promise<void> | undefined;
   let over = false;
   try {
-    if (!(await listening(`http://127.0.0.1:${port}/mcp`))) {
+    if (!(await listening(`http://127.0.0.1:${mcpPort}/mcp`))) {
       throw new Error("Kaja's MCP server did not start; see kaja.log");
     }
-    harness = startHarness({ upstream: `http://127.0.0.1:${port}/mcp`, screensDir, form: spec.form ?? {}, choose: spec.choose ?? [], startedAt });
+    harness = startHarness({ upstream: `http://127.0.0.1:${mcpPort}/mcp`, screensDir, form: spec.form ?? {}, choose: spec.choose ?? [], startedAt });
     // The runner has been killed mid-run with nothing in the log to say why, so it is
     // started again until the run is over; what it missed shows as a gap in the pictures.
     const standInUrl = `${harness.url}/standin`;
@@ -204,6 +198,10 @@ async function runCase(name: string, dir: string, app: string): Promise<Grade> {
 
 if (!existsSync(builtApp)) {
   throw new Error("desktop/build/bin/Kaja.app is missing; run scripts/eval, which builds it");
+}
+const holder = portHolder();
+if (holder) {
+  throw new Error(`port ${mcpPort} is held by ${holder} (pid, name); quit it first, since the eval's Kaja serves MCP there`);
 }
 const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
 const outDir = join(import.meta.dir, "runs", stamp);

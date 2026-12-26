@@ -5,8 +5,9 @@
 #   scripts/eval [CASE...] [--runs N] [--model MODEL] [--minutes N] [--judge] [--no-build]
 #
 # A case is a file in evals/cases; with none named, all of them run. Each run starts
-# its own Kaja under a home folder of its own and on a port of its own, so the Kaja
-# you use is not touched. It does take the screen: the window has to be in front to
+# its own Kaja under a home folder of its own, so the Kaja you use is not touched,
+# but it serves MCP on the same port, 41521: quit whatever holds that first, a Kaja
+# with its MCP server on or one in the Simulator. It does take the screen: the window has to be in front to
 # be clicked and photographed, so leave the Mac alone while it runs.
 #
 # The agent is Claude Code (`claude -p`), and every run is paid for by whoever is
