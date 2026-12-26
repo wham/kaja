@@ -40,6 +40,9 @@ for (let index = 0; index < argv.length; index++) {
 const casesDir = join(import.meta.dir, "cases");
 const chosen = names.length ? names : readdirSync(casesDir).map((file) => basename(file, ".json")).sort();
 
+// A failure the next case would only meet again.
+class Stop extends Error {}
+
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const within = <T>(promise: Promise<T>, ms: number): Promise<T | undefined> => Promise.race([promise, sleep(ms).then(() => undefined)]);
 
@@ -132,6 +135,7 @@ async function runCase(name: string, dir: string, app: string): Promise<Grade> {
   let standIn: ReturnType<typeof Bun.spawn> | undefined;
   let standingIn: Promise<void> | undefined;
   let over = false;
+  let refused = false;
   try {
     if (!(await listening(`http://127.0.0.1:${mcpPort}/mcp`))) {
       throw new Error("Kaja's MCP server did not start; see kaja.log");
@@ -151,9 +155,17 @@ async function runCase(name: string, dir: string, app: string): Promise<Grade> {
           stderr: Bun.file(join(dir, `standin-${launch}.log`)),
         });
         await standIn.exited;
+        // macOS asks for a password before it lets a test drive the screen, and no retry answers that.
+        if (readFileSync(join(dir, `standin-${launch}.log`), "utf8").includes("failed to initialize for UI testing")) {
+          refused = true;
+          return;
+        }
       }
     })();
-    if ((await within(harness.ready.then(() => true), 120_000)) !== true) {
+    if ((await within(Promise.race([harness.ready.then(() => true), standingIn.then(() => false)]), 120_000)) !== true) {
+      if (refused) {
+        throw new Stop("macOS did not let the test drive the screen. Answer its password prompt when it appears, or run `sudo automationmodetool enable-automationmode-without-authentication` once.");
+      }
       throw new Error("the stand-in user did not reach the window; see standin-1.log");
     }
 
@@ -216,7 +228,7 @@ if (build.exitCode !== 0) {
 }
 
 const rows: { name: string; dir: string; grade?: Grade; error?: string }[] = [];
-for (const name of chosen) {
+cases: for (const name of chosen) {
   for (let index = 1; index <= flags.runs; index++) {
     const run = `${name}-${index}`;
     process.stdout.write(`${run} … `);
@@ -228,6 +240,7 @@ for (const name of chosen) {
     } catch (error) {
       rows.push({ name: run, dir: run, error: String((error as Error).message ?? error) });
       console.log(`did not finish: ${(error as Error).message ?? error}`);
+      if (error instanceof Stop) break cases;
     }
   }
 }
