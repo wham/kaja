@@ -339,9 +339,7 @@ Stream.Failure = function ({ failure, onOpen }: { failure: FailureNotice; onOpen
 Stream.Logs = function ({ logs }: { logs: Log[] }) {
   const failed = logs.some((log) => log.level === LogLevel.LEVEL_ERROR);
   return (
-    <div
-      className={cn("flex flex-col gap-1 rounded-r-md border-l-2 py-2.5 pl-3 pr-3", failed ? "border-destructive bg-destructive/10" : "border-border bg-card")}
-    >
+    <div className={cn("flex flex-col gap-1 rounded-md px-3 py-2.5", failed ? "bg-destructive/10" : "bg-card")}>
       {logs.map((log, index) => (
         <div key={index} className={cn("whitespace-pre-wrap break-words", failed ? "text-destructive" : "text-foreground")}>
           {log.message.trim()}
