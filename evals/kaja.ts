@@ -42,15 +42,17 @@ export const runsDir = join(import.meta.dir, "runs");
 const derived = join(runsDir, ".xcode");
 // Its own identifier, so XCUITest attaches to this Kaja and not the person's.
 const bundleId = "tools.kaja.Kaja.eval";
-const mcpPort = 41521;
 const standInBuild = ["-project", "KajaUITests.xcodeproj", "-scheme", "KajaUITests", "-destination", "platform=macOS", "-derivedDataPath", derived];
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const within = <T>(promise: Promise<T>, ms: number): Promise<T | undefined> => Promise.race([promise, sleep(ms).then(() => undefined)]);
 
-// The desktop's MCP port is fixed, so a Kaja that already holds it has to go first.
-function portHolder(): string {
-  return Bun.spawnSync(["lsof", "-nP", `-iTCP:${mcpPort}`, "-sTCP:LISTEN", "-Fpc"]).stdout.toString().trim().split("\n").map((field) => field.slice(1)).join(" ");
+// A port nothing holds, so the eval's Kaja serves MCP beside the person's rather than instead of it.
+function freePort(): number {
+  const taken = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => new Response() });
+  const port = taken.port!;
+  taken.stop(true);
+  return port;
 }
 
 async function listening(url: string): Promise<boolean> {
@@ -74,10 +76,6 @@ function prepare(): string {
   }
   if (!existsSync(builtApp)) {
     throw new Stop("desktop/build/bin/Kaja.app is missing; run scripts/eval, which builds it");
-  }
-  const holder = portHolder();
-  if (holder) {
-    throw new Stop(`port ${mcpPort} is held by ${holder} (pid, name); quit it first, since the eval's Kaja serves MCP there`);
   }
   const app = join(runsDir, "Kaja.app");
   rmSync(app, { recursive: true, force: true });
@@ -125,7 +123,8 @@ export async function startKaja(spec: Case, dir: string): Promise<Run> {
   const token = randomBytes(24).toString("hex");
   writeFileSync(join(kajaDir, "settings.json"), JSON.stringify({ mcp: { enabled: true, token } }));
   const startedAt = Date.now();
-  const kaja = Bun.spawn([join(app, "Contents/MacOS/Kaja")], { env: { ...process.env, HOME: home }, stdout: Bun.file(join(dir, "kaja.log")), stderr: Bun.file(join(dir, "kaja.log")) });
+  const mcpPort = freePort();
+  const kaja = Bun.spawn([join(app, "Contents/MacOS/Kaja")], { env: { ...process.env, HOME: home, KAJA_MCP_PORT: String(mcpPort) }, stdout: Bun.file(join(dir, "kaja.log")), stderr: Bun.file(join(dir, "kaja.log")) });
   let harness: Harness | undefined;
   let standIn: ReturnType<typeof Bun.spawn> | undefined;
   let standingIn: Promise<void> | undefined;
