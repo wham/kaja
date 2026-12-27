@@ -52,3 +52,25 @@ func TestKajaHoldsPort(t *testing.T) {
 		t.Fatal("another program was taken for a Kaja")
 	}
 }
+
+func TestResolveMCPPort(t *testing.T) {
+	cases := []struct {
+		environment        string
+		setting, workspace int
+		port               int
+		source             string
+	}{
+		{"", 0, 0, defaultMCPPort, ""},
+		{"", 0, 41700, 41700, mcpPortFromWorkspace},
+		{"", 41600, 41700, 41600, mcpPortFromSettings},
+		{"41500", 41600, 41700, 41500, mcpPortFromEnvironment},
+		{"nonsense", 41600, 41700, 41600, mcpPortFromSettings},
+		{"80", 0, 70000, defaultMCPPort, ""},
+	}
+	for _, c := range cases {
+		port, source := resolveMCPPort(c.environment, c.setting, c.workspace)
+		if port != c.port || source != c.source {
+			t.Errorf("resolveMCPPort(%q, %d, %d) = %d, %q; want %d, %q", c.environment, c.setting, c.workspace, port, source, c.port, c.source)
+		}
+	}
+}

@@ -5055,11 +5055,15 @@ func (x *Workspace) GetId() string {
 	return ""
 }
 
-// WorkspaceMcp is what kaja.json says about the agent session. Only `enabled`: the
-// endpoint and the token are addresses, and both are the person's.
+// WorkspaceMcp is what kaja.json says about the agent session. The token is an
+// address and the person's, so it is never here.
 type WorkspaceMcp struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Enabled bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// The loopback port the desktop's MCP listener binds, where neither KAJA_MCP_PORT
+	// nor the person's own setting names one. A served kaja answers MCP on the port it
+	// is served on and ignores this.
+	Port          int32 `protobuf:"varint,2,opt,name=port,proto3" json:"port,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5099,6 +5103,13 @@ func (x *WorkspaceMcp) GetEnabled() bool {
 		return x.Enabled
 	}
 	return false
+}
+
+func (x *WorkspaceMcp) GetPort() int32 {
+	if x != nil {
+		return x.Port
+	}
+	return 0
 }
 
 // WorkspaceApp is one app: a name and exactly one typed block whose key is the
@@ -6575,9 +6586,10 @@ const file_proto_api_proto_rawDesc = "" +
 	"\x0eShortcutsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01J\x04\b\x02\x10\x03J\x04\b\x04\x10\x05J\x04\b\t\x10\n" +
-	"R\bprojectsR\x06systemR\vscripts_dir\"(\n" +
+	"R\bprojectsR\x06systemR\vscripts_dir\"<\n" +
 	"\fWorkspaceMcp\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\"\xb7\x02\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x12\x12\n" +
+	"\x04port\x18\x02 \x01(\x05R\x04port\"\xb7\x02\n" +
 	"\fWorkspaceApp\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1e\n" +
 	"\x04grpc\x18\x02 \x01(\v2\b.GrpcAppH\x00R\x04grpc\x12!\n" +

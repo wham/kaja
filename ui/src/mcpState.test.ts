@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { mcpDotClass, mcpStatus, type McpConditions } from "./mcpState";
+import { mcpDotClass, mcpStatus, parsePort, type McpConditions } from "./mcpState";
 
 const running: McpConditions = { enabled: true, listening: true, attached: true, onDuty: true, active: false };
 
@@ -42,5 +42,15 @@ describe("mcpStatus", () => {
   test("the dot goes out under the glow, so the two never say the same thing", () => {
     expect(mcpDotClass("active")).toBeUndefined();
     expect(mcpDotClass("running")).toBeDefined();
+  });
+});
+
+describe("parsePort", () => {
+  test("takes a port Kaja would bind and nothing else", () => {
+    expect(parsePort(" 41600 ")).toBe(41600);
+    expect(parsePort("80")).toBeUndefined();
+    expect(parsePort("70000")).toBeUndefined();
+    expect(parsePort("41600.5")).toBeUndefined();
+    expect(parsePort("")).toBeUndefined();
   });
 });

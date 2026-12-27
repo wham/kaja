@@ -21,6 +21,19 @@ export interface McpConnection {
   /** What to run in a terminal to see what the error is about. */
   errorCommand?: string;
   configurationPaths?: Record<string, string | undefined>;
+  /** The port a listener of its own binds, absent where the endpoint is the page's own origin. */
+  port?: number;
+  /** What named the port: "environment", "settings", "workspace", or "" for the default. */
+  portSource?: string;
+}
+
+export const DEFAULT_MCP_PORT = 41521;
+
+/** The port a person typed, or undefined where it is not one Kaja would bind. */
+export function parsePort(text: string): number | undefined {
+  if (!/^\d+$/.test(text.trim())) return undefined;
+  const port = Number(text);
+  return port >= 1024 && port <= 65535 ? port : undefined;
 }
 
 // McpControl is the switch, the window attachment it controls, and the one other verb
@@ -32,6 +45,8 @@ export interface McpControl {
   error?: string;
   setEnabled: (enabled: boolean) => void;
   regenerateToken: () => void;
+  /** Absent where there is no port to choose. 0 goes back to the one nobody chose. */
+  setPort?: (port: number) => void;
 }
 
 export interface McpConditions {

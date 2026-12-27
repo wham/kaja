@@ -21,6 +21,7 @@ type Settings struct {
 type McpSettings struct {
 	Enabled bool   `json:"enabled,omitempty"`
 	Token   string `json:"token,omitempty"`
+	Port    int    `json:"port,omitempty"`
 }
 
 // The default is never written: it is always known, and iOS moves the container it

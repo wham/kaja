@@ -13,10 +13,13 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/wham/kaja/v2/pkg/agent"
+	"github.com/wham/kaja/v2/pkg/api"
 	"github.com/wham/kaja/v2/pkg/mcp"
 )
 
@@ -27,20 +30,65 @@ import (
 // process can do: a loopback listener, because an agent lives in another process and
 // cannot reach a wails:// URL.
 
-// mcpPort is the fixed loopback port the MCP server binds to. Fixed rather than
-// OS-assigned so the connection command shown to the user stays valid across restarts.
-// It sits next to kaja's web port (41520) in the registered range, so the OS won't
-// hand it out as an ephemeral port.
-const mcpPort = 41521
+// defaultMCPPort is the loopback port the MCP server binds to unless told otherwise.
+// Never OS-assigned, so the connection command shown to the user stays valid across
+// restarts. It sits next to kaja's web port (41520) in the registered range, so the OS
+// won't hand it out as an ephemeral port.
+const defaultMCPPort = 41521
+
+const mcpPortVariable = "KAJA_MCP_PORT"
+
+// Where the port came from, most binding first. The default has no name.
+const (
+	mcpPortFromEnvironment = "environment"
+	mcpPortFromSettings    = "settings"
+	mcpPortFromWorkspace   = "workspace"
+)
+
+func validMCPPort(port int) bool {
+	return port >= 1024 && port <= 65535
+}
+
+// resolveMCPPort picks the port from the launch environment, then the person's
+// setting, then kaja.json. One that is not a usable port is passed over.
+func resolveMCPPort(environment string, setting int, workspace int) (port int, source string) {
+	if environment != "" {
+		if port, err := strconv.Atoi(strings.TrimSpace(environment)); err == nil && validMCPPort(port) {
+			return port, mcpPortFromEnvironment
+		}
+		slog.Warn("Ignored "+mcpPortVariable+", which is not a port from 1024 to 65535", "value", environment)
+	}
+	if validMCPPort(setting) {
+		return setting, mcpPortFromSettings
+	}
+	if validMCPPort(workspace) {
+		return workspace, mcpPortFromWorkspace
+	}
+	return defaultMCPPort, ""
+}
+
+func (a *App) mcpPort() (port int, source string) {
+	workspace := 0
+	if a.api != nil {
+		if response, err := a.api.GetWorkspace(context.Background(), &api.GetWorkspaceRequest{}); err == nil {
+			workspace = int(response.GetWorkspace().GetMcp().GetPort())
+		}
+	}
+	return resolveMCPPort(os.Getenv(mcpPortVariable), a.settings.load().Mcp.Port, workspace)
+}
 
 // MCPInfo is reported to the UI so it can show and control the MCP server and attach
 // its window to the session that server reaches. Error is set when the server couldn't
-// start (e.g. the fixed port was already in use).
+// start (e.g. the port was already in use).
 type MCPInfo struct {
 	Enabled bool   `json:"enabled"`
 	URL     string `json:"url"`
 	Token   string `json:"token"`
 	Error   string `json:"error"`
+	// Port is the one the listener binds when it is on, and PortSource what named it:
+	// "environment", "settings", "workspace", or "" for the default.
+	Port       int    `json:"port"`
+	PortSource string `json:"portSource"`
 	// ErrorCommand is what to run in a terminal to see what Error is about.
 	ErrorCommand string `json:"errorCommand"`
 	// Intents is whether the system's App Intents reach the session, which keeps the
@@ -81,6 +129,36 @@ func (a *App) SetMCPServerEnabled(enabled bool) MCPInfo {
 		}
 	}
 	return a.mcpInfoLocked()
+}
+
+// SetMCPPort writes the person's own port, 0 to have none, and moves a listener that
+// is up, or that failed to come up, onto whatever port that leaves.
+func (a *App) SetMCPPort(port int) MCPInfo {
+	if port != 0 && !validMCPPort(port) {
+		return a.MCPServerInfo()
+	}
+	if err := a.settings.update(func(settings *Settings) { settings.Mcp.Port = port }); err != nil {
+		slog.Error("Failed to persist the MCP port", "error", err)
+		a.mcpMu.Lock()
+		defer a.mcpMu.Unlock()
+		a.mcpError = fmt.Sprintf("The port could not be written to %s: %s", settingsFileName, err)
+		return a.mcpInfoLocked()
+	}
+	return a.followMCPPort()
+}
+
+// followMCPPort rebinds the listener when the port it should be on is no longer the
+// one it is on, which is what a new setting or another workspace's kaja.json does.
+func (a *App) followMCPPort() MCPInfo {
+	port, _ := a.mcpPort()
+	a.mcpMu.Lock()
+	moved := !mcpListenerAlways && (a.mcpServer != nil || a.mcpError != "") && a.mcpBoundPort != port
+	a.mcpMu.Unlock()
+	if !moved {
+		return a.MCPServerInfo()
+	}
+	a.stopMCPServer()
+	return a.SetMCPServerEnabled(true)
 }
 
 // forgetCatalog empties what an agent is told is callable, so the workspace just left
@@ -132,7 +210,10 @@ func (a *App) RegenerateMCPToken() MCPInfo {
 // workspace whose server has never been turned on has one too.
 // Must be called with mcpMu held.
 func (a *App) mcpInfoLocked() MCPInfo {
+	port, source := a.mcpPort()
 	return MCPInfo{
+		Port:               port,
+		PortSource:         source,
 		Enabled:            a.mcpServer != nil,
 		Intents:            appIntents,
 		URL:                a.mcpURL,
@@ -212,7 +293,9 @@ func (a *App) startMCPServer() {
 		slog.Error("Failed to open the agent session", "error", err)
 		return
 	}
-	addr := fmt.Sprintf("127.0.0.1:%d", mcpPort)
+	port, _ := a.mcpPort()
+	a.mcpBoundPort = port
+	addr := fmt.Sprintf("127.0.0.1:%d", port)
 	ln, err := net.Listen("tcp", addr)
 	if err != nil && mcpListenerAlways {
 		// Nothing on a phone is configured with the port, and an app of Kaja's own is
@@ -220,9 +303,9 @@ func (a *App) startMCPServer() {
 		ln, err = net.Listen("tcp", "127.0.0.1:0")
 	}
 	if err != nil {
-		// Don't fall back to a random port — that would silently break the static connection
+		// Don't fall back to a random port — that would silently break the connection
 		// command the user has configured.
-		a.mcpError, a.mcpErrorCommand = listenFailure(err, mcpPort, runtime.GOOS, kajaHoldsPort(mcpPort))
+		a.mcpError, a.mcpErrorCommand = listenFailure(err, port, runtime.GOOS, kajaHoldsPort(port))
 		slog.Error("Failed to start MCP server", "addr", addr, "error", err)
 		return
 	}

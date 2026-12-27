@@ -238,6 +238,7 @@ func (a *App) openWorkspace(dir string, pendingLink string) {
 	a.workspaceMu.Unlock()
 
 	a.forgetCatalog()
+	a.followMCPPort()
 
 	// Reset before the reload, or the link goes to the page on its way out.
 	a.linkMu.Lock()

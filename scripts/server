@@ -37,8 +37,8 @@ fi
 
 cd "$(dirname "$0")/.."
 
-# Kill any existing server on port 41520
-lsof -ti:41520 | xargs kill 2>/dev/null || true
+# Kill any existing server on the port this one will take
+lsof -ti:"${KAJA_PORT:-41520}" | xargs kill 2>/dev/null || true
 
 export GOBIN=$PWD/server/build
 export PATH=$GOBIN:$PATH

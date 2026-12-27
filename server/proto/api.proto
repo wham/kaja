@@ -842,10 +842,14 @@ message Workspace {
   reserved "scripts_dir";
 }
 
-// WorkspaceMcp is what kaja.json says about the agent session. Only `enabled`: the
-// endpoint and the token are addresses, and both are the person's.
+// WorkspaceMcp is what kaja.json says about the agent session. The token is an
+// address and the person's, so it is never here.
 message WorkspaceMcp {
   bool enabled = 1;
+  // The loopback port the desktop's MCP listener binds, where neither KAJA_MCP_PORT
+  // nor the person's own setting names one. A served kaja answers MCP on the port it
+  // is served on and ignores this.
+  int32 port = 2;
 }
 
 // WorkspaceApp is one app: a name and exactly one typed block whose key is the
