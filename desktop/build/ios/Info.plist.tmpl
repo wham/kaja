@@ -37,12 +37,16 @@
              which is the version the binary in this bundle is compiled for. -->
         <key>MinimumOSVersion</key>
         <string>15.0</string>
-        <!-- The empty dict is the launch screen: naming a storyboard means
-             carrying a compiled one, and nothing in the bundle task compiles the
-             .storyboard the Xcode project is generated with. Without either, iOS
-             letterboxes the app rather than giving it the screen. -->
+        <!-- The dict is the launch screen: naming a storyboard means carrying a
+             compiled one, and nothing in the bundle task compiles the .storyboard
+             the Xcode project is generated with. Without either, iOS letterboxes
+             the app rather than giving it the screen. Wails paints its first
+             window from the same colour, by this name. -->
         <key>UILaunchScreen</key>
-        <dict/>
+        <dict>
+            <key>UIColorName</key>
+            <string>LaunchBackground</string>
+        </dict>
         <!-- One scene, delegated to scene_ios.m. -->
         <key>UIApplicationSceneManifest</key>
         <dict>

@@ -28,9 +28,11 @@ interface DropdownMenuContentProps extends React.ComponentPropsWithoutRef<typeof
 function DropdownMenuContent({ className, align = "center", side = "bottom", sideOffset = 4, anchor, children, ...props }: DropdownMenuContentProps) {
   const popupRef = React.useRef<HTMLDivElement | null>(null);
   // The menu's open state is its root's, and Escape is the one way in from here.
-  const dragRef = useSheetDrag<HTMLDivElement>(() =>
-    popupRef.current?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })),
-  );
+  const dragged = React.useRef(false);
+  const dragRef = useSheetDrag<HTMLDivElement>(() => {
+    dragged.current = true;
+    popupRef.current?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  });
   return (
     <Menu.Portal>
       <Menu.Backdrop className="fixed inset-0 z-50 bg-black/55 transition-opacity duration-200 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 sm:hidden" />
@@ -54,6 +56,12 @@ function DropdownMenuContent({ className, align = "center", side = "bottom", sid
             ),
             typeof className === "string" ? cn(className, "max-sm:w-full") : className,
           )}
+          // Focus handed back after a touch draws the keyboard's ring on a trigger nobody tabbed to.
+          finalFocus={(closeType) => {
+            const touched = closeType === "touch" || dragged.current;
+            dragged.current = false;
+            return !touched;
+          }}
           {...props}
         >
           <div aria-hidden className={cn(SHEET_GRABBER, "mt-0 mb-2")} />
