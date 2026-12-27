@@ -1,17 +1,25 @@
 #!/bin/bash
-# Asks an agent to teach an API with Kaja and grades what it did, against the desktop
-# app built from this tree.
+# Asks an agent to teach an API with Kaja and scores what it did, against the desktop
+# app built from this tree. The eval is evals/teach.eval.ts, run by Braintrust's CLI:
+# every run is an experiment there, and its link is printed when it starts.
 #
-#   scripts/eval [CASE...] [--runs N] [--model MODEL] [--minutes N] [--judge] [--no-build]
+#   scripts/eval [--no-build] [bt eval flags] [-- CASE...]
 #
-# A case is a file in evals/cases; with none named, all of them run. Each run starts
-# its own Kaja under a home folder of its own, so the Kaja you use is not touched,
+#   scripts/eval -- petstore github
+#   scripts/eval --param model=opus --param minutes=10 --param judge=true
+#   KAJA_EVAL_TRIALS=3 scripts/eval
+#   scripts/eval --dev          serves the eval to Braintrust's playground instead
+#
+# A case is an entry in the eval's `cases`; with none named, all of them run. Each run
+# starts its own Kaja under a home folder of its own, so the Kaja you use is not touched,
 # but it serves MCP on the same port, 41521: quit whatever holds that first, a Kaja
 # with its MCP server on or one in the Simulator. It does take the screen: the window has to be in front to
 # be clicked and photographed, so leave the Mac alone while it runs.
 #
-# The agent is Claude Code (`claude -p`), and every run is paid for by whoever is
-# signed in to it. Results land in evals/runs/<time>/index.html.
+# The agent is Claude Code, through its Agent SDK, and every run is paid for by whoever
+# is signed in to it. Braintrust's key is BRAINTRUST_API_KEY, or the .braintrust.json its
+# setup wizard leaves in the repo's root; --no-send-logs runs without one. What a run
+# leaves on disk, Kaja's log and the screenshots, is under evals/runs/<time>.
 set -e
 
 source "$(dirname "$0")/common"
@@ -23,7 +31,7 @@ for arg in "$@"; do
     if [ "$arg" = "--no-build" ]; then BUILD=false; else ARGS+=("$arg"); fi
 done
 
-for tool in bun claude xcodebuild; do
+for tool in bun bt xcodebuild; do
     command -v "$tool" > /dev/null || { echo "error: $tool is not installed" >&2; exit 1; }
 done
 
@@ -31,4 +39,7 @@ if $BUILD; then
     scripts/desktop-build > /dev/null
 fi
 
-exec bun evals/run.ts "${ARGS[@]}"
+# From evals, since that is where the runner finds the eval's packages.
+cd evals
+bun install --frozen-lockfile > /dev/null
+exec bt eval --runner bun teach.eval.ts "${ARGS[@]}"

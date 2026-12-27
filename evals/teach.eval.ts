@@ -1,0 +1,99 @@
+// Whether an agent can teach an API with Kaja: for each case a fresh Kaja built from
+// this tree, an agent told to teach an API with it, and a stand-in user at the window.
+// A Braintrust eval, run by scripts/eval.
+import { join } from "node:path";
+import { Attachment, Eval } from "braintrust";
+import { z } from "zod";
+import { ask } from "./agent";
+import { runsDir, startKaja, Stop, type Case } from "./kaja";
+import { checks, counts, judge, type Output } from "./scores";
+
+const cases: Record<string, Case> = {
+  countries: { prompt: "Teach me the Countries GraphQL API with Kaja. Its endpoint is https://countries.trevorblades.com/graphql" },
+  deepwiki: { prompt: "Teach me the DeepWiki MCP server with Kaja. Its endpoint is https://mcp.deepwiki.com/mcp" },
+  github: { prompt: "Teach me the GitHub REST API with Kaja. I don't have a token, so stick to what works without one." },
+  grpcbin: { prompt: "Teach me the grpcb.in gRPC API with Kaja. The server is at grpcb.in:443 and answers reflection." },
+  petstore: {
+    prompt: "Teach me the Swagger Petstore API with Kaja. Its OpenAPI document is at https://petstore3.swagger.io/api/v3/openapi.json",
+    choose: ["Send no credentials"],
+  },
+};
+
+// Cases named after `--` on the command line; all of them when none is.
+const named = process.argv.filter((arg) => arg in cases);
+const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
+const stop = new AbortController();
+let started = 0;
+
+Eval("My Project", {
+  data: () =>
+    Object.entries(cases)
+      .filter(([name]) => !named.length || named.includes(name))
+      .map(([name, input]) => ({ input, metadata: { name } as Record<string, unknown> })),
+  parameters: {
+    model: z.string().default("").describe("The model Claude Code runs as; its own default when empty"),
+    minutes: z.number().default(20).describe("How long the agent gets for one case"),
+    judge: z.boolean().default(false).describe("Also have a model score how well the scripts teach"),
+  },
+  task: async (input: Case, { span, parameters, metadata, signal }): Promise<Output> => {
+    // An experiment doesn't record its parameters, and the judge reads its switch here.
+    Object.assign(metadata, parameters);
+    const run = await startKaja(input, join(runsDir, stamp, `${String(++started).padStart(2, "0")}-${metadata.name ?? "case"}`)).catch((error) => {
+      if (error instanceof Stop) {
+        // The abort that follows is reported without its reason.
+        console.error(`\n${error.message}\n`);
+        stop.abort(error);
+      }
+      throw error;
+    });
+    const deadline = new AbortController();
+    const timer = setTimeout(() => deadline.abort(), parameters.minutes * 60_000);
+    signal?.addEventListener("abort", () => deadline.abort());
+    try {
+      const options = {
+        cwd: run.agentDir,
+        mcpServers: { kaja: run.mcp },
+        strictMcpConfig: true,
+        allowedTools: ["mcp__kaja", "WebSearch", "WebFetch"],
+        systemPrompt: { type: "preset" as const, preset: "claude_code" as const },
+        model: parameters.model || undefined,
+        abortController: deadline,
+      };
+      const replies = [...(input.replies ?? [])];
+      let turn = await ask(input.prompt, options);
+      let turns = turn.num_turns;
+      while (replies.length && turn.result.includes("?") && !deadline.signal.aborted) {
+        turn = await ask(replies.shift()!, { ...options, resume: turn.session_id });
+        turns += turn.num_turns;
+      }
+      const workspace = await run.finish();
+
+      const { calls, events, screenshots } = run.harness;
+      const picture = (name: string) => new Attachment({ data: join(run.screensDir, name), filename: name, contentType: "image/png" });
+      // The proxy's own record of each call, with the window as that call left it. Not a
+      // tool span: the agent's own are, and Braintrust counts those.
+      for (const call of calls) {
+        const at = (run.startedAt + call.at) / 1000;
+        const child = span.startSpan({ name: call.tool, type: "function", startTime: at });
+        child.log({
+          input: call.arguments,
+          output: { text: call.text, structured: call.structured, window: call.screenshot && picture(call.screenshot) },
+          error: call.isError ? call.text : undefined,
+        });
+        child.end({ endTime: at + call.durationMs / 1000 });
+      }
+      const output = { answer: turn.result, calls, workspace, events, screens: screenshots.map((name) => ({ name, image: picture(name) })) };
+      // On the row rather than as span metrics, which only the task's span would carry.
+      metadata.counts = { ...counts(output), turns };
+      return output;
+    } finally {
+      clearTimeout(timer);
+      await run.close();
+    }
+  },
+  scores: [checks, judge],
+  trialCount: Number(process.env.KAJA_EVAL_TRIALS ?? 1),
+  // A run takes the screen and Kaja's MCP port, so there is one at a time.
+  maxConcurrency: 1,
+  signal: stop.signal,
+});
