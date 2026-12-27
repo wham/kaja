@@ -760,7 +760,7 @@ Console.RunSelect = function ({ groups, selectedGroup, onSelect, onClear, now, c
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="bottom" className="w-[300px] p-0">
         <div className="flex items-center justify-between border-b border-border px-3 py-2">
-          <span className="text-xs tracking-[0.06em] text-muted-foreground">RUNS</span>
+          <span className="text-xs text-muted-foreground">Runs</span>
           <span className="font-mono text-xs text-muted-foreground">{groups.length}</span>
         </div>
         <div className="overflow-y-auto" style={{ maxHeight: MAX_VISIBLE_RUN_ROWS * RUN_ROW_HEIGHT }}>

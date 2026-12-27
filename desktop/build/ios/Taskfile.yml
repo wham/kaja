@@ -253,6 +253,7 @@ tasks:
       - build/ios/Taskfile.yml
       - build/ios/Info.plist.tmpl
       - build/ios/appicon.png
+      - build/ios/LaunchBackground.colorset/Contents.json
     generates:
       - build/ios/xcode/main/main.m
       - build/ios/xcode/main.xcodeproj/project.pbxproj
@@ -267,6 +268,9 @@ tasks:
           SIZE=$(sips -g pixelWidth "$ICON" | awk '/pixelWidth/ { print $2 }')
           sips -z "$SIZE" "$SIZE" build/ios/appicon.png --out "$ICON" >/dev/null
         done
+      # The colour the launch screen and Wails' first window are painted, which
+      # is the page's own background (surfaces.ts) in the phone's appearance.
+      - cp -R build/ios/LaunchBackground.colorset build/ios/xcode/main/Assets.xcassets/
       # Wails' own plist names the executable `wailsapp`, which is not what
       # Xcode links, so a device refuses the bundle as having no executable.
       - bash -c '. ../scripts/common && product_plist ios/Info.plist.tmpl' > build/ios/xcode/main/Info.plist

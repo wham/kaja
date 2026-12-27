@@ -115,9 +115,9 @@ export const PhoneRow = forwardRef<HTMLDivElement, PhoneRowProps>(function Phone
 });
 
 /** A group's name over its rows, the way a phone's own lists head a section. */
-export function PhoneSection({ children, trailing }: { children: React.ReactNode; trailing?: React.ReactNode }) {
+export function PhoneSection({ children, trailing, sticky }: { children: React.ReactNode; trailing?: React.ReactNode; sticky?: boolean }) {
   return (
-    <div className="flex min-h-9 items-center gap-2 px-3 pt-3 pb-1 text-[15px] text-muted-foreground">
+    <div className={cn("flex min-h-9 items-center gap-2 px-3 pt-3 pb-1 text-[15px] text-muted-foreground", sticky && "sticky top-0 z-10 bg-chrome")}>
       <span className="min-w-0 flex-1 truncate">{children}</span>
       {trailing}
     </div>

@@ -26,8 +26,15 @@ import { groupServicesByPackage, hasMultiplePackages, serviceNodeId } from "./tr
 import { SidebarBlankslate } from "./SidebarBlankslate";
 import { WorkspaceMenu } from "./WorkspaceMenu";
 
-// Where the Apps tab has been taken: an app, then a package where the app has more than
-// one, then a service. Absent is the list of apps.
+// Where the Apps tab has been taken: an app, then a package and a service where the app
+// is too large for one list. Absent is the list of apps.
+// Methods a level lists outright, under their services. Past it the level is walked.
+const ONE_LIST = 40;
+
+function fitsOneList(services: Service[]): boolean {
+  return services.length <= 1 || services.reduce((count, service) => count + service.methods.length, 0) <= ONE_LIST;
+}
+
 // How far right a finger travels before it is read as going back a level.
 const BACK_SWIPE = 72;
 
@@ -314,6 +321,37 @@ function AppLevel({
     );
   }
 
+  const recompile = app.services.length === 0 && app.compilation.status === "error" && (
+    <>
+      {/* A phone has no hover for the marker's tooltip, so the reason is stated. */}
+      <p className="px-3 py-2 text-[15px] break-words text-destructive">{firstErrorMessage(app) ?? "Compilation failed"}</p>
+      <PhoneRow icon={<RotateCw size={PHONE_ICON} />} onClick={() => onRecompileApp(appName)}>
+        Recompile
+      </PhoneRow>
+    </>
+  );
+
+  const services = level.pkg ? app.services.filter((candidate) => candidate.packageName === level.pkg) : app.services;
+
+  if (fitsOneList(services)) {
+    return (
+      <nav aria-label={level.pkg ?? appName}>
+        {header}
+        {services.map((candidate) => (
+          <section key={serviceNodeId(appName, candidate)} aria-label={candidate.name}>
+            <PhoneSection sticky>
+              {packages && !level.pkg && candidate.packageName ? `${candidate.packageName}.${candidate.name}` : candidate.name}
+            </PhoneSection>
+            {candidate.methods.map((method) => (
+              <MethodRow key={method.name} app={app} service={candidate} method={method} onSelect={onSelect} />
+            ))}
+          </section>
+        ))}
+        {recompile}
+      </nav>
+    );
+  }
+
   if (packages && !level.pkg) {
     return (
       <nav aria-label={appName}>
@@ -328,11 +366,10 @@ function AppLevel({
     );
   }
 
-  const services = level.pkg ? app.services.filter((candidate) => candidate.packageName === level.pkg) : app.services;
   return (
     <nav aria-label={appName}>
       {header}
-      {services.length > 0 && <PhoneSection>Services</PhoneSection>}
+      <PhoneSection>Services</PhoneSection>
       {services.map((candidate) => {
         const id = serviceNodeId(appName, candidate);
         return (
@@ -341,15 +378,6 @@ function AppLevel({
           </PhoneRow>
         );
       })}
-      {services.length === 0 && app.compilation.status === "error" && (
-        <>
-          {/* A phone has no hover for the marker's tooltip, so the reason is stated. */}
-          <p className="px-3 py-2 text-[15px] break-words text-destructive">{firstErrorMessage(app) ?? "Compilation failed"}</p>
-          <PhoneRow icon={<RotateCw size={PHONE_ICON} />} onClick={() => onRecompileApp(appName)}>
-            Recompile
-          </PhoneRow>
-        </>
-      )}
     </nav>
   );
 }
