@@ -181,7 +181,8 @@ offers itself to an agent over an NDJSON stream it holds open, and a stream is a
 response the scheme handler writes in pieces exactly as it writes a server
 stream's frames. So the desktop is one browser with one window permanently
 attached, and `pkg/agent` is the whole of the bridge on both builds — the
-loopback listener on `127.0.0.1:41521` is only `ServeMCP` in front of it, there
+loopback listener (`127.0.0.1:41521` unless `KAJA_MCP_PORT`, the person's setting
+or kaja.json's `mcp.port` names another port) is only `ServeMCP` in front of it, there
 because an agent lives in another process and cannot fetch a `wails://` URL.
 
 What crosses a Wails binding instead is what only the desktop can do at all:

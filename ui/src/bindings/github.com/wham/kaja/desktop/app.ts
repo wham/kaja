@@ -77,6 +77,16 @@ export function ResolvedVariables(): $CancellablePromise<{ [_ in string]?: strin
 }
 
 /**
+ * SetMCPPort writes the person's own port, 0 to have none, and moves a listener that
+ * is up, or that failed to come up, onto whatever port that leaves.
+ */
+export function SetMCPPort(port: number): $CancellablePromise<$models.MCPInfo> {
+    return $Call.ByID(2005357578, port).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * SetMCPServerEnabled starts or stops the loopback server, writes the switch into the
  * settings so the next launch comes up the same way, and returns its new state.
  */

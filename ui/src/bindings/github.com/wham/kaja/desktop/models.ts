@@ -8,13 +8,20 @@ import { Create as $Create } from "@wailsio/runtime";
 /**
  * MCPInfo is reported to the UI so it can show and control the MCP server and attach
  * its window to the session that server reaches. Error is set when the server couldn't
- * start (e.g. the fixed port was already in use).
+ * start (e.g. the port was already in use).
  */
 export class MCPInfo {
     "enabled": boolean;
     "url": string;
     "token": string;
     "error": string;
+
+    /**
+     * Port is the one the listener binds when it is on, and PortSource what named it:
+     * "environment", "settings", "workspace", or "" for the default.
+     */
+    "port": number;
+    "portSource": string;
 
     /**
      * ErrorCommand is what to run in a terminal to see what Error is about.
@@ -47,6 +54,12 @@ export class MCPInfo {
         if (!("error" in $$source)) {
             this["error"] = "";
         }
+        if (!("port" in $$source)) {
+            this["port"] = 0;
+        }
+        if (!("portSource" in $$source)) {
+            this["portSource"] = "";
+        }
         if (!("errorCommand" in $$source)) {
             this["errorCommand"] = "";
         }
@@ -64,10 +77,10 @@ export class MCPInfo {
      * Creates a new MCPInfo instance from a string or object.
      */
     static createFrom($$source: any = {}): MCPInfo {
-        const $$createField6_0 = $$createType0;
+        const $$createField8_0 = $$createType0;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("configurationPaths" in $$parsedSource) {
-            $$parsedSource["configurationPaths"] = $$createField6_0($$parsedSource["configurationPaths"]);
+            $$parsedSource["configurationPaths"] = $$createField8_0($$parsedSource["configurationPaths"]);
         }
         return new MCPInfo($$parsedSource as Partial<MCPInfo>);
     }

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	assets "github.com/wham/kaja/v2"
@@ -15,6 +16,8 @@ import (
 	"github.com/wham/kaja/v2/pkg/api"
 	"github.com/wham/kaja/v2/pkg/router"
 )
+
+const defaultPort = 41520
 
 // GitRef is the git commit hash or tag, set at build time via ldflags
 var GitRef string
@@ -93,13 +96,28 @@ func main() {
 	// not visible with Docker's -a STDOUT flag — its output is buffered. Ideally rewrite
 	// the launch scripts to use the /status endpoint.
 	fmt.Println("Server started")
-	slog.Info("Server started", "URL", "http://localhost:41520")
+	port := listenPort(os.Getenv("KAJA_PORT"))
+	slog.Info("Server started", "URL", fmt.Sprintf("http://localhost:%d", port))
 	// No write timeout: a watch and a long stream are responses that take as long as
 	// they take. The header timeout is what a client holding a connection open
 	// without saying anything costs.
-	server := &http.Server{Addr: ":41520", Handler: root, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
+	server := &http.Server{Addr: fmt.Sprintf(":%d", port), Handler: root, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
 	slog.Error("Failed to start server", "error", server.ListenAndServe())
 	os.Exit(1)
+}
+
+// listenPort is the one port a served kaja answers on, MCP included. KAJA_PORT moves it
+// so that two can run on one machine.
+func listenPort(value string) int {
+	if value == "" {
+		return defaultPort
+	}
+	port, err := strconv.Atoi(value)
+	if err != nil || port < 1 || port > 65535 {
+		slog.Warn("Ignored KAJA_PORT, which is not a port", "value", value)
+		return defaultPort
+	}
+	return port
 }
 
 func logRequest(next http.Handler) http.Handler {

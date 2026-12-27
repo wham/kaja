@@ -113,10 +113,12 @@ type App struct {
 
 	// The switchboard an agent reaches this window through, and the optional loopback
 	// listener that puts it in front of a process that is not this one. Guarded by mcpMu.
-	agents          *agent.Registry
-	mcpMu           sync.Mutex
-	mcpServer       *http.Server
-	mcpURL          string
+	agents    *agent.Registry
+	mcpMu     sync.Mutex
+	mcpServer *http.Server
+	mcpURL    string
+	// The port the last start asked for, whether or not it opened.
+	mcpBoundPort    int
 	mcpToken        string
 	mcpError        string
 	mcpErrorCommand string

@@ -865,11 +865,17 @@ export interface Workspace {
 }
 
 /**
- * WorkspaceMcp is what kaja.json says about the agent session. Only `enabled`: the
- * endpoint and the token are addresses, and both are the person's.
+ * WorkspaceMcp is what kaja.json says about the agent session. The token is an
+ * address and the person's, so it is never here.
  */
 export interface WorkspaceMcp {
     enabled: boolean;
+    /**
+     * The loopback port the desktop's MCP listener binds, where neither KAJA_MCP_PORT
+     * nor the person's own setting names one. A served kaja answers MCP on the port it
+     * is served on and ignores this.
+     */
+    port: number;
 }
 
 /**
@@ -1773,7 +1779,8 @@ export const Workspace: MessageType<Workspace> = new MessageType<Workspace>("Wor
 ]);
 
 export const WorkspaceMcp: MessageType<WorkspaceMcp> = new MessageType<WorkspaceMcp>("WorkspaceMcp", [
-    { no: 1, name: "enabled", kind: "scalar", T: 8 }
+    { no: 1, name: "enabled", kind: "scalar", T: 8 },
+    { no: 2, name: "port", kind: "scalar", T: 5 }
 ]);
 
 export const WorkspaceApp: MessageType<WorkspaceApp> = new MessageType<WorkspaceApp>("WorkspaceApp", [

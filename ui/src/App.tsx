@@ -114,7 +114,7 @@ import { KeyboardShortcuts, type ResetAllControl } from "./KeyboardShortcuts";
 import { effectiveShortcuts, saveMcpEnabled, saveShortcuts, useSettings } from "./settings";
 import { matchesShortcut, setShortcutOverrides, useShortcutLabel } from "./shortcuts";
 import { Mcp, idleUrl } from "./Mcp";
-import { mcpStatusOf, type McpControl } from "./mcpState";
+import { mcpStatusOf, type McpConnection, type McpControl } from "./mcpState";
 import { useWorkspaceChanges } from "./useWorkspaceChanges";
 import { isNewGeneration, loadWorkspace } from "./workspaceLoad";
 import { usePersistedState } from "./usePersistedState";
@@ -327,7 +327,7 @@ export function App() {
   // copyable — with the server off. Only `enabled` is the switch. On the desktop the
   // process read it at startup and reports what it did.
   const mcpEnabled = settings.mcp.enabled ?? workspace?.mcp?.enabled === true;
-  const mcpConnection = useMemo(() => {
+  const mcpConnection = useMemo((): McpConnection | undefined => {
     if (isWailsEnvironment()) return mcpInfo;
     if (!agentState.url || !agentState.token) return undefined;
     return { enabled: mcpEnabled, url: agentState.url, token: agentState.token, error: "" };
@@ -361,6 +361,8 @@ export function App() {
           token: "",
           error: rpcErrorMessage(err),
           errorCommand: "",
+          port: current?.port ?? 0,
+          portSource: current?.portSource ?? "",
           intents: current?.intents ?? false,
           configurationPaths: current?.configurationPaths ?? {},
         }));
@@ -386,6 +388,20 @@ export function App() {
         setMcpInfo((current) => (current ? { ...current, error: rpcErrorMessage(err) } : current));
       });
   }, []);
+  const setMCPPort = useCallback((port: number) => {
+    const request = ++mcpRequestRef.current;
+    void desktop()
+      .then((app) => app.SetMCPPort(port))
+      .then((info) => {
+        if (mcpRequestRef.current !== request) return;
+        setMcpInfo(info);
+        if ((info.enabled || info.intents) && info.token) agentSession.adopt(info.token);
+      })
+      .catch((err) => {
+        if (mcpRequestRef.current !== request) return;
+        setMcpInfo((current) => (current ? { ...current, error: rpcErrorMessage(err) } : current));
+      });
+  }, []);
   const mcpControl: McpControl | undefined = useMemo(
     () =>
       isWailsEnvironment()
@@ -399,6 +415,7 @@ export function App() {
               error: mcpInfo?.error || agentState.error,
               setEnabled: setMCPEnabled,
               regenerateToken: regenerateMCPToken,
+              setPort: setMCPPort,
             }
         : !agentState.available
           ? undefined
@@ -410,7 +427,7 @@ export function App() {
               setEnabled: setMCPEnabled,
               regenerateToken: regenerateMCPToken,
             },
-    [mcpInfo, mcpEnabled, agentState.available, agentState.attached, agentState.onDuty, agentState.error, setMCPEnabled, regenerateMCPToken],
+    [mcpInfo, mcpEnabled, agentState.available, agentState.attached, agentState.onDuty, agentState.error, setMCPEnabled, regenerateMCPToken, setMCPPort],
   );
   // The plug in the sidebar's band and the page's headline are one derivation, so the
   // two can never say different things about the same server.
@@ -2749,8 +2766,8 @@ export function App() {
   // Offered where there is a switch to turn the server on, or where it is on with none.
   const kajaMcpReachable = mcpControl !== undefined || mcpConnection?.enabled === true;
   const kajaMcp = useMemo(
-    () => (kajaMcpReachable && mcpToken ? { endpoint: mcpConnection?.url || idleUrl(), connect: onConnectKajaMcp } : undefined),
-    [kajaMcpReachable, mcpToken, mcpConnection?.url, onConnectKajaMcp],
+    () => (kajaMcpReachable && mcpToken ? { endpoint: mcpConnection?.url || idleUrl(mcpConnection?.port), connect: onConnectKajaMcp } : undefined),
+    [kajaMcpReachable, mcpToken, mcpConnection?.url, mcpConnection?.port, onConnectKajaMcp],
   );
 
   const onDeleteApp = useCallback(

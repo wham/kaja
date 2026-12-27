@@ -6,9 +6,10 @@ import { cn } from "./cn";
 import { Button } from "./components/button";
 import { Checkbox } from "./components/checkbox";
 import { IconButton } from "./components/icon-button";
+import { Input } from "./components/input";
 import { Switch } from "./components/switch";
 import { containerUrl, mcpAgents, type McpAgent, type McpAgentKind, type McpEndpoint } from "./mcpAgents";
-import { isListening, mcpDotClass, mcpStatusOf, type McpConnection, type McpControl } from "./mcpState";
+import { DEFAULT_MCP_PORT, isListening, mcpDotClass, mcpStatusOf, parsePort, type McpConnection, type McpControl } from "./mcpState";
 import { PHONE_QUERY } from "./phone";
 import { useMediaQuery } from "./useMediaQuery";
 import { desktop, isIOSApp, isWailsEnvironment, openInBrowser } from "./wails";
@@ -23,8 +24,8 @@ const ARMED_MS = 4000;
 
 // The address this build answers on, which is what the page names before a server has
 // reported one of its own.
-export function idleUrl(): string {
-  return isWailsEnvironment() ? "http://127.0.0.1:41521/mcp" : `${window.location.origin}/mcp`;
+export function idleUrl(port?: number): string {
+  return isWailsEnvironment() ? `http://127.0.0.1:${port || DEFAULT_MCP_PORT}/mcp` : `${window.location.origin}/mcp`;
 }
 
 type CopyTarget = "url" | "token" | "snippet" | "command";
@@ -67,7 +68,7 @@ export function Mcp({ info, control, active }: { info?: McpConnection; control: 
   // The token is the workspace's address on the desktop and this browser's on the web,
   // and on neither is it the server's: a stopped server still has the one every pasted
   // configuration names, which is why the band states both with the switch off.
-  const endpoint: McpEndpoint = { url: info?.url || idleUrl(), token: info?.token ?? "" };
+  const endpoint: McpEndpoint = { url: info?.url || idleUrl(info?.port), token: info?.token ?? "" };
   const fromContainer = agent.container ? containerUrl(endpoint.url) : undefined;
   const agentEndpoint = fromContainer && inContainer ? { ...endpoint, url: fromContainer } : endpoint;
   const snippet = agent.snippet(agentEndpoint);
@@ -105,6 +106,8 @@ export function Mcp({ info, control, active }: { info?: McpConnection; control: 
       window.location.href = link;
     }
   };
+
+  const port = info?.port && control.setPort ? <PortField port={info.port} source={info.portSource} phone={phone} onSet={control.setPort} /> : undefined;
 
   if (phone) {
     const group = "divide-y divide-border overflow-hidden rounded-xl border border-border bg-card";
@@ -145,6 +148,7 @@ export function Mcp({ info, control, active }: { info?: McpConnection; control: 
               {copyButton("command", "command", errorCommand)}
             </div>
           )}
+          {port}
           <div className="flex min-h-14 items-center gap-2 px-4 py-2">
             <div className="min-w-0 flex-1">
               <div className="text-[13px] text-muted-foreground">Endpoint</div>
@@ -265,6 +269,7 @@ export function Mcp({ info, control, active }: { info?: McpConnection; control: 
           )}
           {status.state === "error" && <Verb icon={RotateCw} label="Retry" onClick={() => control.setEnabled(true)} />}
         </div>
+        {port}
         <Field label="Endpoint" value={endpoint.url} lit={listening} copied={copied === "url"} onCopy={() => copy("url", endpoint.url)} />
         <div className="flex min-w-0 items-center gap-1">
           <Field
@@ -350,6 +355,72 @@ const agentGroups: { kind: McpAgentKind; label: string }[] = [
 function where(agent: McpAgent): string {
   const lead = agent.file ? "paste into" : "run in a terminal";
   return agent.install ? `Or ${lead}` : lead[0].toUpperCase() + lead.slice(1);
+}
+
+// The one thing on the band that is typed. It commits on Enter or on leaving, and an
+// empty field goes back to the port nobody chose here.
+function PortField({ port, source, phone, onSet }: { port: number; source?: string; phone: boolean; onSet: (port: number) => void }) {
+  const [draft, setDraft] = useState<string>();
+  const invalid = draft !== undefined && draft.trim() !== "" && parsePort(draft) === undefined;
+  const [refused, setRefused] = useState(false);
+  const locked = source === "environment";
+  const note = locked ? "set by KAJA_MCP_PORT" : source === "workspace" ? "from kaja.json" : undefined;
+
+  const commit = () => {
+    if (draft === undefined) return;
+    if (invalid) {
+      setRefused(true);
+      return;
+    }
+    const next = draft.trim() === "" ? 0 : parsePort(draft)!;
+    setDraft(undefined);
+    if (next !== port || (next !== 0 && source !== "settings")) onSet(next);
+  };
+
+  const field = locked ? (
+    <span className={cn("font-mono", phone ? "text-[15px]" : "text-xs")}>{port}</span>
+  ) : (
+    <Input
+      aria-label="MCP port"
+      aria-invalid={refused && invalid}
+      inputMode="numeric"
+      value={draft ?? String(port)}
+      onChange={(event) => {
+        setRefused(false);
+        setDraft(event.target.value);
+      }}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") commit();
+        if (event.key === "Escape") setDraft(undefined);
+      }}
+      className={cn(
+        "shrink-0 font-mono shadow-none",
+        phone ? "w-24 text-right text-[15px]" : "h-[22px] w-16 rounded px-1.5 py-0 text-xs",
+        refused && invalid && "border-destructive",
+      )}
+    />
+  );
+  const said = refused && invalid ? "1024 to 65535" : note;
+
+  if (phone) {
+    return (
+      <div className="flex min-h-14 items-center gap-2 px-4 py-2">
+        <div className="min-w-0 flex-1">
+          <div className="text-[16px]">Port</div>
+          {said && <div className={cn("text-[13px]", refused && invalid ? "text-destructive" : "text-muted-foreground")}>{said}</div>}
+        </div>
+        {field}
+      </div>
+    );
+  }
+  return (
+    <div className="flex min-w-0 items-center gap-1.5">
+      <span className="shrink-0 text-xs text-muted-foreground">Port</span>
+      {field}
+      {said && <span className={cn("shrink-0 text-xs", refused && invalid ? "text-destructive" : "text-muted-foreground")}>{said}</span>}
+    </div>
+  );
 }
 
 // One of the two strings you have to move by hand.

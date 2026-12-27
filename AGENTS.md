@@ -75,7 +75,7 @@ The desktop's page is served from `wails://` and a kaja may be served over plain
 ## Workspace, settings and variables
 
 - **A workspace is a folder holding a kaja.json; its scripts are the `.ts` files in it.** Relative paths in the file resolve inside the folder, once, in `resolveWorkspacePaths`. The process's working directory means nothing.
-- **What would a teammate cloning the repo want?** That is the workspace's. Shortcuts, the MCP switch and token, and the list of workspaces are the person's: `settings.json` on the desktop, `localStorage` in a browser, and not on the Api service. The workspace's own `shortcuts` and `mcp.enabled` are only defaults, never written by the UI, and the desktop doesn't open its MCP listener for a workspace that asks.
+- **What would a teammate cloning the repo want?** That is the workspace's. Shortcuts, the MCP switch and token, and the list of workspaces are the person's: `settings.json` on the desktop, `localStorage` in a browser, and not on the Api service. The workspace's own `shortcuts`, `mcp.enabled` and `mcp.port` are only defaults, never written by the UI, and the desktop doesn't open its MCP listener for a workspace that asks. The desktop's MCP port is `KAJA_MCP_PORT`, then the person's, then the workspace's; a served kaja has the one port, `KAJA_PORT`, and answers MCP on it.
 - The desktop knows several workspaces and has one open. That is what lets the Api service take no workspace parameter.
 - **Whether the workspace can be written is one answer**, `Runtime.can_update_workspace`, settled at startup and covering kaja.json and scripts alike. Ask `canWriteScripts(runtime)`, never which platform this is.
 - `Runtime` and the variable statuses ride beside `Workspace` in responses and are never saved into it.
