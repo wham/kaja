@@ -25,7 +25,7 @@ const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
 const stop = new AbortController();
 let started = 0;
 
-Eval("My Project", {
+Eval("Kaja", {
   data: () =>
     Object.entries(cases)
       .filter(([name]) => !named.length || named.includes(name))
