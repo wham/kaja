@@ -8,3 +8,6 @@
 /ui/node_modules
 /ui/package.json.md5
 /evals/runs
+/evals/node_modules
+.env.braintrust
+.braintrust.json
