@@ -35,6 +35,13 @@ for tool in bun bt xcodebuild; do
     command -v "$tool" > /dev/null || { echo "error: $tool is not installed" >&2; exit 1; }
 done
 
+# Asked before the build and before Braintrust opens an experiment for nothing.
+HOLDER=$(lsof -nP -iTCP:41521 -sTCP:LISTEN -Fc | sed -n 's/^c//p' | head -1)
+if [ -n "$HOLDER" ]; then
+    echo "error: port 41521 is held by $HOLDER; quit it first, since the eval's Kaja serves MCP there" >&2
+    exit 1
+fi
+
 if $BUILD; then
     scripts/desktop-build > /dev/null
 fi
