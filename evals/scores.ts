@@ -1,7 +1,7 @@
 // What a run is scored on. Every scorer reads the task's output alone, the calls the MCP
 // proxy recorded and the workspace as the agent left it, so a logged run can be scored again.
 import type { Attachment } from "braintrust";
-import { ask } from "./agent";
+import { startAgent, type AgentName } from "./agent";
 import type { ToolCall } from "./harness";
 import type { Case, Workspace } from "./kaja";
 
@@ -124,7 +124,8 @@ export function counts(output: Output): Record<string, number> {
 
 const judged = ["progression", "coverage", "readability"];
 
-// Asked for with the judge parameter, which the task copies into the row's metadata.
+// Asked for with the judge parameter, which the task copies into the row's metadata. The
+// judge is the agent that was tested, so a run is paid for by one subscription.
 export async function judge({ input, output, metadata }: Scored) {
   if (!metadata?.judge) {
     return null;
@@ -147,7 +148,8 @@ Score how well this teaches the API to someone who has never used it, each from 
 - readability: would a person understand each script, and what it shows, from reading it
 
 Answer with one JSON object and nothing else: {"progression": n, "coverage": n, "readability": n, "notes": "two sentences"}`;
-  const text = (await ask(rubric, { tools: [] })).result;
+  const agent = await startAgent((metadata.agent as AgentName | undefined) ?? "claude", {});
+  const text = await agent.ask(rubric).then((turn) => turn.answer).finally(() => agent.close());
   const verdict = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
   return judged.map((name) => ({ name, score: (Number(verdict[name]) - 1) / 4, metadata: { notes: verdict.notes } }));
 }
