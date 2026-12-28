@@ -4,7 +4,7 @@
 import { join } from "node:path";
 import { Attachment, Eval } from "braintrust";
 import { z } from "zod";
-import { ask } from "./agent";
+import { agentNames, startAgent, type Agent } from "./agent";
 import { runsDir, startKaja, Stop, type Case } from "./kaja";
 import { checks, counts, judge, type Output } from "./scores";
 
@@ -31,7 +31,8 @@ Eval("Kaja", {
       .filter(([name]) => !named.length || named.includes(name))
       .map(([name, input]) => ({ input, metadata: { name } as Record<string, unknown> })),
   parameters: {
-    model: z.string().default("").describe("The model Claude Code runs as; its own default when empty"),
+    agent: z.enum(agentNames).default("claude").describe("Who is asked: Claude Code or Copilot CLI"),
+    model: z.string().default("").describe("The model the agent runs as, by the agent's own name for it; its own default when empty"),
     minutes: z.number().default(20).describe("How long the agent gets for one case"),
     judge: z.boolean().default(false).describe("Also have a model score how well the scripts teach"),
   },
@@ -49,22 +50,15 @@ Eval("Kaja", {
     const deadline = new AbortController();
     const timer = setTimeout(() => deadline.abort(), parameters.minutes * 60_000);
     signal?.addEventListener("abort", () => deadline.abort());
+    let agent: Agent | undefined;
     try {
-      const options = {
-        cwd: run.agentDir,
-        mcpServers: { kaja: run.mcp },
-        strictMcpConfig: true,
-        allowedTools: ["mcp__kaja", "WebSearch", "WebFetch"],
-        systemPrompt: { type: "preset" as const, preset: "claude_code" as const },
-        model: parameters.model || undefined,
-        abortController: deadline,
-      };
+      agent = await startAgent(parameters.agent, { model: parameters.model, work: { cwd: run.agentDir, mcp: run.mcp }, signal: deadline.signal });
       const replies = [...(input.replies ?? [])];
-      let turn = await ask(input.prompt, options);
-      let turns = turn.num_turns;
-      while (replies.length && turn.result.includes("?") && !deadline.signal.aborted) {
-        turn = await ask(replies.shift()!, { ...options, resume: turn.session_id });
-        turns += turn.num_turns;
+      let turn = await agent.ask(input.prompt);
+      let turns = turn.turns;
+      while (replies.length && turn.answer.includes("?") && !deadline.signal.aborted) {
+        turn = await agent.ask(replies.shift()!);
+        turns += turn.turns;
       }
       const workspace = await run.finish();
 
@@ -82,12 +76,13 @@ Eval("Kaja", {
         });
         child.end({ endTime: at + call.durationMs / 1000 });
       }
-      const output = { answer: turn.result, calls, workspace, events, screens: screenshots.map((name) => ({ name, image: picture(name) })) };
+      const output = { answer: turn.answer, calls, workspace, events, screens: screenshots.map((name) => ({ name, image: picture(name) })) };
       // On the row rather than as span metrics, which only the task's span would carry.
       metadata.counts = { ...counts(output), turns };
       return output;
     } finally {
       clearTimeout(timer);
+      await agent?.close();
       await run.close();
     }
   },

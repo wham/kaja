@@ -6,6 +6,7 @@
 #   scripts/eval [--no-build] [bt eval flags] [-- CASE...]
 #
 #   scripts/eval -- petstore github
+#   scripts/eval --param agent=copilot --param model=gpt-5.6-sol
 #   scripts/eval --param model=opus --param minutes=10 --param judge=true
 #   KAJA_EVAL_TRIALS=3 scripts/eval
 #   scripts/eval --dev          serves the eval to Braintrust's playground instead
@@ -15,8 +16,9 @@
 # use is not touched. It does take the screen: the window has to be in front to be
 # clicked and photographed, so leave the Mac alone while it runs.
 #
-# The agent is Claude Code, through its Agent SDK, and every run is paid for by whoever
-# is signed in to it. Braintrust's key is BRAINTRUST_API_KEY, or the .braintrust.json its
+# The agent is Claude Code, or Copilot CLI with agent=copilot, each through its own SDK,
+# and every run, the judge included, is paid for by whoever is signed in to it (`claude`
+# or `copilot login`). Braintrust's key is BRAINTRUST_API_KEY, or the .braintrust.json its
 # setup wizard leaves in the repo's root; --no-send-logs runs without one. What a run
 # leaves on disk, Kaja's log and the screenshots, is under evals/runs/<time>.
 set -e
