@@ -4,6 +4,7 @@ import type { Attachment } from "braintrust";
 import { startAgent, type AgentName } from "./agent";
 import type { ToolCall } from "./harness";
 import type { Case, Workspace } from "./kaja";
+import { lastRuns } from "./runs";
 
 export interface Output {
   answer: string;
@@ -53,21 +54,6 @@ function literalSecrets(value: unknown, key = ""): string[] {
     return Object.entries(value).flatMap(([name, inner]) => (name === "hints" ? [] : literalSecrets(inner, name)));
   }
   return [];
-}
-
-
-// A script was run if it ran by path, or inline as the very text that was saved.
-function lastRuns(output: Output): Map<string, ToolCall> {
-  const runs = output.calls.filter((call) => call.tool === "run_script");
-  const lastRunOf = new Map<string, ToolCall>();
-  for (const [script, source] of Object.entries(output.workspace.scripts)) {
-    const saved = source.trim();
-    const run = runs.findLast((item) => item.arguments.path === script || (typeof item.arguments.code === "string" && item.arguments.code.trim() === saved));
-    if (run) {
-      lastRunOf.set(script, run);
-    }
-  }
-  return lastRunOf;
 }
 
 export function checks({ output }: Scored) {
@@ -122,7 +108,8 @@ export function counts(output: Output): Record<string, number> {
   };
 }
 
-const judged = ["progression", "coverage", "readability"];
+// The options of the human review score `good_lesson` in Braintrust, so the two compare.
+const verdicts: Record<string, number> = { keep: 1, fix: 0.5, bin: 0 };
 
 // Asked for with the judge parameter, which the task copies into the row's metadata. The
 // judge is the agent that was tested, so a run is paid for by one subscription.
@@ -142,14 +129,18 @@ ${scripts || "(no scripts)"}
 --- what the agent said
 ${output.answer}
 
-Score how well this teaches the API to someone who has never used it, each from 1 (poor) to 5 (excellent):
-- progression: do the scripts go from the simplest call to composed ones, in an order worth following
-- coverage: do they touch the API's main nouns and verbs rather than one corner
-- readability: would a person understand each script, and what it shows, from reading it
+Would you give these scripts to a teammate who has never used the API?
+- keep: yes, as they are
+- fix: the right idea, but you would edit them first
+- bin: no, they don't teach the API
 
-Answer with one JSON object and nothing else: {"progression": n, "coverage": n, "readability": n, "notes": "two sentences"}`;
+Answer with one JSON object and nothing else: {"reason": "two sentences, naming the script and line that decided it", "verdict": "keep" | "fix" | "bin"}`;
   const agent = await startAgent((metadata.agent as AgentName | undefined) ?? "claude", {});
   const text = await agent.ask(rubric).then((turn) => turn.answer).finally(() => agent.close());
-  const verdict = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
-  return judged.map((name) => ({ name, score: (Number(verdict[name]) - 1) / 4, metadata: { notes: verdict.notes } }));
+  const { verdict, reason } = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  if (!Object.hasOwn(verdicts, verdict)) {
+    throw new Error(`the judge answered "${verdict}"`);
+  }
+  // Not `good_lesson` itself: a person's score lands on the same row and would replace it.
+  return { name: "good_lesson_judge", score: verdicts[verdict], metadata: { verdict, reason } };
 }

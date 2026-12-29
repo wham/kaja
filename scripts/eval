@@ -21,6 +21,13 @@
 # or `copilot login`). Braintrust's key is BRAINTRUST_API_KEY, or the .braintrust.json its
 # setup wizard leaves in the repo's root; --no-send-logs runs without one. What a run
 # leaves on disk, Kaja's log and the screenshots, is under evals/runs/<time>.
+#
+# A person grades a run in Braintrust's review mode (r in the experiment), in the Lesson
+# view, which shows each script beside the window it left. Once per project, and the push
+# again whenever the view changes:
+#
+#   cd evals && bt custom-views push lesson.trace-view.tsx --if-exists replace
+#   Settings > Human review: a categorical score good_lesson, Keep 100%, Fix 50%, Bin 0%
 set -e
 
 source "$(dirname "$0")/common"
