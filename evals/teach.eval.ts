@@ -34,7 +34,7 @@ Eval("Kaja", {
     agent: z.enum(agentNames).default("claude").describe("Who is asked: Claude Code or Copilot CLI"),
     model: z.string().default("").describe("The model the agent runs as, by the agent's own name for it; its own default when empty"),
     minutes: z.number().default(20).describe("How long the agent gets for one case"),
-    judge: z.boolean().default(false).describe("Also have a model score how well the scripts teach"),
+    judge: z.boolean().default(false).describe("Also have a model say whether the scripts are worth keeping"),
   },
   task: async (input: Case, { span, parameters, metadata, signal }): Promise<Output> => {
     // An experiment doesn't record its parameters, and the judge reads its switch here.
