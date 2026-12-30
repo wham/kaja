@@ -11,7 +11,9 @@ final class StandIn: XCTestCase {
     func testStandsIn() throws {
         let environment = ProcessInfo.processInfo.environment
         harness = URL(string: try XCTUnwrap(environment["KAJA_EVAL_HARNESS"]))
-        app = XCUIApplication(bundleIdentifier: try XCTUnwrap(environment["KAJA_EVAL_BUNDLE_ID"]))
+        // By path: every worktree that ran the eval has a copy under the same identifier,
+        // and macOS answers that with whichever it likes.
+        app = XCUIApplication(url: URL(fileURLWithPath: try XCTUnwrap(environment["KAJA_EVAL_APP"])))
         XCTAssertNotEqual(app.state, .notRunning, "the harness starts Kaja before this test")
         app.activate()
 

@@ -40,7 +40,7 @@ const builtApp = join(root, "desktop/build/bin/Kaja.app");
 const uitests = join(root, "desktop/uitests");
 export const runsDir = join(import.meta.dir, "runs");
 const derived = join(runsDir, ".xcode");
-// Its own identifier, so XCUITest attaches to this Kaja and not the person's.
+// Its own identifier, so macOS doesn't take this Kaja for the person's.
 const bundleId = "tools.kaja.Kaja.eval";
 const standInBuild = ["-project", "KajaUITests.xcodeproj", "-scheme", "KajaUITests", "-destination", "platform=macOS", "-derivedDataPath", derived];
 
@@ -157,7 +157,7 @@ export async function startKaja(spec: Case, dir: string): Promise<Run> {
         const log = join(dir, `standin-${launch}.log`);
         standIn = Bun.spawn(["xcodebuild", "test-without-building", ...standInBuild], {
           cwd: uitests,
-          env: { ...process.env, TEST_RUNNER_KAJA_EVAL_HARNESS: standInUrl, TEST_RUNNER_KAJA_EVAL_BUNDLE_ID: bundleId },
+          env: { ...process.env, TEST_RUNNER_KAJA_EVAL_HARNESS: standInUrl, TEST_RUNNER_KAJA_EVAL_APP: app },
           stdout: Bun.file(log),
           stderr: Bun.file(log),
         });
