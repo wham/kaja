@@ -169,8 +169,8 @@ export function AppPage({
         )}
 
         {calls.length > 0 && (
-          <section aria-label="Called lately" className="flex flex-col gap-1">
-            <h2 className="m-0 mb-1 text-xs font-semibold text-foreground">Called lately</h2>
+          <section aria-label="Recent calls" className="flex flex-col gap-1">
+            <h2 className="m-0 mb-1 text-xs font-semibold text-foreground">Recent calls</h2>
             {calls.map((call) => (
               <CallRowButton
                 key={`${call.fileId}/${call.service}.${call.method}/${call.at}`}
@@ -185,7 +185,7 @@ export function AppPage({
         {unused && ready && (
           <section aria-label="Start" className="flex flex-col gap-3">
             <p className={cn("m-0 text-muted-foreground", phone ? "text-[15px]" : "text-sm")}>
-              Nothing has called {appName} yet. {pickMethodHint(phone ?? false)}
+              No calls to {appName} yet. {pickMethodHint(phone ?? false)}
             </p>
             {prompts.length > 0 && (
               <div className="flex max-w-[680px] flex-col gap-1.5">

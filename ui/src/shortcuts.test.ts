@@ -142,8 +142,8 @@ test("scopes that cannot both be active are not a conflict", () => {
 test("a chord that cannot be a shortcut says why, and one that can says nothing", () => {
   expect(recordingRefusal(press({ key: "n" }), true)).toContain("needs");
   expect(recordingRefusal(press({ key: "N", shiftKey: true }), true)).toContain("needs");
-  expect(recordingRefusal(press({ key: "w", metaKey: true }), true)).toContain("belongs to the system");
-  expect(recordingRefusal(press({ key: "n", metaKey: true, ctrlKey: true }), true)).toContain("one key off a Mac");
+  expect(recordingRefusal(press({ key: "w", metaKey: true }), true)).toContain("reserved by the system");
+  expect(recordingRefusal(press({ key: "n", metaKey: true, ctrlKey: true }), true)).toContain("can't use both");
   // F5 is why a bare function key is allowed.
   expect(recordingRefusal(press({ key: "F5" }), true)).toBeUndefined();
   expect(recordingRefusal(press({ key: "k", metaKey: true }), true)).toBeUndefined();

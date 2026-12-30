@@ -103,7 +103,7 @@ export function mcpStatus({ enabled, listening, attached, onDuty, active, error 
   // answered a request at a time, so nothing here knows who has been pointed at it or
   // when they last called, and an idle minute is not an agent that never arrived.
   if (active) return { state: "active", headline: "Running", tone: "emerald" };
-  return { state: "running", headline: "Running", note: onDuty ? undefined : "another window of yours is on duty", tone: "muted" };
+  return { state: "running", headline: "Running", note: onDuty ? undefined : "agents are using another Kaja window", tone: "muted" };
 }
 
 /** The dot at the plug's corner and in front of the page's headline. */

@@ -504,7 +504,7 @@ func TestNoToolWritesAFile(t *testing.T) {
 		"name":      "create_script",
 		"arguments": map[string]string{"name": "x", "content": "1"},
 	}))
-	if !isError || !strings.Contains(text, "does not own") {
+	if !isError || !strings.Contains(text, "read-only") {
 		t.Errorf("expected the refusal to say why, got %q", text)
 	}
 }

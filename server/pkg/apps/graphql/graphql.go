@@ -89,7 +89,7 @@ func (a *App) Open(ctx context.Context, parameters map[string]string, protoDir s
 func (a *App) credential(ctx context.Context, parameters map[string]string) (map[string]string, error) {
 	if strings.TrimSpace(parameters["auth"]) == AuthOAuth {
 		if a.authorizer == nil {
-			return nil, fmt.Errorf("this kaja cannot sign in to a GraphQL server")
+			return nil, fmt.Errorf("this Kaja cannot sign in to a GraphQL server")
 		}
 		return a.authorizer.Credential(strings.TrimSpace(parameters["url"]))(ctx)
 	}

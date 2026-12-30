@@ -465,7 +465,7 @@ export function Console({
       />
     ) : (
       <Blank>
-        <div>This script has to parse before its canvas can be drawn.</div>
+        <div>Fix the syntax errors to see the canvas.</div>
       </Blank>
     );
 
@@ -477,10 +477,10 @@ export function Console({
     !selectedGroup || (hushed && !phone)
       ? undefined
       : hushed
-        ? { text: "Its calls are left out.", flip: stepped ? "Show the whole script" : "Show its calls" }
+        ? { text: "Calls are hidden.", flip: stepped ? "Show the whole script" : "Show its calls" }
         : fitsSteps && !outdated && outOfOrder
           ? flip
-            ? { text: "The script draws from its functions, so it ran in another order.", flip: "Show as it ran" }
+            ? { text: "Shown in script order. It ran in a different order.", flip: "Show as it ran" }
             : { text: "Shown in the order it ran.", flip: "Show in script order" }
           : undefined;
   const note = said && (

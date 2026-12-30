@@ -74,7 +74,7 @@ func (a *auth) withToken(ctx context.Context, authorizer *oauth.Authorizer, toke
 		return a, nil
 	}
 	if authorizer == nil {
-		return nil, fmt.Errorf("this kaja serves its workspace read-only, so it has no sign-in to send")
+		return nil, fmt.Errorf("this workspace is read-only, so it has no sign-in to send")
 	}
 	// The token is for one server. A base URL pointed somewhere else is a call
 	// the token must not go out with.
@@ -321,7 +321,7 @@ func (a *auth) describe() string {
 	case authBearer:
 		return "sending token as Authorization: " + a.authorizationScheme()
 	case authOAuth:
-		return "sending the token kaja signed in to " + a.signIn.resource + " for"
+		return "sending the token Kaja signed in to " + a.signIn.resource + " for"
 	case authClientCredentials:
 		return "exchanging the client ID and secret for a token at " + a.clientCredentials.TokenURL
 	case authBasic:

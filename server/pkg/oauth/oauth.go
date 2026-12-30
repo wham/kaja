@@ -344,7 +344,7 @@ func registerClient(client *http.Client, server *authorizationServer, redirectUR
 	defer response.Body.Close()
 	payload, _ := io.ReadAll(io.LimitReader(response.Body, metadataLimit))
 	if response.StatusCode >= 400 {
-		return nil, fmt.Errorf("the authorization server refused to register kaja: %s", summarize(payload))
+		return nil, fmt.Errorf("the authorization server refused to register Kaja: %s", summarize(payload))
 	}
 	registered := &registration{}
 	if err := json.Unmarshal(payload, registered); err != nil || registered.ClientID == "" {

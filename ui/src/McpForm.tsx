@@ -359,7 +359,7 @@ export function McpForm({
                       Or paste any endpoint. <span className="font-mono">{"${VARIABLES}"}</span> work here too.
                     </>
                   ) : (
-                    "Nothing typed here is a URL yet, so no server has been reached."
+                    "Enter a full URL."
                   )
                 }
               />
@@ -395,7 +395,7 @@ export function McpForm({
                 }}
                 duplicate={duplicateName}
                 readOnly={readOnly}
-                caption={nameTouched || !server ? undefined : `From ${server.name ? "what the server calls itself" : "the endpoint"}.`}
+                caption={nameTouched || !server ? undefined : `From the ${server.name ? "server's name" : "endpoint"}.`}
               />
             </FormSection>
           )}
@@ -548,7 +548,7 @@ export function AuthenticationSection({
   signIn,
   onSignIn,
   onSignOut,
-  clientNote = "Left empty, Kaja registers itself and takes the scopes the server names.",
+  clientNote = "Leave empty to register automatically with the server's scopes.",
   ownClientOnly = false,
 }: AuthenticationSectionProps) {
   const phone = useMediaQuery(PHONE_QUERY);
@@ -570,7 +570,7 @@ export function AuthenticationSection({
       <ChoiceList label="Authentication">
         <ChoiceCard selected={oauth}>
           <ChoiceRow selected={oauth} disabled={readOnly} onSelect={() => onSelect(AUTH_OAUTH)} icon={ShieldCheck}>
-            <ChoiceText phone={phone} label="Sign in" selected={oauth} caption="Kaja gets the token and keeps it renewed" />
+            <ChoiceText phone={phone} label="Sign in" selected={oauth} caption="Kaja gets and renews the token" />
             {signedIn && !waiting && <SignedInPill />}
           </ChoiceRow>
           {oauth && (

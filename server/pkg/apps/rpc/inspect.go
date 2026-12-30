@@ -111,8 +111,8 @@ func inspectReflection(parameters map[string]string, log func(string)) (*Server,
 	if len(result.Services) == 0 {
 		return nil, &Problem{
 			Kind:    ProblemNoServices,
-			Message: "The server reflects, but declares no services of its own.",
-			Detail:  "Only the reflection service answered. There is nothing for kaja to generate.",
+			Message: "The server has no services to call.",
+			Detail:  "It lists only the reflection service.",
 		}
 	}
 
@@ -289,7 +289,7 @@ func classify(err error) *Problem {
 	case grpccodes.Unauthenticated:
 		return &Problem{
 			Kind:    ProblemUnauthenticated,
-			Message: "The server wants a credential before it will list its services.",
+			Message: "The server requires authentication to list its services.",
 			Detail:  detail,
 		}
 	case grpccodes.PermissionDenied:
@@ -357,14 +357,14 @@ func looksLikeTLS(detail string) bool {
 func parseTarget(raw string) (*url.URL, *Problem) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
-		return nil, &Problem{Kind: ProblemTarget, Message: "Where is the server?", Detail: "kaja needs an address to dial."}
+		return nil, &Problem{Kind: ProblemTarget, Message: "Enter the server's address."}
 	}
 	parsed, err := url.Parse(trimmed)
 	if err != nil {
-		return nil, &Problem{Kind: ProblemTarget, Message: "That isn't an address kaja can dial.", Detail: err.Error()}
+		return nil, &Problem{Kind: ProblemTarget, Message: "That isn't an address Kaja can connect to.", Detail: err.Error()}
 	}
 	if grpc.ToGRPCTarget(parsed) == "" {
-		return nil, &Problem{Kind: ProblemTarget, Message: "That isn't an address kaja can dial.", Detail: trimmed}
+		return nil, &Problem{Kind: ProblemTarget, Message: "That isn't an address Kaja can connect to.", Detail: trimmed}
 	}
 	return parsed, nil
 }

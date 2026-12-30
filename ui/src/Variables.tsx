@@ -537,7 +537,7 @@ export function Variables({
       state.kind === "stored"
         ? state.needsEnvironment
           ? `This device has nowhere to store a value. Define ${state.storedEnv} in the environment.`
-          : `Kept ${storedWhere()}. Kaja never shows a stored value back.`
+          : `Stored ${storedWhere()}. It can't be viewed again.`
         : state.kind === "environment"
           ? status?.source === VariableSource.UNSET
             ? `${environmentName(row)} isn't set in this process's environment.`
@@ -1336,7 +1336,11 @@ function DeleteDialog({
       confirmButtonType="danger"
       onClose={(gesture) => onClose(gesture, clearStored)}
     >
-      {referenced.length > 0 && <span className="block">{referenced.join(" and ")} reference it. They will send the text as written.</span>}
+      {referenced.length > 0 && (
+        <span className="block">
+          Used by {referenced.join(" and ")}. Calls will send {`\${${deleting.name}}`} as plain text.
+        </span>
+      )}
       {deleting.held && (
         <span className="mt-3 flex items-center gap-2">
           <Checkbox checked={clearStored} onCheckedChange={(checked) => setClearStored(checked === true)} id="clear-stored" />
@@ -1474,7 +1478,7 @@ function UsedBy({
         })}
         <div className="my-1 border-t border-border" />
         <div className="flex h-6 items-center justify-between px-2">
-          <span className="text-xs text-muted-foreground">{scan.truncated ? "Scan stopped short" : scannedAgo(scan.at, Date.now())}</span>
+          <span className="text-xs text-muted-foreground">{scan.truncated ? "Scan incomplete" : scannedAgo(scan.at, Date.now())}</span>
           <button
             type="button"
             className="rounded-sm text-xs text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"

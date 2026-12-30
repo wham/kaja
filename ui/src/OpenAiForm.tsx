@@ -149,7 +149,7 @@ export function OpenAiForm({
                 }}
                 duplicate={duplicateName}
                 readOnly={readOnly}
-                caption={nameTouched ? undefined : "From the API. Rename if you'd rather."}
+                caption={nameTouched ? undefined : "From the API. You can change it."}
               />
             </FormSection>
           )}

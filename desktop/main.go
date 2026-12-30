@@ -307,7 +307,7 @@ func (a *App) buildAppMenu() *application.Menu {
 	appMenu.AddRole(application.WindowMenu)
 
 	helpMenu := appMenu.AddSubmenu("Help")
-	helpMenu.Add("Show Config in Finder").OnClick(func(*application.Context) {
+	helpMenu.Add("Show Workspace in Finder").OnClick(func(*application.Context) {
 		a.showWorkspaceInFinder()
 	})
 	helpMenu.Add("Show Logs in Finder").OnClick(func(*application.Context) {
@@ -402,7 +402,7 @@ func (a *App) OpenDirectoryDialog(start string) (string, error) {
 	dialog := a.app.Dialog.OpenFile().
 		CanChooseFiles(false).
 		CanChooseDirectories(true).
-		SetTitle("Select Workspace Directory")
+		SetTitle("Select Folder")
 	if start != "" {
 		dialog = dialog.SetDirectory(start)
 	}

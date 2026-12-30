@@ -166,7 +166,7 @@ function addFolderPath(paths: Set<string>, folder: string): void {
 export function folderNameError(name: string, siblings: string[]): string | undefined {
   const trimmed = name.trim();
   if (!trimmed) return "A folder needs a name";
-  if (trimmed.includes("/") || trimmed.startsWith(".")) return "A folder name is a plain name";
+  if (trimmed.includes("/") || trimmed.startsWith(".")) return "A folder name can't contain / or start with a dot";
   if (siblings.some((sibling) => sibling.toLowerCase() === trimmed.toLowerCase())) return `There is already a folder called “${trimmed}”`;
   return undefined;
 }
@@ -213,7 +213,7 @@ export function resolveScriptRename(fromFolder: string, typed: string): { folder
 export function scriptRenameError(typed: string, fromFolder: string, taken: { folder: string; name: string }[]): string | undefined {
   const target = resolveScriptRename(fromFolder, typed);
   if (!typed.trim()) return "A file needs a name";
-  if (!target) return "A file's name is a path inside the scripts folder";
+  if (!target) return "Enter a name or path inside the workspace folder";
   const clash = taken.find((script) => script.folder === target.folder && script.name.toLowerCase() === target.name.toLowerCase());
   if (clash) return `There is already a file called “${clash.name}”${target.folder ? ` in ${target.folder}` : ""}`;
   return undefined;

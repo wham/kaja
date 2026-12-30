@@ -75,7 +75,7 @@ func Inspect(ctx context.Context, parameters map[string]string, authorizer *oaut
 
 	credential, _, err := credentialSource(parameters, authorizer)
 	if err != nil {
-		return nil, &Problem{Kind: ProblemUnauthorized, Message: "This kaja cannot sign in to an MCP server.", Detail: err.Error()}
+		return nil, &Problem{Kind: ProblemUnauthorized, Message: "This Kaja cannot sign in to an MCP server.", Detail: err.Error()}
 	}
 	// Asked before the call rather than read out of the failure it would be: a
 	// server that has never been signed in to refuses the read with the same 401 a
@@ -115,7 +115,7 @@ func classify(err error) *Problem {
 		detail = upstreamDetail(upstream)
 		switch {
 		case upstream.Status == http.StatusUnauthorized:
-			return &Problem{Kind: ProblemUnauthorized, Message: "The server wants a credential.", Detail: detail}
+			return &Problem{Kind: ProblemUnauthorized, Message: "The server requires authentication.", Detail: detail}
 		case upstream.Status == http.StatusForbidden:
 			return &Problem{Kind: ProblemForbidden, Message: "The credential was rejected.", Detail: detail}
 		case upstream.Status == http.StatusNotFound || upstream.Status == http.StatusMethodNotAllowed:

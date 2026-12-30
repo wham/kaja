@@ -166,7 +166,7 @@ export function Mcp({ info, control, active }: { info?: McpConnection; control: 
           {written && (
             <button type="button" onClick={regenerate} className="flex min-h-12 w-full items-center gap-3 px-4 text-left text-[15px] active:bg-accent">
               <RefreshCw size={17} className="shrink-0 text-muted-foreground" />
-              {armed ? "Replaces every pasted config. Tap again" : "Regenerate token"}
+              {armed ? "Agents will need the new token. Tap again" : "Regenerate token"}
             </button>
           )}
           {status.state === "error" && (
@@ -279,7 +279,7 @@ export function Mcp({ info, control, active }: { info?: McpConnection; control: 
             copied={copied === "token"}
             onCopy={written ? () => copy("token", endpoint.token) : undefined}
           />
-          {written && <Verb icon={RefreshCw} label={armed ? "Replaces every pasted config" : "Regenerate"} lit={armed} onClick={regenerate} />}
+          {written && <Verb icon={RefreshCw} label={armed ? "Agents will need the new token" : "Regenerate"} lit={armed} onClick={regenerate} />}
         </div>
       </section>
 

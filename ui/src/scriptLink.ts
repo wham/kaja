@@ -196,7 +196,7 @@ export function parseLink(text: string): ParsedLink {
   const verb = url.host.toLowerCase();
   if (verb === ADD_APP_VERB) return parseAddAppLink(url);
   if (verb !== LINK_VERB) {
-    return { ok: false, error: `${LINK_SCHEME}://${url.host} is not something Kaja does. Links run a script: ${DESKTOP_LINK_BASE}<script>` };
+    return { ok: false, error: `Kaja doesn't recognize ${LINK_SCHEME}://${url.host}. A link to a script is ${DESKTOP_LINK_BASE}<script>` };
   }
   const script = url.pathname.replace(/^\/+/, "").split("/").map(decodeSegment).join("/").trim();
   if (!script) {

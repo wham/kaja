@@ -192,7 +192,7 @@ export function ParameterSheet({ door, fileName, address, parameters, values, on
             many. */}
         {parameters.length === 0 && door !== "copy" && (
           <p className="m-0 text-xs leading-[1.6] text-muted-foreground">
-            {door === "arrived" ? "This deeplink carries no parameters." : "This script reads no parameters."}
+            {door === "arrived" ? "This deeplink has no parameters." : "This script has no parameters."}
           </p>
         )}
 
@@ -244,23 +244,18 @@ function Guidance({ door, parameters }: { door: ParameterDoor; parameters: strin
   if (door === "copy") {
     return (
       <>
-        A value typed here is baked into the deeplink. Left blank, the key still ships, so a launcher&rsquo;s own token can go there, like Raycast&rsquo;s{" "}
+        Values you enter are included in the deeplink. Leave one blank to fill it in elsewhere, for example with Raycast&rsquo;s{" "}
         <span className="font-mono">{"{clipboard}"}</span>.
       </>
     );
   }
   if (door === "arrived") {
-    return (
-      <>
-        Values came in on the deeplink. Edit any of them before running; the script&rsquo;s own <span className="font-mono">kaja.ask*</span> prompts still run
-        in the console.
-      </>
-    );
+    return <>These values came from the deeplink. You can edit them before running.</>;
   }
   return (
     <>
-      Sets <span className="font-mono">{parameters.length === 1 ? `kaja.input.${parameters[0]}` : "kaja.input"}</span> for this run and for the plain Runs after
-      it. Clearing a field is what takes its value back off.
+      Sets <span className="font-mono">{parameters.length === 1 ? `kaja.input.${parameters[0]}` : "kaja.input"}</span> for this run and later runs. Clear a
+      field to remove its value.
     </>
   );
 }

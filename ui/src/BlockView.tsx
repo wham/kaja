@@ -1357,7 +1357,7 @@ BlockView.AskChoices = function ({ choices, other, many, onAnswer, onCancel }: A
               </Button>
             </>
           ) : (
-            <span>{phone ? "Tap answers with one, the box picks several" : "1–9 or ⏎ answers with one · space picks several"}</span>
+            <span>{phone ? "Tap to answer, or check several" : "1–9 or ⏎ answers with one · space picks several"}</span>
           )}
         </div>
       )}

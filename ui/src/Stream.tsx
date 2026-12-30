@@ -163,10 +163,10 @@ export function Stream({
   );
 
   if (group.items.length === 0) {
-    return <Stream.Notice>{group.running ? "Waiting for the first call…" : "This run drew nothing."}</Stream.Notice>;
+    return <Stream.Notice>{group.running ? "Waiting for the first call…" : "No output."}</Stream.Notice>;
   }
   if (shown.length === 0 && unreported.length === 0) {
-    return <Stream.Notice>{group.running ? "Nothing drawn yet…" : "This run drew nothing."}</Stream.Notice>;
+    return <Stream.Notice>{group.running ? "No output yet…" : "No output."}</Stream.Notice>;
   }
 
   const entry = (item: ConsoleItem) => (

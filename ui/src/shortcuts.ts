@@ -333,13 +333,13 @@ export function recordingRefusal(event: KeyboardEvent, mac = isMacPlatform()): s
   const key = eventKey(event);
   if (key === undefined) return undefined;
   const held = eventModifiers(event, mac);
-  if (held.has("Mod") && held.has("Ctrl")) return "⌃ and ⌘ are one key off a Mac, so a shortcut cannot hold both.";
+  if (held.has("Mod") && held.has("Ctrl")) return "A shortcut can't use both ⌃ and ⌘.";
   if (!FUNCTION_KEY.test(key) && (held.size === 0 || (held.size === 1 && held.has("Shift")))) {
     return mac ? "A shortcut needs ⌘, ⌥ or ⌃. Hold one and press a key." : "A shortcut needs Ctrl or Alt. Hold one and press a key.";
   }
   const binding = normalizeBinding([...held, key].join("+"));
-  if (binding === undefined) return "That is not a chord Kaja can listen for.";
-  if (RESERVED_CHORDS.has(binding)) return `${formatBinding(binding, mac)} belongs to the system, so Kaja never sees it.`;
+  if (binding === undefined) return "Kaja can't use that key combination.";
+  if (RESERVED_CHORDS.has(binding)) return `${formatBinding(binding, mac)} is reserved by the system.`;
   return undefined;
 }
 

@@ -30,6 +30,7 @@ How a call travels, per protocol, is in [docs/network-stack.md](docs/network-sta
 - Use the API's own word in code: `getWorkspace` gives a `workspace`, not a `ws`.
 - **Workspace** is what a folder's kaja.json says, **Settings** are the person's, **Runtime** is the running process. Don't say "configuration" for any of them.
 - A **folder** is what a person sees (labels, messages); a **dir** is what code holds (keys, fields, variables).
+- **Text a person reads is plain and short**: labels, captions, errors, commit messages and pull requests alike. Say what happened or what to do next, never why it was designed that way. Use everyday verbs (has, stores, shows, needs), not "names", "declares", "carries", "holds" or "draws". Software doesn't want, say, know or guess. No aphorisms, and none of this file's own phrasing.
 - "Kaja" in user-facing labels, "kaja" in code, commands and paths. No em dash in a label.
 - An **agent** is what connects to Kaja's MCP server; "client" only where the MCP protocol itself is spoken. A **deeplink** is a `kaja://` address.
 - You **save** a draft as a file, **discard** a draft, **delete** a file, **revert** a file to saved.
@@ -38,7 +39,7 @@ How a call travels, per protocol, is in [docs/network-stack.md](docs/network-sta
 ### Pull requests
 
 - Past tense in titles and commit messages ("Fixed bug").
-- **The description is one paragraph of one or two sentences**: what changed and why. No headings, bullets or test plan. The reasoning goes in the commit message.
+- **The description is one paragraph of one or two sentences**: what changed for the person using Kaja, and why, in words someone who has not read the code would use. No headings, bullets or test plan, and no "X, so Y, since Z" chains. The reasoning goes in the commit message.
 - **A pull request is done when its preview is approved, not when it is opened.** Wait for the `preview` workflow to deploy the latest commit, then post the two links below, with desktop and phone screenshots of what changed (none if there is nothing to see). Report a failed deploy by its failing step, not as a URL.
 - Then ask with `AskUserQuestion`, always these three in this order: **1. Merge and archive** (`gh pr merge --squash --delete-branch`, then archive the session), **2. Merge only**, **3. Neither**. The links are the last thing written before the card, since a card can't make them tappable, and the question names the pull request by number. Without the tool, end with the three as a numbered list. Never merge without one of the first two.
 - **Every mention of a pull request or deployment is a Markdown link with a word label, on its own line**, never a bare URL or `#123`:

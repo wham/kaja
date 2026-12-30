@@ -132,7 +132,7 @@ func holdsOnlyScripts(root *os.Root, relative string) error {
 		if entry.IsDir() || isScriptFile(entry.Name()) && entry.Type().IsRegular() {
 			return nil
 		}
-		return fmt.Errorf("%s holds %s, which is not a script, so Kaja leaves the folder alone", relative, path)
+		return fmt.Errorf("%s contains %s, which isn't a script, so the folder can't be changed", relative, path)
 	})
 }
 
@@ -445,7 +445,7 @@ func (s *ApiService) CopyScriptFolder(ctx context.Context, req *CopyScriptFolder
 
 // ErrScriptsReadOnly is every write a served workspace refuses. It is the sentence an
 // agent is answered with too, which is why it names what a kaja here can still do.
-var ErrScriptsReadOnly = errors.New("this Kaja serves a workspace it does not own, so scripts here can be read and run, not written")
+var ErrScriptsReadOnly = errors.New("this workspace is read-only, so scripts can be read and run but not changed")
 
 // openScriptsForWriting is the gate and the root every write goes through, so refusing
 // and resolving are never spelled out twice. The folder is created first: filing a

@@ -394,7 +394,7 @@ const ShelvedPayloadPane = function ({ item, ...pane }: { item: ConsoleItem } & 
     };
   }, [ref]);
 
-  if (payload === null) return <NoPayload>Payload no longer kept. Run to see it live</NoPayload>;
+  if (payload === null) return <NoPayload>Payload no longer available. Run again to see it.</NoPayload>;
   // A read off the shelf lands within a frame or two, so the wait says nothing rather
   // than flashing a state nobody has time to read.
   if (payload === undefined) return <div className="min-h-0 flex-1" />;
