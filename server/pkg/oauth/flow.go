@@ -307,7 +307,7 @@ func (a *Authorizer) Token(ctx context.Context, endpoint string) (string, error)
 // renew asks for a new token with the refresh token a grant holds.
 func (a *Authorizer) renew(held *grant) (*tokenSet, error) {
 	if held.Token.RefreshToken == "" {
-		return nil, fmt.Errorf("the token for %s has expired and the server issued nothing to renew it with; sign in again", held.Resource)
+		return nil, fmt.Errorf("the sign-in for %s has expired; sign in again", held.Resource)
 	}
 	form := url.Values{}
 	form.Set("grant_type", "refresh_token")
@@ -524,7 +524,7 @@ func (a *Authorizer) listen() error {
 		listener, err = net.Listen("tcp", "127.0.0.1:0")
 	}
 	if err != nil {
-		return fmt.Errorf("kaja could not open a port to be signed back in on: %w", err)
+		return fmt.Errorf("Kaja could not open a port to finish signing in: %w", err)
 	}
 	a.listener = listener
 	mux := http.NewServeMux()

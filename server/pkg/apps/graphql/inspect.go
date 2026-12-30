@@ -64,7 +64,7 @@ func (a *App) Inspect(ctx context.Context, parameters map[string]string) (*Surfa
 	}
 	if strings.TrimSpace(parameters["auth"]) == AuthOAuth {
 		if a.authorizer == nil {
-			return nil, &Problem{Kind: ProblemUnauthorized, Message: "This kaja cannot sign in to a GraphQL server."}
+			return nil, &Problem{Kind: ProblemUnauthorized, Message: "This Kaja cannot sign in to a GraphQL server."}
 		}
 		if !a.authorizer.SignedIn(ctx, endpoint) {
 			return nil, &Problem{Kind: ProblemSignIn, Message: "Sign in to read this server."}
@@ -98,9 +98,9 @@ func classify(err error) *Problem {
 		}
 		switch upstream.Status {
 		case http.StatusUnauthorized:
-			return &Problem{Kind: ProblemUnauthorized, Message: "The server wants a credential.", Detail: detail}
+			return &Problem{Kind: ProblemUnauthorized, Message: "The server requires authentication.", Detail: detail}
 		case http.StatusForbidden:
-			return &Problem{Kind: ProblemForbidden, Message: "The server refused the request. It may want a credential.", Detail: detail}
+			return &Problem{Kind: ProblemForbidden, Message: "The server refused the request. It may require authentication.", Detail: detail}
 		case http.StatusNotFound, http.StatusMethodNotAllowed:
 			return &Problem{Kind: ProblemNotGraphQL, Message: "Nothing is serving GraphQL at that path. Most servers end in /graphql.", Detail: detail}
 		}
@@ -109,7 +109,7 @@ func classify(err error) *Problem {
 
 	var refused *introspectionRefused
 	if errors.As(err, &refused) {
-		return &Problem{Kind: ProblemIntrospection, Message: "The server speaks GraphQL but would not describe its schema. It may want a credential first.", Detail: refused.detail}
+		return &Problem{Kind: ProblemIntrospection, Message: "The server supports GraphQL but didn't return its schema. It may require authentication.", Detail: refused.detail}
 	}
 	var other *notGraphQL
 	if errors.As(err, &other) {

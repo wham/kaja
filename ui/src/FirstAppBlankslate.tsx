@@ -36,8 +36,7 @@ export function FirstAppBlankslate({ onNewAppClick, onConnectAgentClick, canUpda
             "You can also use Kaja to explore the APIs without an agent."
           ) : (
             <>
-              This workspace is read-only, and it names no apps. They come from <code className="font-mono">kaja.json</code> in the workspace Kaja was started
-              on.
+              This read-only workspace has no apps. Add them in its <code className="font-mono">kaja.json</code>.
             </>
           )}
         </p>

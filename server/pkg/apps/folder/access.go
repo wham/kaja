@@ -77,7 +77,7 @@ func Check(path string) *Problem {
 	case errors.Is(err, fs.ErrNotExist):
 		return &Problem{Kind: Missing, Message: fmt.Sprintf("There is no folder at %s.", path)}
 	case errors.Is(err, fs.ErrPermission):
-		return &Problem{Kind: Refused, Message: fmt.Sprintf("Kaja has no access to %s. Picking the folder in the app's settings is what grants it.", path)}
+		return &Problem{Kind: Refused, Message: fmt.Sprintf("Kaja has no access to %s. Choose the folder in the app's settings to give access.", path)}
 	default:
 		return &Problem{Kind: Refused, Message: fmt.Sprintf("Kaja can't read %s: %v.", path, err)}
 	}

@@ -422,7 +422,7 @@ export function OpenApiForm({
                         Or paste any document URL. <span className="font-mono">{"${VARIABLES}"}</span> work here too.
                       </>
                     ) : (
-                      "Nothing typed here is a URL yet, so no document has been read."
+                      "Enter a full URL."
                     )
                   }
                 />
@@ -625,14 +625,13 @@ function MissingNote({ missing, guessedBaseUrl }: { missing: string[]; guessedBa
         <Info size={15} />
       </div>
       <p className="text-xs leading-5 text-muted-foreground">
-        The document declares{" "}
+        The document has{" "}
         {missing.map((field, index) => (
           <span key={field}>
             {index > 0 && " and "}no <span className="font-mono">{field}</span>
           </span>
         ))}
-        , so Kaja can't prefill {missing.length > 1 ? "those" : "that"}. {missing.length > 1 ? "Both are" : "It is"} a plain field below
-        {guessedBaseUrl ? ", with the base URL guessed from where the document was fetched" : ""}.
+        . Set {missing.length > 1 ? "them" : "it"} below.{guessedBaseUrl ? " The base URL is guessed from the document's URL." : ""}
       </p>
     </div>
   );
@@ -762,8 +761,8 @@ function ServerSection({
         <VariableSuggestInput id="openapi-base-url" value={baseUrl} onValueChange={onBaseUrlChange} variables={variables} disabled={readOnly} />
         <p className="text-xs text-muted-foreground">
           {document.guessedBaseUrl && baseUrl === document.guessedBaseUrl
-            ? "Guessed from where the document was fetched. The document itself doesn't say."
-            : "The document declares no servers, so requests need somewhere to go."}
+            ? "Guessed from the document's URL."
+            : "The document lists no servers. Enter a base URL."}
         </p>
       </div>
     );
@@ -931,7 +930,7 @@ function AuthenticationSection({
                 <span className={cn("flex min-w-0", phone ? "flex-col" : "items-center gap-3")}>
                   <span className={cn("shrink-0", choiceLabel(isSelected))}>{schemeLabel(scheme)}</span>
                   <span className={cn("truncate text-xs text-muted-foreground max-sm:whitespace-normal max-sm:break-words", !scheme.signIn && "font-mono")}>
-                    {scheme.signIn ? "Kaja gets the token and keeps it renewed" : schemeIdentity(scheme)}
+                    {scheme.signIn ? "Kaja gets and renews the token" : schemeIdentity(scheme)}
                     {phone && aside && ` · ${aside}`}
                   </span>
                 </span>

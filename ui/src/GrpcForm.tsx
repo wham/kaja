@@ -365,7 +365,7 @@ export function GrpcForm({
               }}
               onPick={() => desktop().then((app) => app.OpenDirectoryDialog(""))}
               icon={Folder}
-              label="Select the proto directory"
+              label="Select the proto folder"
               variables={variables}
               placeholder="Folder of .proto files"
               readOnly={readOnly}
@@ -499,9 +499,7 @@ function ServerSummary({ server, onRefresh }: { server: GrpcServer; onRefresh: (
           <div className="pt-0.5 text-muted-foreground">
             <Unplug size={15} />
           </div>
-          <p className="text-xs leading-5 text-muted-foreground">
-            The proto files say what the app exposes; the server at that address didn't answer, so the transport below is Kaja's to guess until it does.
-          </p>
+          <p className="text-xs leading-5 text-muted-foreground">The server didn't answer, so the transport below is a guess.</p>
         </div>
       )}
     </div>
@@ -610,7 +608,7 @@ function TransportSection({
               </Button>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">How Kaja reached the server just now, written into the app so it doesn't have to guess again.</p>
+          <p className="text-xs text-muted-foreground">Detected from the server and saved with the app.</p>
         </>
       ) : (
         <>
@@ -628,7 +626,7 @@ function TransportSection({
             </ChoiceCard>
             <ChoiceCard selected={transport === TLS_AUTO}>
               <ChoiceRow selected={transport === TLS_AUTO} disabled={readOnly} onSelect={() => onTransportChange(TLS_AUTO)} icon={Waypoints}>
-                <span className={choiceLabel(transport === TLS_AUTO)}>Decide from the address: https, grpcs, or port 443</span>
+                <span className={choiceLabel(transport === TLS_AUTO)}>Detect from address</span>
               </ChoiceRow>
             </ChoiceCard>
           </ChoiceList>
@@ -688,7 +686,7 @@ function CertificatesSection({ open, onOpenChange, parameters, onParameterChange
             <span className="flex flex-col gap-0.5">
               <span className="text-sm text-foreground">Accept any certificate this server presents</span>
               <span className={cn("text-xs", skipping ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>
-                For a development server with a self-signed certificate. Nothing verifies who you are talking to.
+                For a development server with a self-signed certificate. The server's identity isn't verified.
               </span>
             </span>
           </label>
@@ -744,9 +742,7 @@ function AuthenticationSection({ selected, onSelect, parameters, onParameterChan
   return (
     <div className="flex flex-col gap-2">
       <label className="text-sm font-medium text-foreground">Authentication</label>
-      <p className="text-xs text-muted-foreground">
-        Sent as metadata with every call, and with reflection. A client certificate is a transport credential, so it lives under Certificates above.
-      </p>
+      <p className="text-xs text-muted-foreground">Sent as metadata with every call, and with reflection. Client certificates are under Certificates above.</p>
       <ChoiceList label="Authentication">
         {authSchemes.map((scheme) => {
           const isSelected = selected === scheme.key;

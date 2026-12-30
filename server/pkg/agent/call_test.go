@@ -52,7 +52,7 @@ func TestACallInTheProcessIsRefusedAWrite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("call: %v", err)
 	}
-	if !result.IsError || !strings.Contains(result.Text, "does not own") {
+	if !result.IsError || !strings.Contains(result.Text, "read-only") {
 		t.Errorf("expected the refusal to say why, got %+v", result)
 	}
 }

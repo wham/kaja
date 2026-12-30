@@ -327,10 +327,10 @@ export function createClient(
 function refuseReservedHeaders(callOptions: CallOptions | undefined): void {
   for (const name of Object.keys(callOptions?.headers ?? {})) {
     if (isAppHeader(name)) {
-      throw new Error(`${APP_HEADER} is kaja's own: it names the app a call belongs to and cannot be set on a call.`);
+      throw new Error(`${APP_HEADER} is reserved by Kaja and can't be set on a call.`);
     }
     if (isPreviewHeader(name)) {
-      throw new Error(`${PREVIEW_HEADER} is kaja's own: a call carrying it is not sent, and it cannot be set on a call.`);
+      throw new Error(`${PREVIEW_HEADER} is reserved by Kaja and can't be set on a call.`);
     }
   }
 }

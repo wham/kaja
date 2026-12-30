@@ -3086,7 +3086,7 @@ export function App() {
       <div className="flex h-8 shrink-0 items-center gap-2 border-b border-border bg-card px-3 max-sm:h-auto max-sm:min-h-11 max-sm:py-1.5">
         <Plug size={15} className="shrink-0 text-muted-foreground" />
         <span className="shrink-0 text-sm text-foreground">{agentLabel(agentViewName(currentView.draftId) ?? "")}</span>
-        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground max-sm:whitespace-normal">rewrites this each time it runs the call</span>
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground max-sm:whitespace-normal">updates this draft each time it runs</span>
         <Button variant="outline" size="sm" className="h-6 shrink-0 max-sm:h-9" onClick={() => onTakeOverAgentDraft(currentView.draftId)}>
           Take over
         </Button>

@@ -181,7 +181,7 @@ func readGRPCWebMessage(r io.Reader) ([]byte, error) {
 
 	length := int64(binary.BigEndian.Uint32(header[1:5]))
 	if length > MaxRequestMessage {
-		return nil, fmt.Errorf("the request message is %d bytes, more than the %d kaja accepts", length, MaxRequestMessage)
+		return nil, fmt.Errorf("the request message is %d bytes, more than the %d Kaja accepts", length, MaxRequestMessage)
 	}
 	var message bytes.Buffer
 	if _, err := io.CopyN(&message, r, length); err != nil {

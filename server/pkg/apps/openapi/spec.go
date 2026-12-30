@@ -448,7 +448,7 @@ func readSpec(body []byte, contentType string) (*spec, *problem) {
 			return nil, &problem{
 				Kind:    problemSwagger2,
 				Message: "This is Swagger " + s.Swagger + ", not OpenAPI 3.x",
-				Detail:  "Convert it to OpenAPI 3 first - kaja reads 3.0 and 3.1 documents.",
+				Detail:  "Convert it to OpenAPI 3 first. Kaja reads 3.0 and 3.1 documents.",
 			}
 		}
 		return nil, &problem{

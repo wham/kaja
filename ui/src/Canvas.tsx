@@ -308,7 +308,7 @@ export function Canvas({ script, reading, onRead, group, fullScreen, note, block
           </div>
         ) : (
           <div className="flex flex-col items-start gap-2 text-sm text-muted-foreground">
-            <span>This script calls no API and draws nothing, so its canvas is empty.</span>
+            <span>This script has no calls or output to show.</span>
             <button type="button" className="text-foreground underline underline-offset-2 max-sm:py-3" onClick={() => onShowCode()}>
               Show code
             </button>

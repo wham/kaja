@@ -98,7 +98,7 @@ func Inspect(ctx context.Context, parameters map[string]string, authorizer *oaut
 		s, p = readSpec([]byte(specContent), "")
 	case specURL != "":
 		if err := requireHTTPScheme(specURL); err != nil {
-			return nil, &Problem{Kind: string(problemUnreachable), Message: "That isn't a URL kaja can fetch", Detail: err.Error()}
+			return nil, &Problem{Kind: string(problemUnreachable), Message: "That isn't a URL Kaja can fetch", Detail: err.Error()}
 		}
 		var fetched *fetchedSpec
 		if fetched, p = fetchSpec(ctx, specURL, specFetchCredentials(parameters), log); p == nil {
@@ -131,7 +131,7 @@ func SignInFor(ctx context.Context, parameters map[string]string) (oauth.AppAuth
 	key := strings.TrimSpace(parameters["security_scheme"])
 	scheme := s.Components.SecuritySchemes.get(key)
 	if scheme == nil || scheme.signIn == nil {
-		return oauth.AppAuthorization{}, fmt.Errorf("kaja cannot sign in to the %q scheme", key)
+		return oauth.AppAuthorization{}, fmt.Errorf("Kaja cannot sign in to the %q scheme", key)
 	}
 	return oauth.AppAuthorization{Endpoint: scheme.signIn.resource, Issuer: scheme.signIn.issuer, Scope: scheme.signIn.scope}, nil
 }

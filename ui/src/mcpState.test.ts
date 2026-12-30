@@ -36,7 +36,7 @@ describe("mcpStatus", () => {
     // Nothing here can tell an agent that never connected from one that is simply
     // between calls, so a running server on duty says nothing.
     expect(mcpStatus(running).note).toBeUndefined();
-    expect(mcpStatus({ ...running, onDuty: false }).note).toBe("another window of yours is on duty");
+    expect(mcpStatus({ ...running, onDuty: false }).note).toBe("agents are using another Kaja window");
   });
 
   test("the dot goes out under the glow, so the two never say the same thing", () => {

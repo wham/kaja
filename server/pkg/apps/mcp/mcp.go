@@ -102,7 +102,7 @@ func (a *App) Open(ctx context.Context, parameters map[string]string, protoDir s
 func credentialSource(parameters map[string]string, authorizer *oauth.Authorizer) (func(context.Context) (map[string]string, error), bool, error) {
 	if strings.TrimSpace(parameters["auth"]) == AuthOAuth {
 		if authorizer == nil {
-			return nil, true, fmt.Errorf("this kaja cannot sign in to an MCP server")
+			return nil, true, fmt.Errorf("this Kaja cannot sign in to an MCP server")
 		}
 		return authorizer.Credential(strings.TrimSpace(parameters["url"])), true, nil
 	}

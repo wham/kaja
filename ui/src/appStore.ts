@@ -167,7 +167,7 @@ export class AppStore {
         this.#land(name, response);
         return;
       }
-      if (!signal.aborted) this.#fail(name, "Compilation ended without a verdict");
+      if (!signal.aborted) this.#fail(name, "Compilation ended unexpectedly");
     } catch (error: any) {
       if (signal.aborted) return;
       // `#fail` reports it to the footer; this is the error object for devtools.

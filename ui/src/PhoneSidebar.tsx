@@ -220,7 +220,7 @@ export const PhoneSidebar = memo(function PhoneSidebar({
                   phone
                 />
               ) : (
-                <div className="px-3 py-2 text-[15px] text-muted-foreground">Apps named in kaja.json appear here</div>
+                <div className="px-3 py-2 text-[15px] text-muted-foreground">Apps in kaja.json appear here</div>
               ))}
             {apps.map((candidate) => {
               const appName = candidate.configuration.name;

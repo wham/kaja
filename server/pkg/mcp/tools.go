@@ -415,7 +415,7 @@ func (s *Server) handleToolCall(ctx context.Context, params json.RawMessage, cal
 	args := arguments.strings
 
 	if writeTools[p.Name] && !s.bridge.CanWriteScripts() {
-		return errorToolResult(fmt.Errorf("this Kaja serves a workspace it does not own, so %s is not available. Scripts here can be read and run, not written", p.Name)), nil
+		return errorToolResult(fmt.Errorf("this workspace is read-only, so %s is not available. Scripts can be read and run but not changed", p.Name)), nil
 	}
 
 	switch p.Name {

@@ -178,7 +178,7 @@ func rejectInputRequired(result json.RawMessage) error {
 	if json.Unmarshal(result, &envelope) != nil || envelope.ResultType != "input_required" {
 		return nil
 	}
-	return fmt.Errorf("the server asked for input to finish this call (sampling, elicitation or roots), which kaja does not provide")
+	return fmt.Errorf("the server asked for input to finish this call (sampling, elicitation or roots), which Kaja does not provide")
 }
 
 // refusal turns a JSON-RPC error into the failure the client shows: the server

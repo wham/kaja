@@ -356,7 +356,7 @@ export const Sidebar = memo(function Sidebar({
                 action={{ label: "New app", icon: Plus, onClick: onNewAppClick }}
               />
             ) : (
-              <div className="px-2 py-1 text-xs text-muted-foreground">Apps named in kaja.json appear here.</div>
+              <div className="px-2 py-1 text-xs text-muted-foreground">Apps in kaja.json appear here.</div>
             ))}
           {apps.map((app, appIndex) => {
             const appName = app.configuration.name;

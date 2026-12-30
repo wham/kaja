@@ -267,7 +267,7 @@ func (a *App) clearRecentWorkspaces() {
 func (a *App) reportMissingWorkspace(dir string) {
 	a.app.Dialog.Warning().
 		SetTitle("Workspace not found").
-		SetMessage(fmt.Sprintf("%s isn't there, so Kaja opened its default workspace instead. It stays in the list and opens again once it is back.", dir)).
+		SetMessage(fmt.Sprintf("%s wasn't found, so Kaja opened the default workspace.", dir)).
 		Show()
 }
 

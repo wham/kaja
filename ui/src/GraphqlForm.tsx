@@ -271,7 +271,7 @@ export function GraphqlForm({
                       Or paste any endpoint. <span className="font-mono">{"${VARIABLES}"}</span> work here too.
                     </>
                   ) : (
-                    "Nothing typed here is a URL yet, so no server has been reached."
+                    "Enter a full URL."
                   )
                 }
               />
@@ -330,10 +330,7 @@ export function GraphqlForm({
             signIn={signIn}
             onSignIn={authorize}
             onSignOut={forget}
-            clientNote={
-              browserClient ??
-              "A GraphQL server says nothing about where it signs in, so this works where the endpoint's own host describes an authorization server."
-            }
+            clientNote={browserClient ?? "Works only if the endpoint's host publishes its sign-in details."}
             ownClientOnly={Boolean(browserClient)}
           />
         </FormSection>

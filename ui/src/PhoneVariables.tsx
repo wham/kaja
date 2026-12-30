@@ -202,7 +202,7 @@ export function PhoneVariableDetail({
           ) : uses === "failed" ? (
             <PhoneRow title={<span className="text-muted-foreground">Scripts couldn't be scanned</span>} />
           ) : uses.length === 0 ? (
-            <PhoneRow title={<span className="text-muted-foreground">Nothing references it yet</span>} />
+            <PhoneRow title={<span className="text-muted-foreground">Not used yet</span>} />
           ) : (
             uses.map((use) => (
               <PhoneRow key={use.key} title={use.label} mono={use.mono} trailing={use.detail} chevron={Boolean(use.onSelect)} onClick={use.onSelect} />

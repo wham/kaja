@@ -593,7 +593,7 @@ func (s *ApiService) AuthorizeMcp(req *AuthorizeMcpRequest, stream grpc.ServerSt
 	if s.authorizer == nil {
 		return stream.Send(&AuthorizeMcpResponse{Problem: &McpProblem{
 			Kind:    McpProblemKind_MCP_PROBLEM_AUTHORIZATION,
-			Message: "This kaja serves its workspace read-only, so it has nowhere to keep a sign-in.",
+			Message: "You can't sign in from a read-only workspace.",
 		}})
 	}
 
@@ -695,7 +695,7 @@ func (s *ApiService) AuthorizeGraphql(req *AuthorizeGraphqlRequest, stream grpc.
 		return stream.Send(&AuthorizeGraphqlResponse{Problem: problem})
 	}
 	if s.authorizer == nil {
-		return failed("This kaja serves its workspace read-only, so it has nowhere to keep a sign-in.", nil)
+		return failed("You can't sign in from a read-only workspace.", nil)
 	}
 	prompt, done, err := s.authorizer.Begin(stream.Context(), graphql.Authorization(s.graphqlParameters(stream.Context(), req.Graphql)))
 	if err != nil {
@@ -743,7 +743,7 @@ func (s *ApiService) AuthorizeOpenApi(req *AuthorizeOpenApiRequest, stream grpc.
 	if s.authorizer == nil {
 		return stream.Send(&AuthorizeOpenApiResponse{Problem: &OpenApiProblem{
 			Kind:    OpenApiProblemKind_OPEN_API_PROBLEM_AUTHORIZATION,
-			Message: "This kaja serves its workspace read-only, so it has nowhere to keep a sign-in.",
+			Message: "You can't sign in from a read-only workspace.",
 		}})
 	}
 
