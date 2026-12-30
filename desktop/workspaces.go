@@ -184,7 +184,6 @@ func (a *App) chooseWorkspace() {
 		CanChooseDirectories(true).
 		CanCreateDirectories(true).
 		SetTitle("Open Workspace").
-		SetMessage("A workspace is a folder with a kaja.json in it. A folder without one gets it once there is something to write.").
 		SetButtonText("Open").
 		PromptForSingleSelection()
 	if err != nil {
