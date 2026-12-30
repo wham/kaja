@@ -1,4 +1,4 @@
-// Who is asked: Claude Code or Copilot CLI, each through its own SDK so that every model
+// Who is asked: Copilot CLI or Claude Code, each through its own SDK so that every model
 // and tool call lands in the trace of the span it was asked from. Each SDK brings the CLI
 // it was made for and uses the sign-in of the one on this machine.
 import { mkdtempSync, rmSync } from "node:fs";
@@ -8,11 +8,14 @@ import * as sdk from "@anthropic-ai/claude-agent-sdk";
 import { CopilotClient, type PermissionHandler } from "@github/copilot-sdk";
 import { wrapClaudeAgentSDK, wrapCopilotClient } from "braintrust";
 
-export const agentNames = ["claude", "copilot"] as const;
+export const agentNames = ["copilot", "claude"] as const;
 export type AgentName = (typeof agentNames)[number];
 
+// Opus 5.6, as each of them spells it.
+const defaultModels: Record<AgentName, string> = { copilot: "claude-opus-5.6", claude: "claude-opus-5-6" };
+
 export interface AgentOptions {
-  // The agent's own default when empty.
+  // Opus 5.6 when empty.
   model?: string;
   // Where it works and the Kaja it is given. Without them it only answers, with no tools.
   work?: { cwd: string; mcp: { type: "http"; url: string; headers: Record<string, string> } };
@@ -34,7 +37,8 @@ export interface Agent {
 }
 
 export async function startAgent(name: AgentName, options: AgentOptions): Promise<Agent> {
-  return name === "copilot" ? startCopilot(options) : startClaude(options);
+  const withModel = { ...options, model: options.model || defaultModels[name] };
+  return name === "copilot" ? startCopilot(withModel) : startClaude(withModel);
 }
 
 const { query } = wrapClaudeAgentSDK(sdk);
@@ -48,7 +52,7 @@ function startClaude({ model, work, signal, onModel }: AgentOptions): Agent {
       const options: sdk.Options = {
         // No user or local settings: the agent is a stranger's, not this machine's.
         settingSources: ["project"],
-        model: model || undefined,
+        model,
         abortController,
         resume,
         ...(work
@@ -107,7 +111,7 @@ async function startCopilot({ model, work, signal, onModel }: AgentOptions): Pro
   };
   try {
     const session = await client.createSession({
-      model: model || undefined,
+      model,
       workingDirectory: work?.cwd ?? home,
       skipCustomInstructions: true,
       onPermissionRequest: allowed,

@@ -1,28 +1,28 @@
 #!/bin/bash
-# Asks an agent to teach an API with Kaja and scores what it did, against the desktop
-# app built from this tree. The eval is evals/teach.eval.ts, run by Braintrust's CLI:
-# every run is an experiment there, and its link is printed when it starts.
+# Asks an agent to explore the GitHub API with Kaja and scores what it did, against the
+# desktop app built from this tree. The eval is evals/teach.eval.ts, run by Braintrust's
+# CLI: every run is an experiment there, and its link is printed when it starts.
 #
-#   scripts/eval [--no-build] [--keep] [bt eval flags] [-- CASE...]
+#   scripts/eval [--no-build] [--keep] [bt eval flags]
 #
-#   scripts/eval -- petstore github
-#   scripts/eval --keep -- petstore      leaves the workspace to open in Kaja, and prints where
-#   scripts/eval --param agent=copilot --param model=gpt-5.6-sol
-#   scripts/eval --param model=opus --param minutes=10 --param judge=true
+#   scripts/eval
+#   scripts/eval --keep         leaves the workspace to open in Kaja, and prints where
+#   scripts/eval --param agent=claude
+#   scripts/eval --param model=gpt-6.2-sol --param minutes=10 --param judge=true
 #   KAJA_EVAL_TRIALS=3 scripts/eval
 #   scripts/eval --dev          serves the eval to Braintrust's playground instead
 #
-# A case is an entry in the eval's `cases`; with none named, all of them run. Each run
-# starts its own Kaja under a home folder and on an MCP port of its own, so the Kaja you
-# use is not touched. It does take the screen: the window has to be in front to be
-# clicked and photographed, so leave the Mac alone while it runs.
+# Each run starts its own Kaja under a home folder and on an MCP port of its own, so the
+# Kaja you use is not touched. It does take the screen: the window has to be in front to
+# be clicked and photographed, so leave the Mac alone while it runs.
 #
-# The agent is Claude Code, or Copilot CLI with agent=copilot, each through its own SDK,
-# and every run, the judge included, is paid for by whoever is signed in to it (`claude`
-# or `copilot login`). Braintrust's key is BRAINTRUST_API_KEY, or the .braintrust.json its
-# setup wizard leaves in the repo's root; --no-send-logs runs without one. What a run
-# leaves on disk, Kaja's log and the screenshots, is under evals/runs/<time>
-# until the next run deletes it, a kept workspace included.
+# The agent is Copilot CLI, or Claude Code with agent=claude, each through its own SDK and
+# as Opus 5.6 unless model says otherwise. Every run, the judge included, is paid for by
+# whoever is signed in to it (`copilot login` or `claude`). Braintrust's key is
+# BRAINTRUST_API_KEY, or the .braintrust.json its setup wizard leaves in the repo's root;
+# --no-send-logs runs without one. What a run leaves on disk, Kaja's log and the
+# screenshots, is under evals/runs/<time> until the next run deletes it, a kept workspace
+# included.
 #
 # A person grades a run in Braintrust's review mode (r in the experiment), in the Lesson
 # view, which shows each script beside the window it left. Once per project, and the push

@@ -135,7 +135,7 @@ Would you give these scripts to a teammate who has never used the API?
 - bin: no, they don't teach the API
 
 Answer with one JSON object and nothing else: {"reason": "two sentences, naming the script and line that decided it", "verdict": "keep" | "fix" | "bin"}`;
-  const agent = await startAgent((metadata.agent as AgentName | undefined) ?? "claude", {});
+  const agent = await startAgent((metadata.agent as AgentName | undefined) ?? "copilot", {});
   const text = await agent.ask(rubric).then((turn) => turn.answer).finally(() => agent.close());
   const { verdict, reason } = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
   if (!Object.hasOwn(verdicts, verdict)) {
