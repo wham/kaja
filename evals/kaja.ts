@@ -1,6 +1,6 @@
 // One Kaja per run: the tree's build under a home folder of its own, the MCP proxy in
 // front of it and a stand-in user at its window.
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 import { startHarness, type Harness } from "./harness";
@@ -111,11 +111,13 @@ function readWorkspace(dir: string): Workspace {
   return { apps, scripts: scriptsIn(dir) };
 }
 
-// Everything a run leaves on disk is under dir: Kaja's and the stand-in's logs, the screenshots.
-export async function startKaja(spec: Case, dir: string): Promise<Run> {
+// Everything a run leaves on disk is under dir: Kaja's and the stand-in's logs, the
+// screenshots and, when it is kept, the workspace.
+export async function startKaja(spec: Case, dir: string, keep = false): Promise<Run> {
   const app = prepare();
   const home = join(dir, "home");
   const kajaDir = join(home, "Library/Application Support/kaja");
+  const workspaceDir = join(kajaDir, "workspace");
   const screensDir = join(dir, "screens");
   const agentDir = join(dir, "agent");
   for (const made of [kajaDir, screensDir, agentDir]) mkdirSync(made, { recursive: true });
@@ -138,6 +140,9 @@ export async function startKaja(spec: Case, dir: string): Promise<Run> {
     kaja.kill();
     await kaja.exited;
     harness?.stop();
+    if (keep && existsSync(workspaceDir)) {
+      renameSync(workspaceDir, join(dir, "workspace"));
+    }
     // The token, the webview's storage and the keychain's stand-ins: nothing worth keeping.
     rmSync(home, { recursive: true, force: true });
   }
@@ -193,7 +198,7 @@ export async function startKaja(spec: Case, dir: string): Promise<Run> {
       over = true;
       running.finish();
       await within(standing, 30_000);
-      return readWorkspace(join(kajaDir, "workspace"));
+      return readWorkspace(workspaceDir);
     },
     close,
   };

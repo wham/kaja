@@ -3,9 +3,10 @@
 # app built from this tree. The eval is evals/teach.eval.ts, run by Braintrust's CLI:
 # every run is an experiment there, and its link is printed when it starts.
 #
-#   scripts/eval [--no-build] [bt eval flags] [-- CASE...]
+#   scripts/eval [--no-build] [--keep] [bt eval flags] [-- CASE...]
 #
 #   scripts/eval -- petstore github
+#   scripts/eval --keep -- petstore      leaves the workspace to open in Kaja, and prints where
 #   scripts/eval --param agent=copilot --param model=gpt-5.6-sol
 #   scripts/eval --param model=opus --param minutes=10 --param judge=true
 #   KAJA_EVAL_TRIALS=3 scripts/eval
@@ -20,7 +21,8 @@
 # and every run, the judge included, is paid for by whoever is signed in to it (`claude`
 # or `copilot login`). Braintrust's key is BRAINTRUST_API_KEY, or the .braintrust.json its
 # setup wizard leaves in the repo's root; --no-send-logs runs without one. What a run
-# leaves on disk, Kaja's log and the screenshots, is under evals/runs/<time>.
+# leaves on disk, Kaja's log and the screenshots, is under evals/runs/<time>
+# until the next run deletes it, a kept workspace included.
 #
 # A person grades a run in Braintrust's review mode (r in the experiment), in the Lesson
 # view, which shows each script beside the window it left. Once per project, and the push
@@ -34,9 +36,14 @@ source "$(dirname "$0")/common"
 cd "$(dirname "$0")/.."
 
 BUILD=true
+KEEP=false
 ARGS=()
 for arg in "$@"; do
-    if [ "$arg" = "--no-build" ]; then BUILD=false; else ARGS+=("$arg"); fi
+    case "$arg" in
+        --no-build) BUILD=false ;;
+        --keep) KEEP=true ;;
+        *) ARGS+=("$arg") ;;
+    esac
 done
 
 for tool in bun bt xcodebuild; do
@@ -50,4 +57,19 @@ fi
 # From evals, since that is where the runner finds the eval's packages.
 cd evals
 bun install --frozen-lockfile > /dev/null
-exec bt eval --runner bun teach.eval.ts "${ARGS[@]}"
+# Only the runs: the stand-in user's build is beside them.
+rm -rf runs/20[0-9][0-9]-*
+if ! $KEEP; then
+    exec bt eval --runner bun teach.eval.ts "${ARGS[@]}"
+fi
+
+STATUS=0
+bt eval --runner bun teach.eval.ts --param keep=true "${ARGS[@]}" || STATUS=$?
+for workspace in "$PWD"/runs/20[0-9][0-9]-*/*/workspace; do
+    if [ -d "$workspace" ]; then
+        KEPT=true
+        printf '\nKept until the next run. In Kaja, File > Open Workspace…\n%s\n' "$workspace"
+    fi
+done
+${KEPT:-false} || printf '\nNo workspace was kept.\n' >&2
+exit $STATUS
