@@ -17,6 +17,8 @@ export interface AgentOptions {
   // Where it works and the Kaja it is given. Without them it only answers, with no tools.
   work?: { cwd: string; mcp: { type: "http"; url: string; headers: Record<string, string> } };
   signal?: AbortSignal;
+  // Told the model the agent says it runs as, possibly many times.
+  onModel?: (model: string) => void;
 }
 
 export interface Turn {
@@ -37,7 +39,7 @@ export async function startAgent(name: AgentName, options: AgentOptions): Promis
 
 const { query } = wrapClaudeAgentSDK(sdk);
 
-function startClaude({ model, work, signal }: AgentOptions): Agent {
+function startClaude({ model, work, signal, onModel }: AgentOptions): Agent {
   const abortController = new AbortController();
   signal?.addEventListener("abort", () => abortController.abort());
   let resume: string | undefined;
@@ -61,6 +63,9 @@ function startClaude({ model, work, signal }: AgentOptions): Agent {
       };
       let result: sdk.SDKResultMessage | undefined;
       for await (const message of query({ prompt, options })) {
+        if (message.type === "system" && message.subtype === "init") {
+          onModel?.(message.model);
+        }
         if (message.type === "result") {
           result = message;
         }
@@ -87,7 +92,7 @@ const githubTools = ["get_copilot_space", "get_file_contents", "list_copilot_spa
 // Copilot's SDK has short deadlines of its own; the signal is the only one wanted here.
 const forever = 2 ** 31 - 1;
 
-async function startCopilot({ model, work, signal }: AgentOptions): Promise<Agent> {
+async function startCopilot({ model, work, signal, onModel }: AgentOptions): Promise<Agent> {
   // A home of its own, so it has none of this machine's settings, servers or past sessions.
   const home = mkdtempSync(join(tmpdir(), "kaja-eval-copilot-"));
   const client = wrapCopilotClient(
@@ -113,6 +118,9 @@ async function startCopilot({ model, work, signal }: AgentOptions): Promise<Agen
     let turns = 0;
     session.on("assistant.turn_start", (event) => {
       if (!event.agentId) turns++;
+    });
+    session.on("assistant.message", (event) => {
+      if (!event.agentId && event.data.model) onModel?.(event.data.model);
     });
     return {
       async ask(prompt) {

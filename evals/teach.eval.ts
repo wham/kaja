@@ -52,8 +52,16 @@ Eval("Kaja", {
     const timer = setTimeout(() => deadline.abort(), parameters.minutes * 60_000);
     signal?.addEventListener("abort", () => deadline.abort());
     let agent: Agent | undefined;
+    const models = new Set<string>();
+    const onModel = (model: string) => {
+      if (models.has(model)) return;
+      models.add(model);
+      // Over the parameter, which is empty for the agent's default and may be an alias.
+      metadata.model = [...models].join(", ");
+      console.error(`\n${metadata.name ?? "case"}: ${parameters.agent} is running ${model}\n`);
+    };
     try {
-      agent = await startAgent(parameters.agent, { model: parameters.model, work: { cwd: run.agentDir, mcp: run.mcp }, signal: deadline.signal });
+      agent = await startAgent(parameters.agent, { model: parameters.model, work: { cwd: run.agentDir, mcp: run.mcp }, signal: deadline.signal, onModel });
       const replies = [...(input.replies ?? [])];
       let turn = await agent.ask(input.prompt);
       let turns = turn.turns;
